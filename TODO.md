@@ -61,22 +61,49 @@ work is done. Items marked "on request" are deliberately deferred.
       with the parallel sampler kept as a seed, ALAMODE failure guard, stable
       `ewma`, and no shell in the VASP command runner.
 
-## Completed after 0.6.1 (unreleased)
+## Completed in 0.6.2
 
 - [x] Next audit batch: uniform weights for identical energies, `N<1` returns
       no samples, working `modify` hook, required `-o` for post-processing
       commands, portable ALAMODE tool defaults, and a warning (not an error)
       when a DFSET file is appended at a different temperature.
+- [x] Follow-ups from `/ponytail-review` on `ab53674`: stream the DFSET file,
+      compare against its last `## T=` header, and cover the header write with
+      a regression test. Deferred: division-by-zero warnings in debug plots.
+
+## Review feedback recorded for 0.6.2
+
+- **Beam** (`mb`, session `ses_de24fa166ffefvRXod1KtxwGAe`, review of the
+  six-fix plan, 2026-11-28): twelve concrete holes. Adopted: guard against
+  non-finite weights, return before progress bar/generator/sentinel for `N<1`,
+  complete CLI early exit, `modify_args or ()` in both call sites with corrected
+  docstrings, numeric temperature comparison with `math.isclose`, CLI-only
+  DFSET guard, and `-w` in regression tests. Not adopted: epsilon threshold for
+  near-zero sums (unreproduced magic constant), default filenames instead of
+  `required=True`, list-form ALAMODE commands, a stricter `## T=` regex, and
+  moving the DFSET guard above width estimation.
+- **Seaglass** (`mb`, session `ses_de07f04e6ffetInw9AW55qiXXn`, same plan):
+  focused on the DFSET guard. Adopted: keep the existing `T_...K` directory
+  guard (it already blocks same-temperature reruns), `Path.joinpath` handles
+  an absolute `dfset`, numeric `float()`/`math.isclose` comparison, `:.1f`
+  header format, guard only when `not nodfset`, no changes to `*.raw` or
+  `write_dfset` globally, and `-N 0 -w` in the test. Not adopted: moving the
+  guard before width estimation — known residual risk.
+- **`/ponytail-review`** (local skill, commit `ab53674`): four findings; three
+  fixed in `38458c8`, one deferred (debug-plot division by zero).
 
 ## Merge and release
 
 - [x] PR #7 opened: `back-to-std` -> `devel`, after reviewer sign-off.
 - [x] Docs-only build verified in a pristine `uv` environment with `.[docs]`:
       strict build succeeds and the local KaTeX assets are present.
-- [ ] After merge: verify the `devel` docs deployment builds with the
+- [x] After merge: verify the `devel` docs deployment builds with the
       vendored KaTeX, static highlighting and no missing local assets.
 - [x] Released 0.6.1: tag `v0.6.1` and Test PyPI upload via the manual
       `release.yaml` workflow after explicit approval.
+- [x] Released 0.6.2: version bump, tag `v0.6.2`, GitHub release notes and
+      Test PyPI upload via the manual `release.yaml` workflow after explicit
+      approval.
 
 ## Standing decisions
 
