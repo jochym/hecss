@@ -94,7 +94,8 @@ def dfset_writer(s, sl, workdir='', dfset='', scale='', xsl=None):
 @click.option('-n', '--nodfset', is_flag=True, default=False, help='Do not write DFSET file for ALAMODE')
 @click.option('-d', '--dfset', default='DFSET.dat', help='Name of the DFSET file')
 @click.option('-N', '--nsamples', default=10, type=int, help="Number of samples to be generated")
-@click.option('-e', '--neta', default=2, type=int, help="Number of samples for width scale estimation")
+@click.option('-e', '--neta', default=2, type=int,
+              help="Number of samples for width scale estimation (ignored when -w is given)")
 @click.option('-c', '--command', default='./run-calc', help="Command to run calculator")
 @click.option('-k', '--nwork', default=None, type=int, help="Parallel workers for width estimation only (0=unlimited); sampling runs serially")
 @click.option('-p', '--pbar/--no-pbar', default=True,
@@ -178,11 +179,9 @@ def hecss_sampler(fname, workdir, label, temp, width, ampl, scale, symprec, calc
     if ampl:
         sampler.xscale_init = loadtxt(ampl)
 
-    if width is not None and neta > 0:
-        print('Conflicting parameters: -w and -e')
-        print('Either specify width or run the estimation.')
-        print('Refusing the job.')
-        return
+    if width is not None:
+        # Explicit width supersedes the default (or requested) estimation.
+        neta = 0
 
     if nsamples < 2 and scale:
         print('Need at least 2 samples (-N 2) to calculate amplitudes (-s).')

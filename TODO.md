@@ -92,6 +92,11 @@ work is done. Items marked "on request" are deliberately deferred.
 - **`/ponytail-review`** (local skill, commit `ab53674`): four findings; three
   fixed in `38458c8`, one deferred (debug-plot division by zero).
 
+## Completed in 0.6.3
+
+- [x] `-w/--width` now disables `-e/--neta` instead of reporting a conflict
+      with the default estimation count; covered by a CLI regression test.
+
 ## Merge and release
 
 - [x] PR #7 opened: `back-to-std` -> `devel`, after reviewer sign-off.
@@ -104,6 +109,9 @@ work is done. Items marked "on request" are deliberately deferred.
 - [x] Released 0.6.2: version bump, tag `v0.6.2`, GitHub release notes and
       Test PyPI upload via the manual `release.yaml` workflow after explicit
       approval.
+- [x] Released 0.6.3: version bump, annotated tag `v0.6.3`, GitHub release notes
+      and Test PyPI upload via the manual `release.yaml` workflow after
+      explicit approval.
 
 ## Standing decisions
 

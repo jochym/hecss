@@ -226,6 +226,23 @@ def _fake_sampler_cli(monkeypatch, samples=None):
     return cli
 
 
+@pytest.mark.parametrize("extra_args", ([], ["-e", "3"]))
+def test_width_disables_estimation(monkeypatch, tmp_path, extra_args):
+    sample = (0, 0, np.zeros((1, 3)), np.zeros((1, 3)), 0.1)
+    cli = _fake_sampler_cli(monkeypatch, [sample])
+    structure = tmp_path / "CONTCAR"
+    structure.write_text("dummy")
+    result = CliRunner().invoke(
+        cli.hecss_sampler,
+        ["-W", str(tmp_path), "-n", "-S", "recommended",
+         "-w", "1.0", *extra_args, str(structure)],
+    )
+    assert result.exit_code == 0, (result.output, result.exception)
+    assert "Sampling configurations" in result.output
+    assert "Conflicting parameters" not in result.output
+    assert "Estimating width scale" not in result.output
+
+
 def test_zero_samples_writes_no_dfset(monkeypatch, tmp_path):
     cli = _fake_sampler_cli(monkeypatch)
     structure = tmp_path / "CONTCAR"
