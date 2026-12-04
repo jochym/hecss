@@ -1,0 +1,76 @@
+"""Accumulation, importance weights and systematic resampling."""
+
+import numpy as np
+import ase.units as un
+
+__all__ = ["accumulate", "weights", "systematic_resample"]
+
+POLICIES = ("canonical", "coverage", "canonical-last")
+
+
+def accumulate(dataset, u, f, energy, log_q, energy_model=None, block=0):
+    """Append one DFT batch to the accumulating dataset.
+
+    Every result is kept; no configuration is ever discarded.
+    """
+    batch = np.asarray(u).reshape(len(u), -1)
+    forces = np.asarray(f).reshape(len(f), -1)
+    dataset.append(
+        {
+            "u": batch,
+            "f": forces,
+            "energy": np.asarray(energy, dtype=float),
+            "log_q": np.asarray(log_q, dtype=float),
+            "energy_model": None if energy_model is None else np.asarray(energy_model, dtype=float),
+            "block": block,
+        }
+    )
+    return dataset
+
+
+def weights(dataset, temperature, policy="canonical", tau=1.0, energy0=0.0):
+    """Return normalized weights and ESS for the selected ensemble policy.
+
+    Energies in the dataset are total cell energies; ``energy0`` is the DFT
+    energy of the undistorted cell. The ``canonical`` policy uses each
+    configuration's own proposal density, so all accumulated DFT results can
+    be combined exactly.
+    """
+    if policy not in POLICIES:
+        raise ValueError(f"Unknown weight policy {policy!r}; choose from {POLICIES}")
+    if policy == "canonical-last" and dataset:
+        last = max(record["block"] for record in dataset)
+        dataset = [record for record in dataset if record["block"] == last]
+    kT = temperature * un.kB
+    log_weights = []
+    for record in dataset:
+        delta = record["energy"] - energy0
+        if policy == "canonical":
+            log_weights.append(-delta / kT - record["log_q"])
+        else:
+            if record["energy_model"] is None:
+                exponent = np.zeros_like(delta)
+            else:
+                exponent = -(delta - record["energy_model"]) / (kT * tau)
+            log_weights.append(exponent)
+    log_weights = np.concatenate(log_weights) if log_weights else np.zeros(0)
+    w = np.exp(log_weights - np.max(log_weights)) if len(log_weights) else np.zeros(0)
+    if len(w) and np.isfinite(w.sum()) and w.sum() > 0:
+        w /= w.mean()
+    ess = w.sum() ** 2 / np.sum(w**2) if len(w) and np.sum(w**2) > 0 else 0.0
+    return w, ess
+
+
+def systematic_resample(w, count, rng=None):
+    """Integer multiplicities summing exactly to ``count``."""
+    rng = np.random.default_rng() if rng is None else rng
+    w = np.asarray(w, dtype=float)
+    if count < 0:
+        raise ValueError("count must be non-negative")
+    if len(w) == 0:
+        return np.zeros(0, dtype=int)
+    cdf = np.cumsum(w)
+    cdf /= cdf[-1]
+    positions = (np.arange(count) + rng.random()) / count
+    indices = np.searchsorted(cdf, positions)
+    return np.bincount(indices, minlength=len(w))

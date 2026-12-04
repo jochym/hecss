@@ -1,0 +1,64 @@
+"""Milestone 4 test: end-to-end canonical pipeline with a synthetic DFT stand-in."""
+
+import ase
+import ase.io
+import numpy as np
+from ase.calculators.calculator import Calculator, all_changes
+
+from hecss.alm import fit
+from hecss.pipeline import run
+from hecss.util import get_dfset_len, load_dfset
+
+EXAMPLE = "example/VASP_3C-SiC_calculated/2x2x2"
+
+
+class HarmonicCalculator(Calculator):
+    """Deterministic stand-in for DFT: exact harmonic forces and energies."""
+
+    implemented_properties = ["energy", "forces"]
+
+    def __init__(self, phi, reference):
+        Calculator.__init__(self)
+        self.phi = phi
+        self.reference = reference.copy()
+
+    def calculate(self, atoms=None, properties=None, system_changes=all_changes):
+        Calculator.calculate(self, atoms, properties, system_changes)
+        displacement = (self.atoms.positions - self.reference).reshape(-1)
+        nat = len(self.atoms)
+        self.results = {
+            "energy": 0.5 * float(displacement @ self.phi @ displacement),
+            "forces": -(displacement @ self.phi).reshape(nat, 3),
+        }
+
+
+def test_end_to_end_pipeline(tmp_path):
+    cryst = ase.io.read(f"{EXAMPLE}/sc/CONTCAR")
+    from hecss.util import load_dfset
+
+    configs = load_dfset(f"{EXAMPLE}/T_300K/DFSET.dat")
+    u = np.stack([c[2] for c in configs])
+    f = np.stack([c[3] for c in configs])
+    phi, _ = fit(cryst, u, f)
+    calculator = lambda: HarmonicCalculator(phi, cryst.get_positions())
+
+    output = tmp_path / "DFSET.dat"
+    result = run(
+        cryst,
+        calculator,
+        300.0,
+        cutoff=2.0,
+        n_train=2,
+        n_eval=10,
+        n_out=12,
+        seed=1,
+        weight_policy="canonical",
+        max_blocks=1,
+        output=str(output),
+    )
+    assert get_dfset_len(str(output)) == 12
+    assert len(load_dfset(str(output))) == 12
+    assert sum(result["multiplicities"]) == 12
+    assert result["ess"] > 1.0
+    assert result["evaluations"] == 1 + 1 + 2 + 10
+    assert np.all(np.isfinite(result["weights"]))

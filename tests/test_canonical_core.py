@@ -1,0 +1,84 @@
+"""Milestone 2-3 tests: mode generator and reweighting."""
+
+import numpy as np
+import ase.io
+import pytest
+import ase.units as un
+
+from hecss.alm import fit, model_energy
+from hecss.generator import log_proposal_density, prepare, sample
+from hecss.reweight import accumulate, systematic_resample, weights
+
+EXAMPLE = "example/VASP_3C-SiC_calculated/2x2x2"
+
+
+@pytest.fixture(scope="module")
+def fitted():
+    sc = ase.io.read(f"{EXAMPLE}/sc/CONTCAR")
+    from hecss.util import load_dfset
+
+    configs = load_dfset(f"{EXAMPLE}/T_300K/DFSET.dat")
+    u = np.stack([c[2] for c in configs])
+    f = np.stack([c[3] for c in configs])
+    phi, _ = fit(sc, u, f)
+    return sc, phi
+
+
+def test_sample_covariance_and_com(fitted):
+    _, phi = fitted
+    temperature = 300.0
+    u, energy, log_q, spectral = sample(phi, temperature, 20000, rng=np.random.default_rng(4))
+    assert np.allclose(u.mean(axis=1), 0.0, atol=1e-10)
+    assert np.allclose(energy, model_energy(u, phi))
+    covariance = np.cov(u, rowvar=False)
+    reference = temperature * un.kB * np.linalg.pinv(phi)
+    assert np.linalg.norm(covariance - reference) / np.linalg.norm(reference) < 0.15
+    eigenvalues, _, is_translation = spectral
+    assert np.count_nonzero(is_translation) == 3
+    assert np.all(eigenvalues[is_translation] == 0.0)
+    assert np.all(eigenvalues[~is_translation] > 0.0)
+    assert len(log_q) == len(u)
+
+
+def test_energy_and_logq_relation(fitted):
+    _, phi = fitted
+    temperature = 300.0
+    u, energy, log_q, _ = sample(phi, temperature, 5, rng=np.random.default_rng(5))
+    kT = temperature * un.kB
+    assert np.allclose(energy / kT + log_q, np.full(5, log_q[0] + energy[0] / kT))
+    sigma = 0.015
+    onsite_log_q = log_proposal_density(u, temperature, sigma)
+    assert np.all(np.isfinite(onsite_log_q))
+
+
+def test_canonical_weights_are_uniform_for_perfect_model():
+    rng = np.random.default_rng(6)
+    u = rng.normal(size=(20, 3 * 4))
+    phi = np.eye(3 * 4)
+    energy_model = model_energy(u, phi)
+    kT = 300 * un.kB
+    log_q = -energy_model / kT
+    dataset = []
+    accumulate(dataset, u.reshape(20, 4, 3), (-u @ phi).reshape(20, 4, 3),
+               energy_model, log_q, energy_model)
+    w, ess = weights(dataset, 300.0, policy="canonical")
+    assert np.allclose(w, np.ones(20))
+    assert ess == pytest.approx(20.0)
+
+
+def test_policies_and_resampling():
+    rng = np.random.default_rng(7)
+    u = rng.normal(size=(10, 2, 3))
+    model = np.zeros(10)
+    dataset = []
+    accumulate(dataset, u, rng.normal(size=(10, 2, 3)), np.zeros(10), np.zeros(10), model, block=0)
+    accumulate(dataset, u, rng.normal(size=(10, 2, 3)), np.zeros(10), np.zeros(10), model, block=1)
+    canonical, _ = weights(dataset, 300.0, policy="canonical")
+    coverage, _ = weights(dataset, 300.0, policy="coverage", tau=2.0)
+    last, _ = weights(dataset, 300.0, policy="canonical-last")
+    assert len(canonical) == 20
+    assert len(coverage) == 20
+    assert len(last) == 10
+    multiplicities = systematic_resample(coverage, 37, rng=rng)
+    assert multiplicities.sum() == 37
+    assert len(multiplicities) == len(coverage)
