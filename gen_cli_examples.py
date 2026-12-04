@@ -1,7 +1,7 @@
-"""Regenerate the CLI tutorial transcripts, figures and the docs version badge.
+"""Regenerate the CLI tutorial transcripts and figures from the real commands.
 
 Run from the repository root with ``python docs/gen_cli_examples.py``. With
-``--check`` the generated files are compared against the committed ones and
+``--check`` the generated fragments are compared against the committed ones and
 nothing in ``docs/`` is modified; this is what CI runs.
 """
 
@@ -18,12 +18,10 @@ os.environ.setdefault("MPLBACKEND", "Agg")
 
 from click.testing import CliRunner
 
-import hecss
 from hecss.cli import (calculate_xscale, hecss_sampler, plot_bands,
                        plot_stats, reshape_sample)
 
 FRAGMENTS = ROOT / "docs" / "_generated" / "cli"
-VERSION_JS = FRAGMENTS.parent / "version.js"
 FIGURES = ROOT / "docs" / "figures"
 WORK = ROOT / "TMP" / "cli"
 
@@ -81,26 +79,21 @@ def main(check=False):
     os.chdir(ROOT)
     WORK.mkdir(parents=True, exist_ok=True)
     fragments = render(check)
-    version_js = f'window.HECSS_DOCS_VERSION = "{hecss.__version__}";\n'
     if check:
         stale = [name for name, text in fragments.items()
                  if not (FRAGMENTS / f"{name}.txt").exists()
                  or (FRAGMENTS / f"{name}.txt").read_text() != text]
-        if not VERSION_JS.exists() or VERSION_JS.read_text() != version_js:
-            stale.append("version.js")
         if stale:
-            print(f"Stale generated docs files: {', '.join(stale)}")
+            print(f"Stale CLI examples: {', '.join(stale)}")
             print("Regenerate with: python docs/gen_cli_examples.py")
             return 1
-        print(f"CLI examples and docs version ({hecss.__version__}) are up to date.")
+        print(f"CLI examples are up to date ({len(fragments)} commands).")
         return 0
     FRAGMENTS.mkdir(parents=True, exist_ok=True)
     FIGURES.mkdir(parents=True, exist_ok=True)
     for name, text in fragments.items():
         (FRAGMENTS / f"{name}.txt").write_text(text)
-    VERSION_JS.write_text(version_js)
     print(f"Written {len(fragments)} CLI transcripts to {FRAGMENTS}")
-    print(f"Wrote docs version {hecss.__version__} to {VERSION_JS}")
     print(f"Figures refreshed in {FIGURES}: {', '.join(FIGURE_NAMES)}")
     return 0
 
