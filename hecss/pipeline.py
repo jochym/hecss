@@ -43,6 +43,7 @@ def run(
     directory=None,
     persist=None,
     output="DFSET.dat",
+    verbose=True,
 ):
     """Run the complete canonical sampling pipeline.
 
@@ -53,19 +54,24 @@ def run(
     nat = len(cryst)
     dataset = []
     used = 0
+    task_counter = 0
 
     def evaluate_batch(u, block, energy_model=None, log_q=None):
-        nonlocal used
-        energies, forces = evaluate(cryst, u, calculator, directory=directory)
-        used += len(u)
+        nonlocal used, task_counter
+        n_configs = len(u)
+        energies, forces = evaluate(cryst, u, calculator, directory=directory, 
+                                    base_task_id=task_counter, verbose=verbose)
+        task_counter += n_configs
+        used += n_configs
         accumulate(dataset, u, forces, energies, log_q, energy_model, block=block)
         return energies, forces
 
     # Undistorted reference energy. It is not part of the ensemble because it
     # has no Gaussian proposal, but it is still evaluated and persisted.
-    e0, _ = evaluate(cryst, np.zeros((1, nat, 3)), calculator, directory=directory)
+    e0, _ = evaluate(cryst, np.zeros((1, nat, 3)), calculator, directory=directory, base_task_id=task_counter, verbose=verbose)
     energy0 = float(e0[0])
     used += 1
+    task_counter += 1
 
     # Stage 1a: minimal on-site model from one small fixed-width configuration.
     u_seed = rng.normal(size=(1, nat, 3)) * BOOTSTRAP_SIGMA

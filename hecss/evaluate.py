@@ -25,7 +25,8 @@ def _fresh_calculator(calculator):
         return calculator
 
 
-def _run_one(cryst, calculator, index, displacement, directory):
+def _run_one(cryst, calculator, index, displacement, directory, task_id=None):
+    import os
     atoms = ase.Atoms(
         cryst.get_atomic_numbers(),
         cell=cryst.get_cell(),
@@ -36,21 +37,33 @@ def _run_one(cryst, calculator, index, displacement, directory):
     atoms.set_positions(cryst.get_positions() + displacement)
     if directory is not None:
         try:
-            atoms.calc.set(directory=f"{directory}/{index:04d}")
+            # Use task_id if provided for unique directory, otherwise fall back to index
+            task_dir = f"{directory}/{task_id:04d}" if task_id is not None else f"{directory}/{index:04d}"
+            os.makedirs(task_dir, exist_ok=True)
+            atoms.calc.set(directory=task_dir)
         except AttributeError:
             pass
     return index, atoms.get_potential_energy(), atoms.get_forces()
 
 
-def evaluate(cryst, displacements, calculator, directory=None, nwork=1, persist=None):
+def evaluate(cryst, displacements, calculator, directory=None, nwork=1, persist=None, 
+             base_task_id=0, verbose=True):
     """Evaluate a batch of displacements, returning total energies and forces.
 
     Every configuration is independent. Results are written to ``persist`` as
     they arrive, so a failed batch does not lose the completed calculations.
+    
+    Parameters
+    ----------
+    base_task_id : int
+        Starting task ID for unique directory names (e.g., 0, 10, 20...)
+    verbose : bool
+        If True, print progress information
     """
     displacements = np.asarray(displacements)
-    energies = np.zeros(len(displacements))
-    forces = np.zeros((len(displacements), len(cryst), 3))
+    n_configs = len(displacements)
+    energies = np.zeros(n_configs)
+    forces = np.zeros((n_configs, len(cryst), 3))
 
     def record(index, energy, force):
         energies[index] = energy
@@ -61,16 +74,29 @@ def evaluate(cryst, displacements, calculator, directory=None, nwork=1, persist=
                 (index, index, displacements[index], force, energy),
             )
 
+    if verbose:
+        print(f"  Evaluating {n_configs} configurations...")
+
     if nwork is None or nwork <= 1:
         for index, displacement in enumerate(displacements):
-            record(*_run_one(cryst, calculator, index, displacement, directory))
+            if verbose:
+                print(f"  [{base_task_id + index + 1}/{base_task_id + n_configs}] Running...", end="\r")
+            record(*_run_one(cryst, calculator, index, displacement, directory, task_id=base_task_id + index))
+        if verbose:
+            print(f"  Completed {n_configs} configurations.")
         return energies, forces
 
     with ThreadPoolExecutor(max_workers=nwork) as pool:
         futures = [
-            pool.submit(_run_one, cryst, calculator, index, displacement, directory)
+            pool.submit(_run_one, cryst, calculator, index, displacement, directory, base_task_id + index)
             for index, displacement in enumerate(displacements)
         ]
+        completed = 0
         for future in as_completed(futures):
             record(*future.result())
+            completed += 1
+            if verbose:
+                print(f"  [{completed}/{n_configs}] Completed...", end="\r")
+        if verbose:
+            print(f"  Completed {n_configs} configurations.")
     return energies, forces
