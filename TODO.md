@@ -128,6 +128,10 @@ work is done. Items marked "on request" are deliberately deferred.
       explicit approval.
 - [x] Released 0.6.4: version bump, annotated tag `v0.6.4`, GitHub release notes,
       package upload and documentation deployment after explicit approval.
+- [x] Released 0.7.0: version bump, merged `devel` into `master`, annotated tag
+      `v0.7.0`, GitHub release notes, regenerated CLI transcripts and uploads
+      to Test PyPI and PyPI via the manual `release.yaml` workflow with
+      `target=test` and `target=production` after explicit approval.
 - [ ] Before each release tag: regenerate the CLI tutorial transcripts with
       `python docs/gen_cli_examples.py` so version and option help stay current.
 
