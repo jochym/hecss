@@ -14,8 +14,12 @@ def _fresh_calculator(calculator):
     if callable(calculator):
         return calculator()
     try:
+        # Preserve VASP command which may not survive asdict/fromdict roundtrip
+        command = getattr(calculator, 'command', None)
         fresh = calculator.__class__()
         fresh.fromdict(calculator.asdict())
+        if command is not None:
+            fresh.command = command
         return fresh
     except (AttributeError, TypeError, NotImplementedError):
         return calculator
