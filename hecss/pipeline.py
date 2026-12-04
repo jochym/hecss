@@ -414,7 +414,10 @@ def resume_from_checkpoint(
     weight_policy = weight_policy or str(data["weight_policy"])
     tau = float(data["tau"]) if tau is None else tau
     energy0 = float(data["energy0"])
-    seed = int(data["seed"]) if seed is None else seed
+    if seed is None:
+        saved_seed = data["seed"]
+        saved_seed = saved_seed.item() if isinstance(saved_seed, np.ndarray) and saved_seed.ndim == 0 else saved_seed
+        seed = int(saved_seed) if saved_seed is not None else None
     n_train = int(data["n_train"])
     n_eval = int(data["n_eval"]) if n_eval is None else n_eval
     weight_policy = weight_policy or str(data["weight_policy"])
