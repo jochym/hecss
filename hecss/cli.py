@@ -447,6 +447,7 @@ def plot_bands( bands, output, x, sixel, width, height, label, nodecor):
 @click.option('--n-train', default=2, type=int, help='Temperature-scaled bootstrap batch size.')
 @click.option('-N', '--nsamples', default=10, type=int, help='DFT-evaluated ensemble batch size.')
 @click.option('--n-out', default=None, type=int, help='Output ensemble size (default: evaluate all).')
+@click.option('-k', '--nwork', default=1, type=int, help='Number of parallel workers for DFT evaluations (default: 1).')
 @click.option('-s', '--seed', default=None, type=int, help='Random seed.')
 @click.option('--weight-policy', default='canonical',
               type=click.Choice(['canonical', 'coverage', 'canonical-last']),
@@ -464,11 +465,13 @@ def plot_bands( bands, output, x, sixel, width, height, label, nodecor):
               help='Reference energy E0 (eV/cell) to skip E0 calculation. If not provided, computed via single-point DFT.')
 @click.option('--restart', is_flag=True, default=False,
               help='Restart VASP from existing calculation in supercell directory (reads WAVECAR/CHGCAR).')
+@click.option('--resume', default=None, type=click.Path(exists=True),
+              help='Resume from checkpoint file (.npz) to continue adaptive refinement.')
 @click.version_option(hecss.__version__, '-V', '--version', message=_version_message)
 @click.help_option('-h', '--help')
 def hecss_canonical(fname, workdir, temp, calc, dfset, cutoff, n_train, nsamples,
                     n_out, seed, weight_policy, tau, dft_budget, command,
-                    tersoff_file, kim_model, quiet, energy0, restart):
+                    tersoff_file, kim_model, quiet, energy0, restart, resume, nwork):
     """Run the fit → generate → reweight canonical sampler on FNAME."""
     if not math.isfinite(temp) or temp <= 0:
         print(f'Invalid temperature {temp}. Use a finite value above 0 K.')
@@ -518,13 +521,32 @@ def hecss_canonical(fname, workdir, temp, calc, dfset, cutoff, n_train, nsamples
     except ValueError:
         cutoff_val = float(cutoff)
 
-    result = run(
-        cryst, calculator, temp,
-        cutoff=cutoff_val, n_train=n_train, n_eval=nsamples, n_out=n_out,
-        seed=seed, weight_policy=weight_policy, tau=tau, dft_budget=dft_budget,
-        directory=str(workdir), output=str(workdir / dfset),
-        verbose=not quiet, energy0=energy0,
-    )
+    if resume:
+        from hecss.pipeline import resume_from_checkpoint
+        result = resume_from_checkpoint(
+            resume, calculator,
+            n_eval=nsamples if nsamples else None,
+            n_out=n_out,
+            seed=seed,
+            weight_policy=weight_policy,
+            tau=tau,
+            dft_budget=dft_budget,
+            max_blocks=None,
+            ess_threshold=None,
+            force_threshold=None,
+            directory=str(workdir),
+            output=str(workdir / dfset),
+            verbose=not quiet,
+            nwork=nwork,
+        )
+    else:
+        result = run(
+            cryst, calculator, temp,
+            cutoff=cutoff_val, n_train=n_train, n_eval=nsamples, n_out=n_out,
+            seed=seed, weight_policy=weight_policy, tau=tau, dft_budget=dft_budget,
+            directory=str(workdir), output=str(workdir / dfset),
+            verbose=not quiet, energy0=energy0, nwork=nwork,
+        )
     print(f'Canonical run: ESS={result["ess"]:.2f}, '
           f'force residual={result["force_residual"]:.3f}, '
           f'DFT evaluations={result["evaluations"]}, output={result["output"]}')

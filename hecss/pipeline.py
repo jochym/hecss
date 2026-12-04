@@ -138,6 +138,7 @@ def run(
     output="DFSET.dat",
     verbose=True,
     energy0=None,
+    nwork=1,
 ):
     """Run the complete canonical sampling pipeline.
 
@@ -162,7 +163,7 @@ def run(
         n_configs = len(u)
         reporter.info(f"Evaluating {n_configs} configurations (block {block})...")
         energies, forces = evaluate(cryst, u, calculator, directory=directory, 
-                                    base_task_id=task_counter, verbose=True)
+                                    base_task_id=task_counter, verbose=True, nwork=nwork)
         task_counter += n_configs
         used += n_configs
         accumulate(dataset, u, forces, energies, log_q, energy_model, block=block)
@@ -178,7 +179,7 @@ def run(
         used += 1  # Count as one evaluation equivalent
     else:
         reporter.block_start("E₀ reference", "Single-point calculation at equilibrium geometry")
-        e0, _ = evaluate(cryst, np.zeros((1, nat, 3)), calculator, directory=directory, base_task_id=task_counter, verbose=verbose)
+        e0, _ = evaluate(cryst, np.zeros((1, nat, 3)), calculator, directory=directory, base_task_id=task_counter, verbose=verbose, nwork=nwork)
         energy0 = float(e0[0])
         used += 1
         task_counter += 1
@@ -250,6 +251,8 @@ def run(
     output_path = Path(output)
     with open(output, "w") as handle:
         handle.close()
+    # Include work directory in comment for traceability
+    workdir_str = str(directory) if directory else "unknown"
     for number, index in enumerate(selected):
         write_dfset(
             output,
@@ -260,6 +263,7 @@ def run(
                 f_ens[index].reshape(nat, 3),
                 e_ens[index] / nat,
             ),
+            comment=f"workdir: {workdir_str}",
         )
     reporter.info(f"Reweighted DFSET saved: {output} ({len(selected)} entries)")
 
@@ -277,6 +281,7 @@ def run(
                 f_ens[index].reshape(nat, 3),
                 e_ens[index] / nat,
             ),
+            comment=f"workdir: {workdir_str}",
         )
     reporter.info(f"Raw DFSET saved: {raw_output} ({len(u_ens)} unique entries)")
 
@@ -327,5 +332,242 @@ def run(
         "output": str(output),
         "raw_output": str(raw_output),
         "checkpoint_output": str(checkpoint_output),
+    }
+
+
+def resume_from_checkpoint(
+    checkpoint_path,
+    calculator,
+    n_eval=None,
+    n_out=None,
+    seed=None,
+    weight_policy=None,
+    tau=None,
+    dft_budget=None,
+    max_blocks=None,
+    ess_threshold=None,
+    force_threshold=None,
+    directory=None,
+    persist=None,
+    output=None,
+    verbose=True,
+):
+    """Resume canonical sampling from a checkpoint file.
+
+    Loads model and accumulated dataset from a checkpoint file and continues
+    the adaptive refinement loop.
+
+    Parameters
+    ----------
+    checkpoint_path : str or Path
+        Path to the .npz checkpoint file.
+    calculator : ASE Calculator or callable
+        Calculator for DFT evaluations.
+    n_eval : int, optional
+        New evaluation batch size (overrides checkpoint).
+    n_out : int, optional
+        New output ensemble size (overrides checkpoint).
+    seed : int, optional
+        New random seed (overrides checkpoint).
+    weight_policy : str, optional
+        New weighting policy (overrides checkpoint).
+    tau : float, optional
+        New tempering factor (overrides checkpoint).
+    dft_budget : int, optional
+        New DFT budget (overrides checkpoint).
+    max_blocks : int, optional
+        New max blocks (overrides checkpoint).
+    ess_threshold : float, optional
+        New ESS threshold (overrides checkpoint).
+    force_threshold : float, optional
+        New force threshold (overrides checkpoint).
+    directory : str or Path, optional
+        Work directory for DFT calculations (overrides checkpoint).
+    persist : str, optional
+        Persist file path (overrides checkpoint).
+    output : str or Path, optional
+        Output DFSET path (overrides checkpoint).
+    verbose : bool
+        Enable progress reporting.
+
+    Returns
+    -------
+    dict
+        Same as :func:`run`.
+    """
+    import numpy as np
+    from pathlib import Path
+
+    data = np.load(checkpoint_path, allow_pickle=True)
+
+    # Load checkpoint data
+    phi = data["phi"]
+    fc = data["fc"]
+    temperature = float(data["temperature"])
+    cutoff = float(data["cutoff"])
+    nat = int(data["nat"])
+    weight_policy = weight_policy or str(data["weight_policy"])
+    tau = float(data["tau"]) if tau is None else tau
+    energy0 = float(data["energy0"])
+    seed = int(data["seed"]) if seed is None else seed
+    n_train = int(data["n_train"])
+    n_eval = int(data["n_eval"]) if n_eval is None else n_eval
+    weight_policy = weight_policy or str(data["weight_policy"])
+    tau = float(data["tau"]) if tau is None else tau
+    ess_threshold = float(data["ess_threshold"]) if ess_threshold is None else ess_threshold
+    force_threshold = float(data["force_threshold"]) if force_threshold is None else force_threshold
+    max_blocks = int(data["max_blocks"]) if max_blocks is None else max_blocks
+    dft_budget = int(data["dft_budget"]) if dft_budget is not None else dft_budget
+
+    # Restore dataset
+    u_ens = data["dataset_u"]
+    f_ens = data["dataset_f"]
+    e_ens = data["dataset_e"]
+    log_q_ens = data["dataset_log_q"]
+    energy_model_ens = data["dataset_energy_model"]
+    block_ens = data["dataset_block"]
+
+    dataset = []
+    for i in range(len(u_ens)):
+        dataset.append({
+            "u": u_ens[i:i+1],
+            "f": f_ens[i:i+1],
+            "energy": np.array([e_ens[i]]),
+            "log_q": np.array([log_q_ens[i]]),
+            "energy_model": np.array([energy_model_ens[i]]) if not np.isnan(energy_model_ens[i]) else None,
+            "block": int(block_ens[i]),
+        })
+
+    # Compute current state
+    rng = np.random.default_rng(seed)
+    used = len(u_ens)
+    task_counter = int(np.max(block_ens)) + 1 if len(block_ens) > 0 else 0
+
+    # Recompute weights and state
+    from hecss.reweight import weights
+    w, ess = weights(
+        [{"energy": e, "energy_model": em, "log_q": lq, "block": b}
+         for e, em, lq, b in zip(e_ens, energy_model_ens, log_q_ens, block_ens)],
+        temperature=np.array([temperature]),
+        policy=weight_policy,
+        tau=tau,
+        energy0=energy0,
+    )[0]
+    residual = _force_residual([{"u": u, "f": f} for u, f in zip(u_ens, f_ens)], phi)
+
+    # Continue Stage 4: Adaptive refinement (same as run() but starting from Stage 4)
+    block = 0
+    while (ess < ess_threshold or residual > force_threshold) and block < max_blocks:
+        if dft_budget is not None and used + n_eval > dft_budget:
+            reporter.warn(f"DFT budget ({dft_budget}) reached, stopping")
+            break
+        reporter.block_start("Adaptive refinement (resumed)", 
+            f"ESS={ess:.2f}/{len(dataset)} (<{ess_threshold}), residual={residual:.3f} (> {force_threshold})")
+        u_all, f_all = _flatten(dataset)
+        phi, fc = fit(cryst, u_all.reshape(-1, nat, 3), f_all.reshape(-1, nat, 3), cutoff=cutoff)
+        u_extra, model_extra, log_q_extra, _ = sample(phi, temperature, n_eval, rng=rng)
+        evaluate_batch(u_extra.reshape(-1, nat, 3), block=block, energy_model=model_extra, log_q=log_q_extra)
+        w, ess = weights(dataset, temperature, weight_policy, tau, energy0)
+        residual = _force_residual(dataset, phi)
+        reporter.info(f"After block {block + 1}: ESS={ess:.2f}/{len(dataset)}, residual={residual:.3f}")
+        block += 1
+
+    # Stage 5: systematic resampling
+    reporter.stage_start("Stage 5: Ensemble selection", f"policy={weight_policy}")
+    multiplicities = systematic_resample(w, len(w) if n_out is None else n_out, rng=rng)
+    reporter.info(f"Selected {multiplicities.sum()} configurations from {len(w)} candidates")
+
+    u_ens = np.concatenate([record["u"] for record in dataset])
+    f_ens = np.concatenate([record["f"] for record in dataset])
+    e_ens = np.concatenate([record["energy"] for record in dataset])
+    log_q_ens = np.concatenate([record["log_q"] for record in dataset])
+    energy_model_ens = np.concatenate([record["energy_model"] for record in dataset])
+    block_ens = np.concatenate([np.full(len(record["u"]), record["block"]) for record in dataset])
+    selected = np.repeat(np.arange(len(u_ens)), multiplicities)
+
+    # Save reweighted DFSET (with multiplicities) - main output
+    output_path = Path(output or "DFSET.dat")
+    with open(output, "w") as handle:
+        handle.close()
+    for number, index in enumerate(selected):
+        write_dfset(
+            output,
+            (
+                number,
+                int(index),
+                u_ens[index].reshape(nat, 3),
+                f_ens[index].reshape(nat, 3),
+                e_ens[index] / nat,
+            ),
+            comment=f"workdir: {directory or 'unknown'} (resumed)",
+        )
+    reporter.info(f"Reweighted DFSET saved: {output} ({len(selected)} entries)")
+
+    # Save raw DFSET (all unique samples, each once) - for post-processing
+    raw_output = Path(str(output or "DFSET.dat")).with_stem(Path(str(output or "DFSET.dat")).stem + "_raw")
+    with open(raw_output, "w") as handle:
+        handle.close()
+    for number, index in enumerate(range(len(u_ens))):
+        write_dfset(
+            raw_output,
+            (
+                number,
+                int(index),
+                u_ens[index].reshape(nat, 3),
+                f_ens[index].reshape(nat, 3),
+                e_ens[index] / nat,
+            ),
+            comment=f"workdir: {directory or 'unknown'} (resumed)",
+        )
+    reporter.info(f"Raw DFSET saved: {raw_output} ({len(u_ens)} unique entries)")
+
+    # Save model checkpoint for resuming calculations
+    checkpoint_output = Path(str(output or "DFSET.dat")).with_suffix(".npz")
+    np.savez_compressed(
+        checkpoint_output,
+        phi=phi,
+        fc=fc,
+        temperature=temperature,
+        cutoff=cutoff,
+        nat=nat,
+        weight_policy=weight_policy,
+        tau=tau,
+        energy0=energy0,
+        dataset_u=u_ens,
+        dataset_f=f_ens,
+        dataset_e=e_ens,
+        dataset_log_q=log_q_ens,
+        dataset_energy_model=energy_model_ens,
+        dataset_block=block_ens,
+        seed=seed,
+        n_train=n_train,
+        n_eval=n_eval,
+        ess_threshold=ess_threshold,
+        force_threshold=force_threshold,
+        max_blocks=max_blocks,
+        dft_budget=dft_budget,
+    )
+    reporter.info(f"Model checkpoint saved: {checkpoint_output}")
+
+    reporter.done(
+        f"Total DFT evaluations: {task_counter}, "
+        f"output: {output}, "
+        f"final ESS={ess:.2f}, force residual={residual:.3f} (resumed)"
+    )
+
+    return {
+        "phi": phi,
+        "force_constants": fc,
+        "dataset": dataset,
+        "weights": w,
+        "ess": ess,
+        "force_residual": residual,
+        "multiplicities": multiplicities,
+        "energy0": energy0,
+        "evaluations": task_counter,
+        "output": str(output),
+        "raw_output": str(raw_output),
+        "checkpoint_output": str(checkpoint_output),
+        "resumed": True,
     }
 
