@@ -339,6 +339,7 @@ def run(
 def resume_from_checkpoint(
     checkpoint_path,
     calculator,
+    cryst=None,
     n_eval=None,
     n_out=None,
     seed=None,
@@ -352,6 +353,7 @@ def resume_from_checkpoint(
     persist=None,
     output=None,
     verbose=True,
+    nwork=1,
 ):
     """Resume canonical sampling from a checkpoint file.
 
@@ -399,6 +401,8 @@ def resume_from_checkpoint(
     import numpy as np
     from pathlib import Path
 
+    reporter = ProgressReporter(verbose=verbose)
+
     data = np.load(checkpoint_path, allow_pickle=True)
 
     # Load checkpoint data
@@ -435,14 +439,30 @@ def resume_from_checkpoint(
             "f": f_ens[i:i+1],
             "energy": np.array([e_ens[i]]),
             "log_q": np.array([log_q_ens[i]]),
-            "energy_model": np.array([energy_model_ens[i]]) if not np.isnan(energy_model_ens[i]) else None,
+            "energy_model": np.array([energy_model_ens[i]]),
             "block": int(block_ens[i]),
         })
 
     # Compute current state
+    if cryst is None:
+        raise ValueError(
+            "cryst (structure) is required to resume; the checkpoint stores "
+            "only `nat`, not cell/positions/elements. Pass cryst=... "
+            "(CLI supplies it from FNAME)."
+        )
     rng = np.random.default_rng(seed)
     used = len(u_ens)
     task_counter = int(np.max(block_ens)) + 1 if len(block_ens) > 0 else 0
+
+    def evaluate_batch(u, block, energy_model=None, log_q=None):
+        nonlocal used, task_counter
+        n_configs = len(u)
+        energies, forces = evaluate(cryst, u, calculator, directory=directory,
+                                    base_task_id=task_counter, verbose=True, nwork=nwork)
+        task_counter += n_configs
+        used += n_configs
+        accumulate(dataset, u, forces, energies, log_q, energy_model, block=block)
+        return energies, forces
 
     # Recompute weights and state
     from hecss.reweight import weights
@@ -453,8 +473,8 @@ def resume_from_checkpoint(
         policy=weight_policy,
         tau=tau,
         energy0=energy0,
-    )[0]
-    residual = _force_residual([{"u": u, "f": f} for u, f in zip(u_ens, f_ens)], phi)
+    )
+    residual = _force_residual(dataset, phi)
 
     # Continue Stage 4: Adaptive refinement (same as run() but starting from Stage 4)
     block = 0

@@ -524,7 +524,7 @@ def hecss_canonical(fname, workdir, temp, calc, dfset, cutoff, n_train, nsamples
     if resume:
         from hecss.pipeline import resume_from_checkpoint
         result = resume_from_checkpoint(
-            resume, calculator,
+            resume, calculator, cryst=cryst,
             n_eval=nsamples if nsamples else None,
             n_out=n_out,
             seed=seed,
