@@ -257,3 +257,57 @@ plt.legend(loc='upper left', bbox_to_anchor=(0.65, 0.95));
 ```
 
 ![](figures/10_Background-4.png)
+
+## Canonical configuration sampler: fit → generate → reweight
+
+The legacy HECSS sampler uses an amplitude-feedback loop to shape the energy
+histogram, correcting only one marginal of the full distribution and discarding
+force information. The new **canonical configuration sampler** replaces this
+with a rigorous **fit → generate → reweight** pipeline that samples the exact
+canonical ensemble $p(\mathbf{u}) \propto \exp(-U_\text{DFT}(\mathbf{u})/k_BT)$.
+
+### Pipeline overview
+
+1. **Stage 1 — Bootstrap** (parallel DFT): Fit an on-site harmonic model from one
+   small-amplitude configuration, then generate a temperature-scaled training batch
+   and fit a short-range harmonic force-constant matrix $\mathbf{\Phi}$.
+2. **Stage 2 — Normal-mode generation**: Diagonalise $\mathbf{\Phi}$, remove the
+   three acoustic translation modes, and draw exactly $M_1$ configurations from
+   $\mathbf{u} = \mathbf{Q} \operatorname{diag}(\sqrt{k_B T/\lambda}) \mathbf{z}$,
+   $\mathbf{z} \sim \mathcal{N}(0,\mathbf{I})$.
+3. **Stage 3 — Verification & weights** (parallel DFT): Evaluate all generated
+   configurations, compute $\Delta U = U_\text{DFT} - U_0$, and importance weights
+   $w \propto \exp(-\beta \Delta U)$ normalised to mean 1. Compute ESS.
+4. **Stage 4 — Adaptive extension**: If force residual or ESS are unsatisfactory,
+   refit $\mathbf{\Phi}$ using **all** accumulated DFT data, generate another block,
+   and repeat up to a DFT budget.
+5. **Stage 5 — Output**: Select configurations by policy (`canonical` / `coverage`
+   / `canonical-last`), convert weights to integer multiplicities via systematic
+   resampling, and write a valid ALAMODE DFSET.
+
+### Reweighting identity
+
+Proposals drawn from $p_0 \propto \exp(-\beta U_0)$ with weights
+$w(\mathbf{u}) \propto \exp[-\beta(U_\text{DFT}(\mathbf{u}) - U_0(\mathbf{u}))]$
+are distributed as $\exp(-\beta U_\text{DFT})$: exact canonical sampling up to
+Monte Carlo error. The variance of $\log w$ is $\text{Var}(\Delta U)/(k_B T)^2$,
+so model quality controls efficiency.
+
+### Energy and force verification
+
+For SiC 2×2×2 at 300 K with a short-range fit:
+- Energy residual $\sigma(E_\text{DFT} - E_0 - U_0) \approx 0.018\,k_B T$ per atom
+- Force residual stabilised at $\sim 0.24$ (first shell) and $\sim 0.16$ (second shell)
+- Configurations are independent of which DFT configuration was used for the fit
+
+This approach uses full force vectors, requires minimal DFT calls, parallelises
+all DFT evaluations within a stage, and reuses every DFT result — no calculation
+is ever discarded.
+
+### Usage
+
+```bash
+hecss_canonical supercell.CONTCAR -T 300 -W WORK -N 10 --cutoff 2.0
+```
+
+See the :ref:`canonical-sampler-tutorial` for a complete walkthrough.

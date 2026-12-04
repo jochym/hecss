@@ -1,8 +1,12 @@
-"""The core functionality of the HECSS module is provided by the `HECSS` class which encapsulates the `_sampler` generator and exposes `sample` and `generate` as public API."""
+"""The core functionality of the HECSS module.
 
+The `HECSS` class and its amplitude-feedback sampler are **deprecated**.
+Use the new ``fit → generate → reweight`` pipeline in :mod:`hecss.pipeline`
+and :mod:`hecss.generator` instead. The legacy sampler is kept for comparison
+during development and will be removed in a future release.
+"""
 
-__all__ = ['HECSS']
-
+import warnings
 import pathlib
 import sys
 
@@ -32,7 +36,12 @@ _disp_dists = {
 class HECSS:
     '''
     Class encapsulating the sampling and weight generation 
-    for the HECSS algorithm.
+    for the **deprecated** HECSS amplitude-feedback algorithm.
+    
+    .. deprecated:: 0.7.0
+       The amplitude-feedback sampler is replaced by the fit → generate → reweight
+       pipeline in :mod:`hecss.pipeline`. This class is kept for comparison during
+       development and will be removed in a future release.
     
     Create the HECSS sampling object. It is intended to be a single object
     per crystal `cryst` used to run samplers for one or more temperatures.
@@ -60,6 +69,13 @@ class HECSS:
     
     def __init__(self, cryst, calc, width=None, maxburn=20, w_search=True,
                  disp_dist = 'normal', directory=None, pbar=False):
+        
+        warnings.warn(
+            "HECSS amplitude-feedback sampler is deprecated; "
+            "use hecss.pipeline.run() for the fit → generate → reweight pipeline.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         
         self.cryst = cryst
         self.calc = calc
