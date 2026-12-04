@@ -233,6 +233,7 @@ def run(
         w, ess = weights(dataset, temperature, weight_policy, tau, energy0)
         residual = _force_residual(dataset, phi)
         reporter.info(f"After block {block}: ESS={ess:.2f}/{len(dataset)}, residual={residual:.3f}")
+        block += 1
 
     # Stage 5: systematic resampling
     reporter.stage_start("Stage 5: Ensemble selection", f"policy={weight_policy}")
