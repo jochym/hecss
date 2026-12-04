@@ -1,10 +1,8 @@
 # hecss.xscale
 
-!!! note "Planned merge in 0.7"
-    `plot_virial_stat` also exists in `hecss.monitor`, where it plots the
-    dimensional virial/T ratio and returns nothing. This module implements
-    the sample-normalised variant and returns the amplitude correction
-    matrix. The two will be merged into `hecss.monitor.plot_virial_stat` in
-    0.7; this function will remain as a compatibility alias for one release.
+!!! warning "Deprecated in 0.7"
+    `plot_virial_stat` is a compatibility alias for
+    `hecss.monitor.plot_virial_stat(..., normalised=True)` and will be removed
+    in 0.8. Use `hecss.monitor` directly.
 
 ::: hecss.xscale

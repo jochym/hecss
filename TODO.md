@@ -5,13 +5,14 @@ work is done. Items marked "on request" are deliberately deferred.
 
 ## 0.7 — API cleanup
 
-- [ ] Merge the two `plot_virial_stat` implementations. `hecss.monitor` plots
+- [x] Merge the two `plot_virial_stat` implementations. `hecss.monitor` plots
       the dimensional virial/T ratio and returns nothing; `hecss.xscale`
       normalises by the sample mean, plots `1/sqrt(virial)` and returns an
       amplitude correction matrix. Consolidate both into
       `hecss.monitor.plot_virial_stat` with a switch selecting the normalised
       variant, leave a `DeprecationWarning` alias in `hecss.xscale` for one
       release, then remove it and update `docs/api/{monitor,xscale}.md`.
+      Alias removal is deferred to 0.8.
 
 ## On request (deferred)
 
