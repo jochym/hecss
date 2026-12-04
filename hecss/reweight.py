@@ -8,7 +8,7 @@ __all__ = ["accumulate", "weights", "systematic_resample"]
 POLICIES = ("canonical", "coverage", "canonical-last")
 
 
-def accumulate(dataset, u, f, energy, log_q, energy_model=None, block=0):
+def accumulate(dataset, u, f, energy, log_q, energy_model=None, block=0, task_ids=None):
     """Append one DFT batch to the accumulating dataset.
 
     Every result is kept; no configuration is ever discarded.
@@ -24,16 +24,17 @@ def accumulate(dataset, u, f, energy, log_q, energy_model=None, block=0):
             energy_model_arr = np.full(n, energy_model_arr, dtype=float)
         elif energy_model_arr.shape != (n,):
             energy_model_arr = np.broadcast_to(energy_model_arr, n)
-    dataset.append(
-        {
-            "u": batch,
-            "f": forces,
-            "energy": np.asarray(energy, dtype=float),
-            "log_q": np.asarray(log_q, dtype=float),
-            "energy_model": energy_model_arr,
-            "block": block,
-        }
-    )
+    record = {
+        "u": batch,
+        "f": forces,
+        "energy": np.asarray(energy, dtype=float),
+        "log_q": np.asarray(log_q, dtype=float),
+        "energy_model": energy_model_arr,
+        "block": block,
+    }
+    if task_ids is not None:
+        record["task_ids"] = np.asarray(task_ids, dtype=int)
+    dataset.append(record)
     return dataset
 
 

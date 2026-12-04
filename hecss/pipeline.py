@@ -161,12 +161,13 @@ def run(
     def evaluate_batch(u, block, energy_model=None, log_q=None):
         nonlocal used, task_counter
         n_configs = len(u)
+        task_ids = np.arange(task_counter, task_counter + n_configs)
         reporter.info(f"Evaluating {n_configs} configurations (block {block})...")
         energies, forces = evaluate(cryst, u, calculator, directory=directory, 
                                     base_task_id=task_counter, verbose=True, nwork=nwork)
         task_counter += n_configs
         used += n_configs
-        accumulate(dataset, u, forces, energies, log_q, energy_model, block=block)
+        accumulate(dataset, u, forces, energies, log_q, energy_model, block=block, task_ids=task_ids)
         return energies, forces
 
     reporter.info(f"Work directory: {directory}")
@@ -246,6 +247,7 @@ def run(
     log_q_ens = np.concatenate([record["log_q"] for record in dataset])
     energy_model_ens = np.concatenate([record["energy_model"] for record in dataset])
     block_ens = np.concatenate([np.full(len(record["u"]), record["block"]) for record in dataset])
+    task_ids_ens = np.concatenate([record.get("task_ids", np.arange(len(record["u"]))) for record in dataset])
     selected = np.repeat(np.arange(len(u_ens)), multiplicities)
     
     # Save reweighted DFSET (with multiplicities) - main output
@@ -259,10 +261,10 @@ def run(
             output,
             (
                 number,
-                int(index),
+                int(task_ids_ens[index]),
                 u_ens[index].reshape(nat, 3),
                 f_ens[index].reshape(nat, 3),
-                e_ens[index] / nat,
+                (e_ens[index] - energy0) / nat,
             ),
             comment=f"workdir: {workdir_str}",
         )
@@ -277,10 +279,10 @@ def run(
             raw_output,
             (
                 number,
-                int(index),
+                int(task_ids_ens[index]),
                 u_ens[index].reshape(nat, 3),
                 f_ens[index].reshape(nat, 3),
-                e_ens[index] / nat,
+                (e_ens[index] - energy0) / nat,
             ),
             comment=f"workdir: {workdir_str}",
         )
@@ -460,11 +462,12 @@ def resume_from_checkpoint(
     def evaluate_batch(u, block, energy_model=None, log_q=None):
         nonlocal used, task_counter
         n_configs = len(u)
+        task_ids = np.arange(task_counter, task_counter + n_configs)
         energies, forces = evaluate(cryst, u, calculator, directory=directory,
                                     base_task_id=task_counter, verbose=True, nwork=nwork)
         task_counter += n_configs
         used += n_configs
-        accumulate(dataset, u, forces, energies, log_q, energy_model, block=block)
+        accumulate(dataset, u, forces, energies, log_q, energy_model, block=block, task_ids=task_ids)
         return energies, forces
 
     # Recompute weights and state
@@ -507,6 +510,7 @@ def resume_from_checkpoint(
     log_q_ens = np.concatenate([record["log_q"] for record in dataset])
     energy_model_ens = np.concatenate([record["energy_model"] for record in dataset])
     block_ens = np.concatenate([np.full(len(record["u"]), record["block"]) for record in dataset])
+    task_ids_ens = np.concatenate([record.get("task_ids", np.arange(len(record["u"]))) for record in dataset])
     selected = np.repeat(np.arange(len(u_ens)), multiplicities)
 
     # Save reweighted DFSET (with multiplicities) - main output
@@ -518,10 +522,10 @@ def resume_from_checkpoint(
             output,
             (
                 number,
-                int(index),
+                int(task_ids_ens[index]),
                 u_ens[index].reshape(nat, 3),
                 f_ens[index].reshape(nat, 3),
-                e_ens[index] / nat,
+                (e_ens[index] - energy0) / nat,
             ),
             comment=f"workdir: {directory or 'unknown'} (resumed)",
         )
@@ -536,10 +540,10 @@ def resume_from_checkpoint(
             raw_output,
             (
                 number,
-                int(index),
+                int(task_ids_ens[index]),
                 u_ens[index].reshape(nat, 3),
                 f_ens[index].reshape(nat, 3),
-                e_ens[index] / nat,
+                (e_ens[index] - energy0) / nat,
             ),
             comment=f"workdir: {directory or 'unknown'} (resumed)",
         )
