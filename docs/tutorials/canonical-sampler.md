@@ -33,10 +33,11 @@ phonons → low ESS / high residual; see below).
 - `--energy0 E0` (skip E₀ DFT; `energy0=`); `--restart` (VASP restart
   `WAVECAR`/`CHGCAR` from supercell, `restart=True`);
   `--resume PATH.npz` (continue; see below).
-- `max_blocks=10`, `ess_threshold=0.5`, `force_threshold=0.3` (`run()`
-  defaults). **CLI does not expose `--max-blocks` / `--ess-threshold` /
-  `--force-threshold`**; CLI adds `--resume`. Use Python `run(...)` for
-  full control.
+- `max_blocks=10`, `ess_threshold=0.5`, `force_threshold=0.3`. CLI
+  exposes **`--max-blocks`, `--ess-threshold`, `--force-threshold`**
+  (default `None` → `run()` default / restored checkpoint); `--resume`;
+  on resume `max_blocks` is total *for this call* and Stage 4 is skipped
+  if already converged.
 
 Final printed: `ESS`, `force residual`, `DFT evaluations`, `output`.
 

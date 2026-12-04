@@ -183,9 +183,10 @@ hecss_canonical FNAME -T 300 -W WORK -N 10 --cutoff 3 -C VASP -c ./runcalc.sh -s
   `--tau`; `--dft-budget`; `--energy0 E0` (skip E₀ DFT);
   `--restart` (VASP restart `WAVECAR`/`CHGCAR` from supercell).
 - Adaptive-refinement knobs `max_blocks=10`, `ess_threshold=0.5`,
-  `force_threshold=0.3` use `run()` defaults. **CLI does not expose
-  `--max-blocks`/`--ess-threshold`/`--force-threshold`**; CLI only adds
-  `--resume`. Use Python `hecss.pipeline.run(...)` for full control.
+  `force_threshold=0.3`. CLI exposes **`--max-blocks`, `--ess-threshold`,
+  `--force-threshold`** (default `None` → `run()` default / restored
+  checkpoint); on `--resume`, `max_blocks` is total *for this call*, and
+  Stage 4 is skipped if already converged.
 
 ### Outputs
 

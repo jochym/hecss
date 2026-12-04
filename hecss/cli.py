@@ -454,6 +454,9 @@ def plot_bands( bands, output, x, sixel, width, height, label, nodecor):
               help='Ensemble weighting policy.')
 @click.option('--tau', default=1.0, type=float, help='Tempering factor for the coverage policy.')
 @click.option('--dft-budget', default=None, type=int, help='Maximum number of DFT evaluations.')
+@click.option('--max-blocks', default=None, type=int, help='Max adaptive blocks (default: 10 / checkpoint; on resume total for this call).')
+@click.option('--ess-threshold', default=None, type=float, help='ESS stopping threshold (default: 0.5 / checkpoint).')
+@click.option('--force-threshold', default=None, type=float, help='Force-residual stopping threshold (default: 0.3 / checkpoint).')
 @click.option('-c', '--command', default='./run-calc', help='Command to run VASP.')
 @click.option('--tersoff-file', default='', type=click.Path(),
               help='Path to Tersoff potential file (required for Tersoff calculator).')
@@ -470,7 +473,8 @@ def plot_bands( bands, output, x, sixel, width, height, label, nodecor):
 @click.version_option(hecss.__version__, '-V', '--version', message=_version_message)
 @click.help_option('-h', '--help')
 def hecss_canonical(fname, workdir, temp, calc, dfset, cutoff, n_train, nsamples,
-                    n_out, seed, weight_policy, tau, dft_budget, command,
+                    n_out, seed, weight_policy, tau, dft_budget, max_blocks,
+                    ess_threshold, force_threshold, command,
                     tersoff_file, kim_model, quiet, energy0, restart, resume, nwork):
     """Run the fit → generate → reweight canonical sampler on FNAME."""
     if not math.isfinite(temp) or temp <= 0:
@@ -531,9 +535,9 @@ def hecss_canonical(fname, workdir, temp, calc, dfset, cutoff, n_train, nsamples
             weight_policy=weight_policy,
             tau=tau,
             dft_budget=dft_budget,
-            max_blocks=None,
-            ess_threshold=None,
-            force_threshold=None,
+            max_blocks=max_blocks,
+            ess_threshold=ess_threshold,
+            force_threshold=force_threshold,
             directory=str(workdir),
             output=str(workdir / dfset),
             verbose=not quiet,
@@ -544,6 +548,9 @@ def hecss_canonical(fname, workdir, temp, calc, dfset, cutoff, n_train, nsamples
             cryst, calculator, temp,
             cutoff=cutoff_val, n_train=n_train, n_eval=nsamples, n_out=n_out,
             seed=seed, weight_policy=weight_policy, tau=tau, dft_budget=dft_budget,
+            max_blocks=max_blocks if max_blocks is not None else 10,
+            ess_threshold=ess_threshold if ess_threshold is not None else 0.5,
+            force_threshold=force_threshold if force_threshold is not None else 0.3,
             directory=str(workdir), output=str(workdir / dfset),
             verbose=not quiet, energy0=energy0, nwork=nwork,
         )
