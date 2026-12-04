@@ -454,7 +454,7 @@ def plot_bands( bands, output, x, sixel, width, height, label, nodecor):
 @click.option('--tau', default=1.0, type=float, help='Tempering factor for the coverage policy.')
 @click.option('--dft-budget', default=None, type=int, help='Maximum number of DFT evaluations.')
 @click.option('-c', '--command', default='./run-calc', help='Command to run VASP.')
-@click.option('--tersoff-file', default='', type=click.Path(exists=True),
+@click.option('--tersoff-file', default='', type=click.Path(),
               help='Path to Tersoff potential file (required for Tersoff calculator).')
 @click.option('--kim-model', default='', type=str,
               help='OpenKIM model ID (required for KIM calculator).')
@@ -486,6 +486,9 @@ def hecss_canonical(fname, workdir, temp, calc, dfset, cutoff, n_train, nsamples
     elif calc == 'Tersoff':
         if not tersoff_file:
             print('Error: --tersoff-file is required for Tersoff calculator.')
+            return
+        if not Path(tersoff_file).exists():
+            print(f'Error: Tersoff potential file does not exist: {tersoff_file}')
             return
         calculator = lambda: Tersoff.from_lammps(tersoff_file)
     elif calc == 'KIM':
