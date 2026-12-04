@@ -1111,24 +1111,61 @@
 <p>The command line interface for the HECSS sampler</p>
 </blockquote>
 <h2 id="setup">Setup<a class="headerlink" href="#setup" title="Permanent link">&para;</a></h2>
-<p>The examples below call the Click commands in-process. Import them and create
-the temporary work directories before running the snippets. VASP and a
-<code>./run-calc</code> wrapper (described below) must be available for the sampling
-examples.</p>
-<div class="language-python highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">tempfile</span><span class="w"> </span><span class="kn">import</span> <span class="n">TemporaryDirectory</span>
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="kn">from</span><span class="w"> </span><span class="nn">hecss.cli</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span><span class="n">calculate_xscale</span><span class="p">,</span> <span class="n">hecss_sampler</span><span class="p">,</span> <span class="n">plot_bands</span><span class="p">,</span>
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>                       <span class="n">plot_stats</span><span class="p">,</span> <span class="n">reshape_sample</span><span class="p">,</span> <span class="n">run_cli_cmd</span><span class="p">)</span>
-<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>
-<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="n">Path</span><span class="p">(</span><span class="s1">'TMP'</span><span class="p">)</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="n">calc_dir</span> <span class="o">=</span> <span class="n">TemporaryDirectory</span><span class="p">(</span><span class="nb">dir</span><span class="o">=</span><span class="s1">'TMP'</span><span class="p">)</span>
-<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="n">calc_dir_2</span> <span class="o">=</span> <span class="n">TemporaryDirectory</span><span class="p">(</span><span class="nb">dir</span><span class="o">=</span><span class="s1">'TMP'</span><span class="p">)</span>
+<p>Install the package and activate your virtual environment:</p>
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>$<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>hecss
 </code></pre></div>
+<p>Every transcript below is generated from a real command by <code>python docs/gen_cli_examples.py</code>;
+relative paths are to the repository root. Contributors can verify that the
+transcripts and figures are current with
+<code>python docs/gen_cli_examples.py --check</code>.</p>
+<p>The sampling commands need VASP and a <code>./run-calc</code> wrapper (described below).
+The post-processing commands run on the data shipped in <code>example/</code> without
+VASP, so their output and plots are reproduced here.</p>
 <h2 id="command-line-hecss-sampler">Command line hecss sampler<a class="headerlink" href="#command-line-hecss-sampler" title="Permanent link">&para;</a></h2>
-<p>The HECSS sampler can be also used from the command line using <code>hecss-sampler</code> command:</p>
-<div class="language-python highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">run_cli_cmd</span><span class="p">(</span><span class="n">hecss_sampler</span><span class="p">,</span> <span class="s1">'-V'</span><span class="p">)</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">run_cli_cmd</span><span class="p">(</span><span class="n">hecss_sampler</span><span class="p">,</span> <span class="s1">'--help'</span><span class="p">)</span>
+<p>The sampler is installed as the <code>hecss_sampler</code> command:</p>
+<div class="language-text highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>$ hecss_sampler -V
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>HECSS, version 0.6.4
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>High Efficiency Configuration Space Sampler
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>(C) 2021-2024 by Paweł T. Jochym
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>    License: GPL v3 or later
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>$ hecss_sampler --help
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>Usage: hecss-sampler [OPTIONS] FNAME
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>  Run HECSS sampler on the structure in the provided file (FNAME). Read the
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>  docs at: https://jochym.github.io/hecss/
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>  FNAME - Supercell structure file. The containing 
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>          directory must be readable by Vasp(restart).
+<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a>          Usually this is a CONTCAR file for a supercell.
+<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a>
+<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a>Options:
+<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a>  -W, --workdir PATH      Work directory
+<a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a>  -l, --label TEXT        Label for the calculations.
+<a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a>  -T, --temp FLOAT        Target temperature in Kelvin.
+<a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a>  -w, --width FLOAT       Initial scale of the prior distribution
+<a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a>  -a, --ampl PATH         Initialise amplitude correction from the file.
+<a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a>  -s, --scale PATH        Save amplitude correction history
+<a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a>  -m, --symprec FLOAT     Symmetry search tolerance.
+<a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a>  -C, --calc TEXT         ASE calculator to be used for the job. Supported
+<a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a>                          calculators: VASP (default)
+<a id="__codelineno-2-22" name="__codelineno-2-22" href="#__codelineno-2-22"></a>  -S, --setups TEXT       setups parameter of the calculator to force use of the
+<a id="__codelineno-2-23" name="__codelineno-2-23" href="#__codelineno-2-23"></a>                          particular variants of pseudopotentials in the
+<a id="__codelineno-2-24" name="__codelineno-2-24" href="#__codelineno-2-24"></a>                          calculations. By default pseudopotentials are guessed
+<a id="__codelineno-2-25" name="__codelineno-2-25" href="#__codelineno-2-25"></a>                          from the POTCAR in the supercell directory.
+<a id="__codelineno-2-26" name="__codelineno-2-26" href="#__codelineno-2-26"></a>  -n, --nodfset           Do not write DFSET file for ALAMODE
+<a id="__codelineno-2-27" name="__codelineno-2-27" href="#__codelineno-2-27"></a>  -d, --dfset TEXT        Name of the DFSET file
+<a id="__codelineno-2-28" name="__codelineno-2-28" href="#__codelineno-2-28"></a>  -N, --nsamples INTEGER  Number of samples to be generated
+<a id="__codelineno-2-29" name="__codelineno-2-29" href="#__codelineno-2-29"></a>  -e, --neta INTEGER      Number of samples for width scale estimation (ignored
+<a id="__codelineno-2-30" name="__codelineno-2-30" href="#__codelineno-2-30"></a>                          when -w is given)
+<a id="__codelineno-2-31" name="__codelineno-2-31" href="#__codelineno-2-31"></a>  -c, --command TEXT      Command to run calculator
+<a id="__codelineno-2-32" name="__codelineno-2-32" href="#__codelineno-2-32"></a>  -k, --nwork INTEGER     Parallel workers for width estimation only
+<a id="__codelineno-2-33" name="__codelineno-2-33" href="#__codelineno-2-33"></a>                          (0=unlimited); sampling runs serially
+<a id="__codelineno-2-34" name="__codelineno-2-34" href="#__codelineno-2-34"></a>  -p, --pbar / --no-pbar  Show or hide the progress bar (shown by default)
+<a id="__codelineno-2-35" name="__codelineno-2-35" href="#__codelineno-2-35"></a>  -V, --version           Show the version and exit.
+<a id="__codelineno-2-36" name="__codelineno-2-36" href="#__codelineno-2-36"></a>  -h, --help              Show this message and exit.
 </code></pre></div>
 <p>To use it you need to prepare:</p>
 <ol>
@@ -1136,36 +1173,36 @@ examples.</p>
    <code>example/scripts/run-calc.example</code> to <code>./run-calc</code> in the root of your
    project tree.</li>
 </ol>
-<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="ch">#!/bin/bash</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="c1"># This script should run vasp in current directory </span>
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="c1"># and wait for the run to finish.</span>
-<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="c1"># </span>
-<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="c1"># A generic line using SLURM would look like this:</span>
-<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="c1">#</span>
-<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="c1"># sbatch [job_params] -W vasp_running_script</span>
-<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="c1">#</span>
-<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="c1"># The "-W" param makes the sbatch command wait for the job to finish.</span>
-<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a>
-<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a>
-<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="nv">JN</span><span class="o">=</span><span class="sb">`</span><span class="nb">pwd</span><span class="sb">`</span>
-<a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="nv">JN</span><span class="o">=</span><span class="sb">`</span>basename<span class="w"> </span><span class="si">${</span><span class="nv">JN</span><span class="si">}</span><span class="sb">`</span>
-<a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a>
-<a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a><span class="c1"># Partition of the cluster</span>
-<a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a><span class="nv">PART</span><span class="o">=</span>small
-<a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a>
-<a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a><span class="c1"># Number of nodes</span>
-<a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a><span class="nv">N</span><span class="o">=</span><span class="m">1</span>
-<a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a>
-<a id="__codelineno-2-22" name="__codelineno-2-22" href="#__codelineno-2-22"></a><span class="c1"># Number of MPI tasks</span>
-<a id="__codelineno-2-23" name="__codelineno-2-23" href="#__codelineno-2-23"></a><span class="nv">ntask</span><span class="o">=</span><span class="m">64</span>
-<a id="__codelineno-2-24" name="__codelineno-2-24" href="#__codelineno-2-24"></a>
-<a id="__codelineno-2-25" name="__codelineno-2-25" href="#__codelineno-2-25"></a><span class="c1"># Name the job after directory if no label is passed as first argument</span>
-<a id="__codelineno-2-26" name="__codelineno-2-26" href="#__codelineno-2-26"></a><span class="k">if</span><span class="w"> </span><span class="o">[</span><span class="w"> </span><span class="s2">"</span><span class="si">${</span><span class="nv">1</span><span class="si">}</span><span class="s2">."</span><span class="w"> </span>!<span class="o">=</span><span class="w"> </span><span class="s2">"."</span><span class="w"> </span><span class="o">]</span><span class="p">;</span><span class="w"> </span><span class="k">then</span>
-<a id="__codelineno-2-27" name="__codelineno-2-27" href="#__codelineno-2-27"></a><span class="w">  </span><span class="nv">JN</span><span class="o">=</span><span class="si">${</span><span class="nv">1</span><span class="si">}</span>
-<a id="__codelineno-2-28" name="__codelineno-2-28" href="#__codelineno-2-28"></a><span class="k">fi</span>
-<a id="__codelineno-2-29" name="__codelineno-2-29" href="#__codelineno-2-29"></a>
-<a id="__codelineno-2-30" name="__codelineno-2-30" href="#__codelineno-2-30"></a>sbatch<span class="w"> </span>-W<span class="w"> </span>-J<span class="w"> </span><span class="si">${</span><span class="nv">JN</span><span class="si">}</span><span class="w"> </span>-p<span class="w"> </span><span class="nv">$PART</span><span class="w"> </span>-N<span class="w"> </span><span class="nv">$N</span><span class="w"> </span>-n<span class="w"> </span><span class="nv">$ntask</span><span class="w"> </span>run-vasp-script
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="ch">#!/bin/bash</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="c1"># This script should run vasp in current directory</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="c1"># and wait for the run to finish.</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="c1">#</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="c1"># A generic line using SLURM would look like this:</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="c1">#</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="c1"># sbatch [job_params] -W vasp_running_script</span>
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="c1">#</span>
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="c1"># The "-W" param makes the sbatch command wait for the job to finish.</span>
+<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a>
+<a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a>
+<a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="nv">JN</span><span class="o">=</span><span class="sb">`</span><span class="nb">pwd</span><span class="sb">`</span>
+<a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a><span class="nv">JN</span><span class="o">=</span><span class="sb">`</span>basename<span class="w"> </span><span class="si">${</span><span class="nv">JN</span><span class="si">}</span><span class="sb">`</span>
+<a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a>
+<a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a><span class="c1"># Partition of the cluster</span>
+<a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a><span class="nv">PART</span><span class="o">=</span>small
+<a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a>
+<a id="__codelineno-3-19" name="__codelineno-3-19" href="#__codelineno-3-19"></a><span class="c1"># Number of nodes</span>
+<a id="__codelineno-3-20" name="__codelineno-3-20" href="#__codelineno-3-20"></a><span class="nv">N</span><span class="o">=</span><span class="m">1</span>
+<a id="__codelineno-3-21" name="__codelineno-3-21" href="#__codelineno-3-21"></a>
+<a id="__codelineno-3-22" name="__codelineno-3-22" href="#__codelineno-3-22"></a><span class="c1"># Number of MPI tasks</span>
+<a id="__codelineno-3-23" name="__codelineno-3-23" href="#__codelineno-3-23"></a><span class="nv">ntask</span><span class="o">=</span><span class="m">64</span>
+<a id="__codelineno-3-24" name="__codelineno-3-24" href="#__codelineno-3-24"></a>
+<a id="__codelineno-3-25" name="__codelineno-3-25" href="#__codelineno-3-25"></a><span class="c1"># Name the job after directory if no label is passed as first argument</span>
+<a id="__codelineno-3-26" name="__codelineno-3-26" href="#__codelineno-3-26"></a><span class="k">if</span><span class="w"> </span><span class="o">[</span><span class="w"> </span><span class="s2">"</span><span class="si">${</span><span class="nv">1</span><span class="si">}</span><span class="s2">."</span><span class="w"> </span>!<span class="o">=</span><span class="w"> </span><span class="s2">"."</span><span class="w"> </span><span class="o">]</span><span class="p">;</span><span class="w"> </span><span class="k">then</span>
+<a id="__codelineno-3-27" name="__codelineno-3-27" href="#__codelineno-3-27"></a><span class="w">  </span><span class="nv">JN</span><span class="o">=</span><span class="si">${</span><span class="nv">1</span><span class="si">}</span>
+<a id="__codelineno-3-28" name="__codelineno-3-28" href="#__codelineno-3-28"></a><span class="k">fi</span>
+<a id="__codelineno-3-29" name="__codelineno-3-29" href="#__codelineno-3-29"></a>
+<a id="__codelineno-3-30" name="__codelineno-3-30" href="#__codelineno-3-30"></a>sbatch<span class="w"> </span>-W<span class="w"> </span>-J<span class="w"> </span><span class="si">${</span><span class="nv">JN</span><span class="si">}</span><span class="w"> </span>-p<span class="w"> </span><span class="nv">$PART</span><span class="w"> </span>-N<span class="w"> </span><span class="nv">$N</span><span class="w"> </span>-n<span class="w"> </span><span class="nv">$ntask</span><span class="w"> </span>run-vasp-script
 </code></pre></div>
 <ol>
 <li>
@@ -1176,112 +1213,134 @@ examples.</p>
 </li>
 </ol>
 <p>The directory tree may look like this:</p>
-<div class="language-text highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>my_project ----- sc
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>             |
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>             +-- T_100
-<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>             |
-<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>             +-- T_200
-<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>             |
-<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>             +-- ...
-<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>             |
-<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>             +-- run-calc
+<div class="language-text highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>my_project ----- sc
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>             |
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>             +-- T_100
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>             |
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>             +-- T_200
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>             |
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a>             +-- ...
+<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a>             |
+<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a>             +-- run-calc
 </code></pre></div>
 <p>You execute the sampler from the <code>my_project</code> directory (remember to activate your virtual environment first). Generation of N=30 samples at T=100K:</p>
-<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>~$<span class="w"> </span><span class="nb">cd</span><span class="w"> </span>my_project
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>~$<span class="w"> </span>hecss_sampler<span class="w"> </span>-W<span class="w"> </span>T_100<span class="w"> </span>-T<span class="w"> </span><span class="m">100</span><span class="w"> </span>-N<span class="w"> </span><span class="m">30</span><span class="w"> </span>-c<span class="w"> </span>./run-calc<span class="w"> </span>sc/CONTCAR
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>~$<span class="w"> </span><span class="nb">cd</span><span class="w"> </span>my_project
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>~$<span class="w"> </span>hecss_sampler<span class="w"> </span>-W<span class="w"> </span>T_100<span class="w"> </span>-T<span class="w"> </span><span class="m">100</span><span class="w"> </span>-N<span class="w"> </span><span class="m">30</span><span class="w"> </span>-c<span class="w"> </span>./run-calc<span class="w"> </span>sc/CONTCAR
 </code></pre></div>
-<p>The above command will put the generated samples inside the <code>T_100</code> directory, together with the DFSET file with displacement-force data extracted from the calculation. The calculation may take a long time. Thus it is advisable to execute the hecss command inside <code>screen</code> (or some similar terminal multiplexer) to prevent the break of the calculation in case of session disconnection. The <code>hecss</code> command shows a progress to guide you through the calculation (ETA, time/it, data about last sample etc.). The example run is included at the bottom of this document.</p>
+<p>The above command will put the generated samples inside the <code>T_100</code> directory, together with the DFSET file with displacement-force data extracted from the calculation. The calculation may take a long time. Thus it is advisable to execute the hecss command inside <code>screen</code> (or some similar terminal multiplexer) to prevent the break of the calculation in case of session disconnection. The <code>hecss</code> command shows a progress to guide you through the calculation (ETA, time/it, data about last sample etc.). A real run is machine dependent, so its progress output is not captured here; use <code>--help</code> above for the full option list.</p>
 <h2 id="width-scale-estimation">Width scale estimation<a class="headerlink" href="#width-scale-estimation" title="Permanent link">&para;</a></h2>
-<p>Calling the sampler with N=0 runs only width scale (eta) estimation procedure for the temperature range 0-T Kelvin. The calculated value may be used as the -w parameter in subsequent calculations. Possibly even for temperatures outside of this range.</p>
-<div class="language-python highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="n">run_cli_cmd</span><span class="p">(</span><span class="n">hecss_sampler</span><span class="p">,</span> 
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>            <span class="sa">f</span><span class="s2">"-W </span><span class="si">{</span><span class="n">calc_dir</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2"> "</span>
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>            <span class="s2">"-T 1000 -N 0 -e 10 "</span>
-<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>            <span class="s2">"-k 0 "</span>
-<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>            <span class="s2">"-c ./run-calc.sh "</span>
-<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>            <span class="s2">"example/VASP_3C-SiC/1x1x1/sc_1x1x1/CONTCAR"</span><span class="p">)</span>
+<p>Calling the sampler with N=0 runs only width scale (eta) estimation procedure for the temperature range 0-T Kelvin. The calculated value may be used as the -w parameter in subsequent calculations. Possibly even for temperatures outside of this range. Passing <code>-w</code> explicitly disables this estimation.</p>
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>~$<span class="w"> </span>hecss_sampler<span class="w"> </span>-W<span class="w"> </span>TMP/cli<span class="w"> </span>-T<span class="w"> </span><span class="m">1000</span><span class="w"> </span>-N<span class="w"> </span><span class="m">0</span><span class="w"> </span>-e<span class="w"> </span><span class="m">10</span><span class="w"> </span>-k<span class="w"> </span><span class="m">0</span><span class="w"> </span>-c<span class="w"> </span>./run-calc.sh<span class="w"> </span>example/VASP_3C-SiC/1x1x1/sc_1x1x1/CONTCAR
 </code></pre></div>
 <h2 id="calculating-amplitude-correction-data">Calculating amplitude correction data<a class="headerlink" href="#calculating-amplitude-correction-data" title="Permanent link">&para;</a></h2>
 <p>The amplitude correction data can be saved into the file (-s parameter) and used in subsequent calculations (see below). This will speed up the initial equilibration of the degrees of freedom. This will be merged with eta estimation in future versions.</p>
-<div class="language-python highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="c1"># reset output file</span>
-<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="nb">open</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">calc_dir</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s1">/DFSET.dat'</span><span class="p">,</span> <span class="s1">'wt'</span><span class="p">)</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
-<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="nb">open</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">calc_dir</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s1">/DFSET.dat.raw'</span><span class="p">,</span> <span class="s1">'wt'</span><span class="p">)</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
-<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>
-<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="n">run_cli_cmd</span><span class="p">(</span><span class="n">hecss_sampler</span><span class="p">,</span> 
-<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a>            <span class="sa">f</span><span class="s2">"-W </span><span class="si">{</span><span class="n">calc_dir</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2"> "</span>
-<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a>            <span class="s2">"-T 300 -N 10 -w 1.85 "</span>
-<a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a>            <span class="s2">"-c ./run-calc.sh "</span>
-<a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a>            <span class="s2">"-s scale.dat "</span>
-<a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a>            <span class="s2">"example/VASP_3C-SiC/1x1x1/sc_1x1x1/CONTCAR"</span><span class="p">)</span>
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>~$<span class="w"> </span>hecss_sampler<span class="w"> </span>-W<span class="w"> </span>TMP/cli<span class="w"> </span>-T<span class="w"> </span><span class="m">300</span><span class="w"> </span>-N<span class="w"> </span><span class="m">10</span><span class="w"> </span>-w<span class="w"> </span><span class="m">1</span>.85<span class="w"> </span>-c<span class="w"> </span>./run-calc.sh<span class="w"> </span>-s<span class="w"> </span>scale.dat<span class="w"> </span>example/VASP_3C-SiC/1x1x1/sc_1x1x1/CONTCAR
 </code></pre></div>
 <h2 id="calculate-initial-amplitude-correction">Calculate initial amplitude correction<a class="headerlink" href="#calculate-initial-amplitude-correction" title="Permanent link">&para;</a></h2>
-<p>By saving the amplitude correction coefficients into the file with <code>-s</code> option of the sampler we can initialise following calculations with proper relations of relative displacement amplitudes. This may be also used to continue 
-the calculations with minimal startup overhead.</p>
-<div class="language-python highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="n">run_cli_cmd</span><span class="p">(</span><span class="n">calculate_xscale</span><span class="p">,</span> <span class="s2">"--help"</span><span class="p">)</span>
-<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="n">run_cli_cmd</span><span class="p">(</span><span class="n">calculate_xscale</span><span class="p">,</span> 
-<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>            <span class="sa">f</span><span class="s2">"-o </span><span class="si">{</span><span class="n">calc_dir</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">/iscale.dat -s 10 "</span>
-<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>            <span class="s2">"example/VASP_3C-SiC/1x1x1/sc_1x1x1/CONTCAR "</span>
-<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">calc_dir</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">/T_300.0K/scale.dat"</span><span class="p">)</span>
+<p>By saving the amplitude correction coefficients into the file with <code>-s</code> option of the sampler we can initialise following calculations with proper relations of relative displacement amplitudes. This may be also used to continue the calculations with minimal startup overhead.</p>
+<div class="language-text highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>$ calculate_xscale --help
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>Usage: calculate-xscale [OPTIONS] SUPERCELL SCALE
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>
+<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a>  Calculate initial values for amplitude correction coefficients  from the scale
+<a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a>  file data for the specified supercell.
+<a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a>
+<a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a>Options:
+<a id="__codelineno-8-9" name="__codelineno-8-9" href="#__codelineno-8-9"></a>  -o, --output PATH   Write output to the file.  [required]
+<a id="__codelineno-8-10" name="__codelineno-8-10" href="#__codelineno-8-10"></a>  -s, --skip INTEGER  Skip this number of samples at the beginning
+<a id="__codelineno-8-11" name="__codelineno-8-11" href="#__codelineno-8-11"></a>  -V, --version       Show the version and exit.
+<a id="__codelineno-8-12" name="__codelineno-8-12" href="#__codelineno-8-12"></a>  -h, --help          Show this message and exit.
+</code></pre></div>
+<p>A short scale history is included with the docs, so the conversion itself can be demonstrated without VASP:</p>
+<div class="language-text highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>$ calculate_xscale -o TMP/cli/iscale.dat -s 1 example/VASP_3C-SiC/1x1x1/sc_1x1x1/CONTCAR docs/assets/cli/scale.dat
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>Done. The initial scale saved to: TMP/cli/iscale.dat
 </code></pre></div>
 <h2 id="continue-the-calculation">Continue the calculation<a class="headerlink" href="#continue-the-calculation" title="Permanent link">&para;</a></h2>
-<div class="language-python highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="c1"># reset output file</span>
-<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="nb">open</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">calc_dir_2</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s1">/DFSET.dat'</span><span class="p">,</span> <span class="s1">'wt'</span><span class="p">)</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
-<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="nb">open</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">calc_dir_2</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s1">/DFSET.dat.raw'</span><span class="p">,</span> <span class="s1">'wt'</span><span class="p">)</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
-<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>
-<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="c1"># Calculate 10 more samples</span>
-<a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="n">run_cli_cmd</span><span class="p">(</span><span class="n">hecss_sampler</span><span class="p">,</span> 
-<a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a>            <span class="sa">f</span><span class="s2">"-W </span><span class="si">{</span><span class="n">calc_dir_2</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2"> -T 300 -N 10 -w 1.85 "</span>
-<a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a>            <span class="sa">f</span><span class="s2">"-c ./run-calc.sh -s scale.dat -a </span><span class="si">{</span><span class="n">calc_dir</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">/iscale.dat"</span>
-<a id="__codelineno-8-9" name="__codelineno-8-9" href="#__codelineno-8-9"></a>            <span class="s2">" example/VASP_3C-SiC/1x1x1/sc_1x1x1/CONTCAR"</span><span class="p">)</span>
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>~$<span class="w"> </span>hecss_sampler<span class="w"> </span>-W<span class="w"> </span>TMP/cli<span class="w"> </span>-T<span class="w"> </span><span class="m">300</span><span class="w"> </span>-N<span class="w"> </span><span class="m">10</span><span class="w"> </span>-w<span class="w"> </span><span class="m">1</span>.85<span class="w"> </span>-c<span class="w"> </span>./run-calc.sh<span class="w"> </span>-s<span class="w"> </span>scale.dat<span class="w"> </span>-a<span class="w"> </span>TMP/cli/iscale.dat<span class="w"> </span>example/VASP_3C-SiC/1x1x1/sc_1x1x1/CONTCAR
 </code></pre></div>
 <h2 id="sampling-re-shaping">Sampling re-shaping<a class="headerlink" href="#sampling-re-shaping" title="Permanent link">&para;</a></h2>
-<p>The reshaper of the sample set to any given temperature.</p>
-<div class="language-python highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="n">raw_a</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="s1">'TMP'</span><span class="p">)</span> <span class="o">/</span> <span class="n">calc_dir</span><span class="o">.</span><span class="n">name</span> <span class="o">/</span> <span class="s1">'T_300.0K'</span> <span class="o">/</span> <span class="s1">'DFSET.dat.raw'</span>
-<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="n">raw_b</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="s1">'TMP'</span><span class="p">)</span> <span class="o">/</span> <span class="n">calc_dir_2</span><span class="o">.</span><span class="n">name</span> <span class="o">/</span> <span class="s1">'T_300.0K'</span> <span class="o">/</span> <span class="s1">'DFSET.dat.raw'</span>
-<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="n">Path</span><span class="p">(</span><span class="s1">'TMP/DFSET_raw.dat'</span><span class="p">)</span><span class="o">.</span><span class="n">write_bytes</span><span class="p">(</span><span class="n">raw_a</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">()</span> <span class="o">+</span> <span class="n">raw_b</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">())</span>
-<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="n">Path</span><span class="p">(</span><span class="s1">'TMP/DFSET.dat'</span><span class="p">)</span><span class="o">.</span><span class="n">unlink</span><span class="p">(</span><span class="n">missing_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="n">run_cli_cmd</span><span class="p">(</span><span class="n">reshape_sample</span><span class="p">,</span> <span class="s2">"--help"</span><span class="p">)</span>
-<a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a><span class="n">run_cli_cmd</span><span class="p">(</span><span class="n">reshape_sample</span><span class="p">,</span> 
-<a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a>            <span class="s2">" -d -o TMP/DFSET.dat"</span>
-<a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a>            <span class="s2">" TMP/DFSET_raw.dat"</span><span class="p">)</span>
+<p>The reshaper changes the sample set to any given temperature. The shipped DFSET file makes the example reproducible without VASP.</p>
+<div class="language-text highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>$ reshape_sample --help
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>
+<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a>Usage: reshape-sample [OPTIONS] DFSET [T]
+<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a>
+<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a>  Reshape the sample to the normal distribution centered around mean energy
+<a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a>  (temperature), or around provided temperature T (Kelvin). The reshaping is
+<a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a>  done by adjusting weighting of the samples by repeating the ones which should
+<a id="__codelineno-11-8" name="__codelineno-11-8" href="#__codelineno-11-8"></a>  be up-weighted.  The parameters are the variants of the weighting algorithm
+<a id="__codelineno-11-9" name="__codelineno-11-9" href="#__codelineno-11-9"></a>  (see the docs).
+<a id="__codelineno-11-10" name="__codelineno-11-10" href="#__codelineno-11-10"></a>
+<a id="__codelineno-11-11" name="__codelineno-11-11" href="#__codelineno-11-11"></a>  The procedure reads and produces a file with in the DFSET format. For the
+<a id="__codelineno-11-12" name="__codelineno-11-12" href="#__codelineno-11-12"></a>  'check' function to work the parameter must point to the root directory  of
+<a id="__codelineno-11-13" name="__codelineno-11-13" href="#__codelineno-11-13"></a>  the calculated samples. The checked directories will be in the form:
+<a id="__codelineno-11-14" name="__codelineno-11-14" href="#__codelineno-11-14"></a>  '{root}/nnnn'.
+<a id="__codelineno-11-15" name="__codelineno-11-15" href="#__codelineno-11-15"></a>
+<a id="__codelineno-11-16" name="__codelineno-11-16" href="#__codelineno-11-16"></a>  In check mode the raw file is *not* reshaped, just filtered.
+<a id="__codelineno-11-17" name="__codelineno-11-17" href="#__codelineno-11-17"></a>
+<a id="__codelineno-11-18" name="__codelineno-11-18" href="#__codelineno-11-18"></a>Options:
+<a id="__codelineno-11-19" name="__codelineno-11-19" href="#__codelineno-11-19"></a>  -N, --nmul INTEGER  Sample length multiplier (default: 4)
+<a id="__codelineno-11-20" name="__codelineno-11-20" href="#__codelineno-11-20"></a>  -p, --prob FLOAT    Probability treshold (default: 0.25)
+<a id="__codelineno-11-21" name="__codelineno-11-21" href="#__codelineno-11-21"></a>  -w                  Force non-zero weights for samples above probability
+<a id="__codelineno-11-22" name="__codelineno-11-22" href="#__codelineno-11-22"></a>                      treshold. (default: True)
+<a id="__codelineno-11-23" name="__codelineno-11-23" href="#__codelineno-11-23"></a>  -b                  Border samples account for the rest of domain
+<a id="__codelineno-11-24" name="__codelineno-11-24" href="#__codelineno-11-24"></a>  -c, --check PATH    Check and skip unconverged samples in calc directory.
+<a id="__codelineno-11-25" name="__codelineno-11-25" href="#__codelineno-11-25"></a>  -o, --output PATH   Write output to the file.  [required]
+<a id="__codelineno-11-26" name="__codelineno-11-26" href="#__codelineno-11-26"></a>  -d                  Plot debug plots
+<a id="__codelineno-11-27" name="__codelineno-11-27" href="#__codelineno-11-27"></a>  -V, --version       Show the version and exit.
+<a id="__codelineno-11-28" name="__codelineno-11-28" href="#__codelineno-11-28"></a>  --help              Show this message and exit.
 </code></pre></div>
-<div class="language-python highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="n">Path</span><span class="p">(</span><span class="n">calc_dir</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="s1">'T_300.0K'</span><span class="p">,</span> <span class="s1">'DFSET.dat'</span><span class="p">)</span><span class="o">.</span><span class="n">unlink</span><span class="p">(</span><span class="n">missing_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="n">run_cli_cmd</span><span class="p">(</span><span class="n">reshape_sample</span><span class="p">,</span> 
-<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>            <span class="sa">f</span><span class="s2">" -N 1 -w -d -o </span><span class="si">{</span><span class="n">calc_dir</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">/T_300.0K/DFSET.dat"</span>
-<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a>            <span class="sa">f</span><span class="s2">" --check </span><span class="si">{</span><span class="n">calc_dir</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">/T_300.0K/smpl"</span>
-<a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a>            <span class="sa">f</span><span class="s2">" </span><span class="si">{</span><span class="n">calc_dir</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">/T_300.0K/DFSET.dat.raw"</span><span class="p">)</span>
+<div class="language-text highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>$ reshape_sample -o TMP/cli/DFSET_1200K.dat example/VASP_3C-SiC_calculated/2x2x2/T_1200K/DFSET.dat 1200
+<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>
+<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>Done. Distribution reshaped to 1200.00 K.
+<a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a>Done. Saving to: TMP/cli/DFSET_1200K.dat
 </code></pre></div>
 <h2 id="command-line-statistics-monitoring">Command line statistics monitoring<a class="headerlink" href="#command-line-statistics-monitoring" title="Permanent link">&para;</a></h2>
 <p>This simple command line interface to the statistics plotting function allows for quick monitoring of the running calculation. If the sixelplot package is installed it is even possible to plot hi-res plots in the remote terminal supporting sixel standard (e.g. mlterm, xterm on Linux, iterm2 on OSX).</p>
-<div class="language-python highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="n">run_cli_cmd</span><span class="p">(</span><span class="n">plot_stats</span><span class="p">,</span> <span class="s2">"--help"</span><span class="p">)</span>
-<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>
-<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="n">run_cli_cmd</span><span class="p">(</span><span class="n">plot_stats</span><span class="p">,</span> 
-<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a>            <span class="s2">"-n "</span> 
-<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a>            <span class="s2">"-w 7 -h 4 "</span>
-<a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a>            <span class="s2">"TMP/DFSET_raw.dat "</span>
-<a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a>            <span class="s2">"300"</span><span class="p">)</span>
+<div class="language-text highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>$ plot_stats --help
+<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>
+<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>Usage: plot-stats [OPTIONS] DFSET [T]
+<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a>
+<a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a>  Plot the statistics of the samples from the DFSET file. Use T(K) as a
+<a id="__codelineno-13-6" name="__codelineno-13-6" href="#__codelineno-13-6"></a>  reference target temperature. Optionally  write out the plot to the output
+<a id="__codelineno-13-7" name="__codelineno-13-7" href="#__codelineno-13-7"></a>  graphics file.
+<a id="__codelineno-13-8" name="__codelineno-13-8" href="#__codelineno-13-8"></a>
+<a id="__codelineno-13-9" name="__codelineno-13-9" href="#__codelineno-13-9"></a>Options:
+<a id="__codelineno-13-10" name="__codelineno-13-10" href="#__codelineno-13-10"></a>  -n, --sqrn          Show sqrt(N) bars on the histogram.
+<a id="__codelineno-13-11" name="__codelineno-13-11" href="#__codelineno-13-11"></a>  -s, --sixel         Use SixEl driver for terminal graphics.
+<a id="__codelineno-13-12" name="__codelineno-13-12" href="#__codelineno-13-12"></a>  -w, --width FLOAT   Width of the figure.
+<a id="__codelineno-13-13" name="__codelineno-13-13" href="#__codelineno-13-13"></a>  -h, --height FLOAT  Height of the figure.
+<a id="__codelineno-13-14" name="__codelineno-13-14" href="#__codelineno-13-14"></a>  -o, --output PATH   Write output to the file.
+<a id="__codelineno-13-15" name="__codelineno-13-15" href="#__codelineno-13-15"></a>  -x                  Make plot in an interactive window
+<a id="__codelineno-13-16" name="__codelineno-13-16" href="#__codelineno-13-16"></a>  -V, --version       Show the version and exit.
+<a id="__codelineno-13-17" name="__codelineno-13-17" href="#__codelineno-13-17"></a>  --help              Show this message and exit.
 </code></pre></div>
-<div class="language-python highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="n">run_cli_cmd</span><span class="p">(</span><span class="n">plot_stats</span><span class="p">,</span> 
-<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>            <span class="s2">"-n "</span> 
-<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>            <span class="s2">"-w 7 -h 4 "</span>
-<a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a>            <span class="s2">"TMP/DFSET.dat "</span><span class="p">)</span>
+<div class="language-text highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>$ plot_stats -n -w 7 -h 4 -o docs/figures/cli-stats.png example/VASP_3C-SiC_calculated/2x2x2/T_1200K/DFSET.dat 1200
 </code></pre></div>
-<div class="language-python highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="n">run_cli_cmd</span><span class="p">(</span><span class="n">plot_stats</span><span class="p">,</span> 
-<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>               <span class="s2">"-n "</span> 
-<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>               <span class="s2">"-w 7 -h 4 "</span>
-<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a>               <span class="s2">"example/VASP_3C-SiC_calculated/2x2x2/T_1200K/DFSET.dat "</span>
-<a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a>               <span class="s2">"1200"</span><span class="p">)</span>
-</code></pre></div>
-<p><img alt="" src="../../figures/02_CLI-1.png" /></p>
+<p><img alt="Sample statistics from the shipped 1200 K DFSET file" src="../../figures/cli-stats.png" /></p>
 <h2 id="command-line-phonon-monitoring">Command line phonon monitoring<a class="headerlink" href="#command-line-phonon-monitoring" title="Permanent link">&para;</a></h2>
 <p>This simple command line interface to the phonon plotting function allows for quick monitoring of the phonon calculation. If the sixelplot package is installed it is even possible to plot hi-res plots in the remote terminal supporting sixel standard (e.g. mlterm, xterm on Linux, iterm2 on OSX).</p>
-<div class="language-python highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="n">run_cli_cmd</span><span class="p">(</span><span class="n">plot_bands</span><span class="p">,</span> <span class="s2">"--help"</span><span class="p">)</span>
-<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="n">run_cli_cmd</span><span class="p">(</span><span class="n">plot_bands</span><span class="p">,</span> 
-<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>               <span class="s2">"-w 7 -h 4 -l '300K,600K,3000K' "</span>
-<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>               <span class="s2">"example/VASP_3C-SiC_calculated/2x2x2/T_300K/phon/cryst.bands "</span>
-<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a>               <span class="s2">"example/VASP_3C-SiC_calculated/2x2x2/T_600K/phon/cryst.bands "</span>
-<a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a>               <span class="s2">"example/VASP_3C-SiC_calculated/2x2x2/T_3000K/phon/cryst.bands "</span><span class="p">)</span>
+<div class="language-text highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>$ plot_bands --help
+<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>
+<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a>Usage: plot-bands [OPTIONS] [BANDS]...
+<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a>
+<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a>  Plot the phonon dispersion from the file generated by ALAMODE. Optionally
+<a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a>  write out the plot to the output graphics file.
+<a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a>
+<a id="__codelineno-15-8" name="__codelineno-15-8" href="#__codelineno-15-8"></a>Options:
+<a id="__codelineno-15-9" name="__codelineno-15-9" href="#__codelineno-15-9"></a>  -s, --sixel         Use SixEl driver for terminal graphics.
+<a id="__codelineno-15-10" name="__codelineno-15-10" href="#__codelineno-15-10"></a>  -n, --nodecor       Decorate the plot.
+<a id="__codelineno-15-11" name="__codelineno-15-11" href="#__codelineno-15-11"></a>  -w, --width FLOAT   Width of the figure.
+<a id="__codelineno-15-12" name="__codelineno-15-12" href="#__codelineno-15-12"></a>  -h, --height FLOAT  Height of the figure.
+<a id="__codelineno-15-13" name="__codelineno-15-13" href="#__codelineno-15-13"></a>  -o, --output PATH   Write output to the file.
+<a id="__codelineno-15-14" name="__codelineno-15-14" href="#__codelineno-15-14"></a>  -l, --label TEXT    Label(s) for the plot. Comma-separated list
+<a id="__codelineno-15-15" name="__codelineno-15-15" href="#__codelineno-15-15"></a>  -x                  Make plot in an interactive window
+<a id="__codelineno-15-16" name="__codelineno-15-16" href="#__codelineno-15-16"></a>  -V, --version       Show the version and exit.
+<a id="__codelineno-15-17" name="__codelineno-15-17" href="#__codelineno-15-17"></a>  --help              Show this message and exit.
 </code></pre></div>
-<p><img alt="" src="../../figures/02_CLI-2.png" /></p>
+<div class="language-text highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>$ plot_bands -w 7 -h 4 -l 300K,600K,3000K -o docs/figures/cli-bands.png example/VASP_3C-SiC_calculated/2x2x2/T_300K/phon/cryst.bands example/VASP_3C-SiC_calculated/2x2x2/T_600K/phon/cryst.bands example/VASP_3C-SiC_calculated/2x2x2/T_3000K/phon/cryst.bands
+</code></pre></div>
+<p><img alt="Phonon bands from the shipped 300 K, 600 K and 3000 K data" src="../../figures/cli-bands.png" /></p>
 
 
 

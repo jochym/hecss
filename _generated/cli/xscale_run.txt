@@ -1,0 +1,5 @@
+```text
+$ calculate_xscale -o TMP/cli/iscale.dat -s 1 example/VASP_3C-SiC/1x1x1/sc_1x1x1/CONTCAR docs/assets/cli/scale.dat
+
+Done. The initial scale saved to: TMP/cli/iscale.dat
+```

@@ -1,0 +1,3 @@
+```text
+$ plot_bands -w 7 -h 4 -l 300K,600K,3000K -o docs/figures/cli-bands.png example/VASP_3C-SiC_calculated/2x2x2/T_300K/phon/cryst.bands example/VASP_3C-SiC_calculated/2x2x2/T_600K/phon/cryst.bands example/VASP_3C-SiC_calculated/2x2x2/T_3000K/phon/cryst.bands
+```
