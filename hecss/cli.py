@@ -2,7 +2,7 @@
 
 
 __all__ = ['hecss_sampler', 'plot_stats', 'plot_bands', 'calculate_xscale',
-           'reshape_sample', 'dfset_writer', 'xsl_writer']
+           'reshape_sample', 'dfset_writer', 'xsl_writer', 'hecss_canonical']
 
 import ast
 import math
@@ -14,6 +14,8 @@ import ase
 import click
 from ase import units as un
 from ase.calculators.vasp import Vasp
+from ase.calculators.tersoff import Tersoff
+from ase.calculators.kim import KIM
 from numpy import array, loadtxt, savetxt, sqrt
 
 import hecss
@@ -437,7 +439,9 @@ def plot_bands( bands, output, x, sixel, width, height, label, nodecor):
 @click.argument('fname', type=click.Path(exists=True))
 @click.option('-W', '--workdir', default='WORK', type=click.Path(), help='Work directory for calculator files.')
 @click.option('-T', '--temp', default=300.0, type=float, help='Target temperature in Kelvin.')
-@click.option('-C', '--calc', default='VASP', help='Calculator: VASP or EMT.')
+@click.option('-C', '--calc', default='VASP',
+              type=click.Choice(['VASP', 'EMT', 'Tersoff', 'KIM']),
+              help='Calculator: VASP, EMT, Tersoff, or KIM (OpenKIM).')
 @click.option('-d', '--dfset', default='DFSET.dat', help='Output DFSET file name.')
 @click.option('--cutoff', default='2', help='Interaction cutoff: integer = coordination shells, float = Angstrom. Default: 2 (first two shells).')
 @click.option('--n-train', default=2, type=int, help='Temperature-scaled bootstrap batch size.')
@@ -450,10 +454,15 @@ def plot_bands( bands, output, x, sixel, width, height, label, nodecor):
 @click.option('--tau', default=1.0, type=float, help='Tempering factor for the coverage policy.')
 @click.option('--dft-budget', default=None, type=int, help='Maximum number of DFT evaluations.')
 @click.option('-c', '--command', default='./run-calc', help='Command to run VASP.')
+@click.option('--tersoff-file', default='', type=click.Path(exists=True),
+              help='Path to Tersoff potential file (required for Tersoff calculator).')
+@click.option('--kim-model', default='', type=str,
+              help='OpenKIM model ID (required for KIM calculator).')
 @click.version_option(hecss.__version__, '-V', '--version', message=_version_message)
 @click.help_option('-h', '--help')
 def hecss_canonical(fname, workdir, temp, calc, dfset, cutoff, n_train, nsamples,
-                    n_out, seed, weight_policy, tau, dft_budget, command):
+                    n_out, seed, weight_policy, tau, dft_budget, command,
+                    tersoff_file, kim_model):
     """Run the fit → generate → reweight canonical sampler on FNAME."""
     if not math.isfinite(temp) or temp <= 0:
         print(f'Invalid temperature {temp}. Use a finite value above 0 K.')
@@ -474,6 +483,16 @@ def hecss_canonical(fname, workdir, temp, calc, dfset, cutoff, n_train, nsamples
     elif calc == 'EMT':
         from ase.calculators.emt import EMT
         calculator = EMT
+    elif calc == 'Tersoff':
+        if not tersoff_file:
+            print('Error: --tersoff-file is required for Tersoff calculator.')
+            return
+        calculator = lambda: Tersoff.from_lammps(tersoff_file)
+    elif calc == 'KIM':
+        if not kim_model:
+            print('Error: --kim-model is required for KIM calculator.')
+            return
+        calculator = lambda: KIM(kim_model)
     else:
         print(f'The {calc} calculator is not supported.')
         return
