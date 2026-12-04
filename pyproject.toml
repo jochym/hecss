@@ -1,0 +1,67 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hecss"
+version = "0.7.0"
+description = "High Efficiency Configuration Space Sampler"
+readme = "README.md"
+authors = [
+    {name = "Paweł T. Jochym", email = "pawel.jochym@ifj.edu.pl"}
+]
+keywords = ["physics"]
+license = {text = "GPL-3.0-or-later"}
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Natural Language :: English",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
+]
+dependencies = [
+    "fastcore>=1.5",
+    "numpy",
+    "scipy",
+    "ase",
+    "spglib",
+    "tqdm",
+    "click",
+    "matplotlib",
+    "ipython",
+]
+requires-python = ">=3.9"
+
+[project.optional-dependencies]
+test = ["pytest>=7", "asap3"]
+docs = ["mkdocs-material>=9", "mkdocstrings[python]>=0.24"]
+dev = ["pytest>=7", "asap3", "build", "twine", "mkdocs-material>=9", "mkdocstrings[python]>=0.24"]
+
+[project.urls]
+Repository = "https://github.com/jochym/hecss/"
+Documentation = "https://jochym.github.io/hecss/"
+
+[project.scripts]
+hecss_sampler = "hecss.cli:hecss_sampler"
+plot_stats = "hecss.cli:plot_stats"
+plot_bands = "hecss.cli:plot_bands"
+calculate_xscale = "hecss.cli:calculate_xscale"
+reshape_sample = "hecss.cli:reshape_sample"
+
+[tool.setuptools.packages.find]
+include = ["hecss"]
+
+[tool.ruff]
+extend-exclude = ["archive"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "asap: requires ASAP3 and OpenKIM models",
+    "vasp: requires a VASP executable in the dedicated environment",
+]
+addopts = "-m 'not asap and not vasp'"
+

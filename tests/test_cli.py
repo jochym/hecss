@@ -1,0 +1,286 @@
+"""Smoke tests for the console entry points."""
+
+import shlex
+
+import numpy as np
+import pytest
+from ase.build import bulk
+from ase.io import write
+from click.testing import CliRunner
+
+import hecss
+from hecss.cli import (
+    calculate_xscale,
+    hecss_sampler,
+    plot_bands,
+    plot_stats,
+    reshape_sample,
+    xsl_writer,
+)
+from hecss.util import write_dfset
+
+COMMANDS = (hecss_sampler, plot_stats, plot_bands, calculate_xscale, reshape_sample)
+
+
+@pytest.mark.parametrize("command", COMMANDS, ids=lambda c: c.name)
+def test_help(command):
+    result = CliRunner().invoke(command, ["--help"])
+    assert result.exit_code == 0
+    assert "Usage:" in result.output
+
+
+@pytest.mark.parametrize("command", COMMANDS, ids=lambda c: c.name)
+def test_version(command):
+    result = CliRunner().invoke(command, ["--version"])
+    assert result.exit_code == 0
+    assert hecss.__version__ in result.output
+
+
+def test_sampler_cli_disables_dfset_and_progress(monkeypatch, tmp_path):
+    from hecss import cli
+
+    captured = {}
+
+    class FakeVasp:
+        name = "vasp"
+
+        def __init__(self, **kwargs):
+            self.atoms = bulk("Cu")
+
+        def get_potential_energy(self):
+            return 0.0
+
+        def set(self, **kwargs):
+            pass
+
+    class FakeSampler:
+        def __init__(self, cryst, calc, **kwargs):
+            captured["pbar"] = kwargs.get("pbar")
+
+        def sample(self, temperature, n, **kwargs):
+            captured["sentinel"] = kwargs.get("sentinel")
+            return [(0, 0, np.zeros((1, 3)), np.zeros((1, 3)), 0.1)]
+
+        def generate(self, *args, **kwargs):
+            return []
+
+    monkeypatch.setattr(cli, "Vasp", FakeVasp)
+    monkeypatch.setattr(cli, "HECSS", FakeSampler)
+    structure = tmp_path / "CONTCAR"
+    structure.write_text("dummy")
+    result = CliRunner().invoke(
+        cli.hecss_sampler,
+        ["-W", str(tmp_path), "-n", "--no-pbar", "-e", "0",
+         "-S", "recommended", str(structure)],
+    )
+    assert result.exit_code == 0, (result.output, result.exception)
+    assert captured["pbar"] is False
+    assert captured["sentinel"] is None
+
+
+def test_xsl_writer_saves_scale_without_dfset(tmp_path):
+    corrections = [np.ones((1, 3))]
+    assert xsl_writer(
+        None, [], workdir=str(tmp_path), dfset="DFSET.dat",
+        scale="scale.dat", xsl=corrections,
+    ) is False
+    assert (tmp_path / "scale.dat").exists()
+    assert not list(tmp_path.glob("*.raw"))
+
+
+def test_sampler_rejects_zero_temperature(tmp_path):
+    structure = tmp_path / "CONTCAR"
+    structure.write_text("dummy")
+    result = CliRunner().invoke(
+        hecss_sampler, ["-W", str(tmp_path), "-T", "0", str(structure)]
+    )
+    assert result.exit_code == 0
+    assert "Invalid temperature" in result.output
+
+
+def test_sampler_quotes_label_in_command(monkeypatch, tmp_path):
+    from hecss import cli
+
+    captured = {}
+
+    class FakeVasp:
+        name = "vasp"
+
+        def __init__(self, **kwargs):
+            self.atoms = bulk("Cu")
+
+        def get_potential_energy(self):
+            return 0.0
+
+        def set(self, **kwargs):
+            if "command" in kwargs:
+                captured["command"] = kwargs["command"]
+
+    class FakeSampler:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def sample(self, *args, **kwargs):
+            return [(0, 0, np.zeros((1, 3)), np.zeros((1, 3)), 0.1)]
+
+        def generate(self, *args, **kwargs):
+            return []
+
+    monkeypatch.setattr(cli, "Vasp", FakeVasp)
+    monkeypatch.setattr(cli, "HECSS", FakeSampler)
+    structure = tmp_path / "CONTCAR"
+    structure.write_text("dummy")
+    label = "x; echo pwned"
+    result = CliRunner().invoke(
+        cli.hecss_sampler,
+        ["-W", str(tmp_path), "-e", "0", "-n", "-S", "recommended", "-l", label, str(structure)],
+    )
+    assert result.exit_code == 0
+    assert shlex.split(captured["command"])[-1] == label
+
+
+def test_arun_uses_exec_not_shell(monkeypatch):
+    import asyncio
+
+    from ase.calculators.vasp import Vasp
+
+    from hecss import parallel  # noqa: F401 - applying the patch
+
+    calls = []
+
+    class Proc:
+        returncode = 0
+
+        async def communicate(self):
+            return (b"", b"")
+
+    async def fake_exec(*args, **kwargs):
+        calls.append("exec")
+        return Proc()
+
+    async def fake_shell(*args, **kwargs):
+        calls.append("shell")
+        return Proc()
+
+    monkeypatch.setattr(parallel.asyncio, "create_subprocess_exec", fake_exec)
+    monkeypatch.setattr(parallel.asyncio, "create_subprocess_shell", fake_shell)
+
+    assert asyncio.run(Vasp()._arun(command="run-calc label")) == 0
+    assert calls == ["exec"]
+
+
+def test_postprocessing_requires_output(tmp_path):
+    sc = bulk("Cu", cubic=True)
+    write(tmp_path / "POSCAR", sc)
+    np.savetxt(tmp_path / "scale.dat", np.ones((1, len(sc) * 3)))
+    result = CliRunner().invoke(
+        calculate_xscale,
+        [str(tmp_path / "POSCAR"), str(tmp_path / "scale.dat")],
+    )
+    assert result.exit_code != 0
+    assert "Missing option" in result.output
+
+    df = tmp_path / "DFSET.dat"
+    for i in range(3):
+        write_dfset(df, (i, i, np.zeros((len(sc), 3)), np.zeros((len(sc), 3)), 0.1))
+    result = CliRunner().invoke(reshape_sample, [str(df)])
+    assert result.exit_code != 0
+    assert "Missing option" in result.output
+
+
+def _fake_sampler_cli(monkeypatch, samples=None):
+    from hecss import cli
+
+    samples = [] if samples is None else samples
+
+    class FakeVasp:
+        name = "vasp"
+
+        def __init__(self, **kwargs):
+            self.atoms = bulk("Cu")
+
+        def get_potential_energy(self):
+            return 0.0
+
+        def set(self, **kwargs):
+            pass
+
+    class FakeSampler:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def sample(self, *args, **kwargs):
+            return samples
+
+        def generate(self, *args, **kwargs):
+            return samples
+
+    monkeypatch.setattr(cli, "Vasp", FakeVasp)
+    monkeypatch.setattr(cli, "HECSS", FakeSampler)
+    return cli
+
+
+@pytest.mark.parametrize("extra_args", ([], ["-e", "3"]))
+def test_width_disables_estimation(monkeypatch, tmp_path, extra_args):
+    sample = (0, 0, np.zeros((1, 3)), np.zeros((1, 3)), 0.1)
+    cli = _fake_sampler_cli(monkeypatch, [sample])
+    structure = tmp_path / "CONTCAR"
+    structure.write_text("dummy")
+    result = CliRunner().invoke(
+        cli.hecss_sampler,
+        ["-W", str(tmp_path), "-n", "-S", "recommended",
+         "-w", "1.0", *extra_args, str(structure)],
+    )
+    assert result.exit_code == 0, (result.output, result.exception)
+    assert "Sampling configurations" in result.output
+    assert "Conflicting parameters" not in result.output
+    assert "Estimating width scale" not in result.output
+
+
+def test_zero_samples_writes_no_dfset(monkeypatch, tmp_path):
+    cli = _fake_sampler_cli(monkeypatch)
+    structure = tmp_path / "CONTCAR"
+    structure.write_text("dummy")
+    result = CliRunner().invoke(
+        cli.hecss_sampler,
+        ["-W", str(tmp_path), "-N", "0", "-w", "1.0", "-e", "0",
+         "-S", "recommended", str(structure)],
+    )
+    assert result.exit_code == 0
+    assert "No samples generated" in result.output
+    assert not (tmp_path / "DFSET.dat").exists()
+
+
+def test_dfset_temperature_mismatch_is_only_a_warning(monkeypatch, tmp_path):
+    cli = _fake_sampler_cli(monkeypatch)
+    structure = tmp_path / "CONTCAR"
+    structure.write_text("dummy")
+    (tmp_path / "DFSET.dat").write_text(
+        "## T=300.0\n# set: 0000 config: 0000  energy: 1.000e+00 eV/at\n"
+    )
+    result = CliRunner().invoke(
+        cli.hecss_sampler,
+        ["-W", str(tmp_path), "-T", "600", "-w", "1.0", "-e", "0",
+         "-S", "recommended", str(structure)],
+    )
+    assert result.exit_code == 0
+    assert "already contains data for T=300.0 K" in result.output
+
+
+def test_dfset_header_is_written(monkeypatch, tmp_path):
+    sample = (0, 0, np.zeros((1, 3)), np.zeros((1, 3)), 0.1)
+    cli = _fake_sampler_cli(monkeypatch, [sample])
+    comments = []
+    monkeypatch.setattr(
+        cli, "write_dfset",
+        lambda fn, c, comment="": comments.append(str(comment)),
+    )
+    structure = tmp_path / "CONTCAR"
+    structure.write_text("dummy")
+    result = CliRunner().invoke(
+        cli.hecss_sampler,
+        ["-W", str(tmp_path), "-w", "1.0", "-e", "0",
+         "-S", "recommended", str(structure)],
+    )
+    assert result.exit_code == 0
+    assert "T=300.0" in comments

@@ -1,0 +1,15 @@
+name: hecss-binder
+channels:
+  - conda-forge
+  - fastai
+dependencies:
+  - setuptools
+  - python=3.10
+  - fastcore
+  - nbdev
+  - tqdm
+  - spglib
+  - ase
+  - asap3
+  - openkim-models=2021.01.28
+

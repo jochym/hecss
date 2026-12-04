@@ -1,95 +1,73 @@
 # HECSS
-> High Efficiency Configuration Space Sampler
 
+[![PyPI](https://img.shields.io/pypi/v/hecss.svg)](https://pypi.org/project/hecss/)
+[![CI](https://github.com/jochym/hecss/actions/workflows/test.yaml/badge.svg?branch=devel)](https://github.com/jochym/hecss/actions/workflows/test.yaml)
+[![License](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](COPYING)
 
-[![PVersion Badge](https://img.shields.io/pypi/v/hecss.svg)](https://pypi.org/project/hecss/)
-[![PDownloads Badge](https://img.shields.io/pypi/dm/hecss.svg)](https://pypi.org/project/hecss/)
-[![CVersion Badge](https://anaconda.org/conda-forge/hecss/badges/version.svg)](https://anaconda.org/conda-forge/hecss)
-[![Downloads Badge](https://anaconda.org/conda-forge/hecss/badges/downloads.svg)](https://anaconda.org/conda-forge/hecss)
-[![License Badge](https://anaconda.org/jochym/hecss/badges/license.svg)](https://anaconda.org/jochym/hecss)
+HECSS is a Monte-Carlo configuration space sampler using a sample weighting
+algorithm for probability distribution sampling. It provides an alternative
+way to create representations of systems at thermal equilibrium without
+running an expensive molecular dynamics simulation. The theoretical
+foundation is described in [SciPost Phys. 10, 129 (2021)](https://scipost.org/SciPostPhys.10.6.129)
+and summarised in the [Background](https://jochym.github.io/hecss/background/) page
+of the [documentation](https://jochym.github.io/hecss/).
 
-HECSS is a Markow chain Monte-Carlo, configuration space sampler using Metropolis-Hastings algorithm for probablity distribution sampling. It provides an alternative way to create representations of systems at thermal equilibrium without running a very expensive molecular dynamics simulation. The theoretical foundation of the code are presented in [SciPost Phys. 10, 129 (2021)](https://scipost.org/SciPostPhys.10.6.129) (short excerpt in [Background](https://jochym.gitlab.io/hecss/Background) in the [Documentation](https://jochym.gitlab.io/hecss/)). More detailed examples are included in the [LAMMPS](https://jochym.gitlab.io/hecss/LAMMPS_Tutorial) and [VASP](https://jochym.gitlab.io/hecss/VASP_Tutorial) tutorials.
-
-If you use this software in published research please cite the above paper ([BibTeX](https://gitlab.com/jochym/hecss/-/raw/master/scipost.bib)) in your publication.
-
-## A very short example
-
-Minimal example using LAMMPS potential from the asap3 package and OpenKIM database. Here we will sample the thermodynamic distribution of 3C-SiC crystal at 300K. We start by importing required modules, define the crystal and energy/forces calculator, run the sampler and finally plot the energy distribution. 
+## Quick start
 
 ```python
-#asap
+from hecss import HECSS
+from hecss.util import select_asap_model, create_asap_calculator
 from ase.build import bulk
-import asap3
-from hecss.core import HECSS, select_asap_model
-from hecss.monitor import plot_stats
-```
 
-Then we define the crystal and interaction model used in the calculation. In this case we use 3x3x3 supercell of the SiC crystal in zincblende structure and describe the interaction using LAMMPS potential from the OpenKIM database and ASAP3 implementation of the calculator.
-
-```python
-#asap
-# model = 'Tersoff_LAMMPS_ErhartAlbe_2005_SiC__MO_903987585848_003'
 model = select_asap_model('SiC')
-cryst = bulk('SiC', crystalstructure='zincblende', a=4.38120844, cubic=True).repeat((3,3,3))
-cryst.set_calculator(asap3.OpenKIMcalculator(model))
+cryst = bulk('SiC', crystalstructure='zincblende',
+             a=4.38120844, cubic=True).repeat((3, 3, 3))
+cryst.calc = create_asap_calculator(model)
+sampler = HECSS(cryst, lambda: create_asap_calculator(model))
+samples = sampler.sample(300, 100)
+distribution = sampler.generate(samples, 300)
 ```
 
-Then we define the sampler parameters (N -- number of samples, T -- temperature) and run it.
+The [documentation](https://jochym.github.io/hecss/) has the full worked example,
+including plotting the resulting energy distribution.
 
-```python
-#asap
-T = 300
-N = 1_000
-samples = HECSS(cryst, asap3.OpenKIMcalculator(model), T).generate(N)
-```
+## Installation
 
-And finally we plot the histogram of the resulting energy distribution which corresponds to the thermal equilibrium distribution.
-
-```python
-#asap
-plot_stats(samples, T)
-```
-
-
-    
-![png](docs/images/output_9_0.png)
-    
-
-
-## Install
-
-The HECSS package is avaliable on pypi and conda-forge additionally the package is present also in my personal anaconda channel (jochym). Installation is simple, but requires a number of other packages to be installed as well. Package menagers handle these dependencies automatically. 
-
-### Install with pip
-It is advisable to install in a dedicated virtual environment e.g.:
-```
-python3 -m venv venv
-. venv/bin/activate
-```
-then install with `pip`:
-```
+```bash
 pip install hecss
 ```
 
-### Install with conda
-Also installation with conda should be performed for dedicated or some other non-base environment. To create dedicated environment you can invoke `conda create`:
-```
-conda create -n hecss -c conda-forge hecss
-```
-or you can install in some working environment `venv`:
-```
-conda install -n venv -c conda-forge hecss
-```
+or, with conda:
 
-### Example data archive
-
-The example subdirectory from the source may be downloaded directly from the source repository: [hecss-examples.zip](https://gitlab.com/jochym/hecss/-/archive/master/hecss-master.zip?path=example) 
-
-### The source code
-
-The source is published at the [Gitlab hecss repository](https://gitlab.com/jochym/hecss). 
-You can access it with git (recommended, particularly if you want to contribute to the development):
 ```bash
-git clone https://gitlab.com/jochym/hecss.git
+conda install -c conda-forge hecss
 ```
-or you can download the whole distribution as a zip archive: [hecss.zip](https://gitlab.com/jochym/hecss/-/archive/master/hecss-master.zip)
+
+## Development
+
+The project uses a local `uv` environment:
+
+```bash
+uv venv
+uv pip install -e '.[dev]'
+.venv/bin/python -m pytest               # fast tests
+.venv/bin/python -m pytest -m asap       # ASAP3/OpenKIM integration tests
+.venv/bin/python -m pytest -m vasp       # VASP tests, dedicated environment only
+.venv/bin/mkdocs build --strict          # documentation
+```
+
+VASP tests require a VASP executable and a working setup in the dedicated
+environment; set `HECSS_VASP_COMMAND` if VASP is invoked through a wrapper.
+
+## Documentation and source
+
+Full documentation: <https://jochym.github.io/hecss/>
+Source code: <https://github.com/jochym/hecss>
+
+## Citation
+
+Please cite SciPost Phys. 10, 129 (2021) in any work using this code.
+
+## License
+
+GPL-3.0-or-later. See [COPYING](COPYING).

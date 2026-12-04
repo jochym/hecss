@@ -1,0 +1,14 @@
+```text
+$ calculate_xscale --help
+
+Usage: calculate-xscale [OPTIONS] SUPERCELL SCALE
+
+  Calculate initial values for amplitude correction coefficients  from the scale
+  file data for the specified supercell.
+
+Options:
+  -o, --output PATH   Write output to the file.  [required]
+  -s, --skip INTEGER  Skip this number of samples at the beginning
+  -V, --version       Show the version and exit.
+  -h, --help          Show this message and exit.
+```

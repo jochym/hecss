@@ -1,0 +1,19 @@
+name: asap_env
+channels:
+  - fastai
+  - conda-forge
+dependencies:
+  - setuptools
+  - fastcore
+  - nbdev
+  - spglib
+  - ase
+  - asap3
+  - openkim-models
+  - matplotlib
+  - numpy
+  - scipy
+  - tqdm
+  - click
+
+
