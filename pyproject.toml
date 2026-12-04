@@ -51,6 +51,7 @@ plot_stats = "hecss.cli:plot_stats"
 plot_bands = "hecss.cli:plot_bands"
 calculate_xscale = "hecss.cli:calculate_xscale"
 reshape_sample = "hecss.cli:reshape_sample"
+hecss_canonical = "hecss.cli:hecss_canonical"
 
 [tool.setuptools.packages.find]
 include = ["hecss"]

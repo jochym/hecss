@@ -12,6 +12,8 @@ The HDF5 writer resolves ALM's internal primitive/supercell mapping; h5py is
 already a dependency of alamode-python, so this adds no extra install.
 """
 
+from functools import lru_cache
+
 import tempfile
 from pathlib import Path
 
@@ -35,6 +37,31 @@ FC_CONV = un.Ry / un.Bohr**2
 FREQ_CONV = np.sqrt(e_charge / (1e-20 * m_u)) / (2 * pi * c * 100)
 
 
+def _coordination_shells(cryst, n_shells=1):
+    """Compute cutoff radii for given number of coordination shells.
+
+    Returns array of shape (nkd, nkd) with cutoff distances in Angstrom.
+    """
+    from ase.neighborlist import neighbor_list
+    nums = cryst.get_atomic_numbers()
+    species = np.sort(np.unique(nums))
+    nkd = len(species)
+    i, j, d = neighbor_list('ijd', cryst, 20.0)  # large enough to capture all shells
+    radii = np.zeros((nkd, nkd))
+    for si, a in enumerate(species):
+        for sj, b in enumerate(species):
+            mask = (nums[i] == a) & (nums[j] == b)
+            if mask.any():
+                dists = np.unique(np.round(d[mask], 6))
+                if len(dists) >= n_shells:
+                    radii[si, sj] = dists[n_shells - 1]
+                else:
+                    radii[si, sj] = dists[-1]
+            else:
+                radii[si, sj] = -1.0
+    return radii
+
+
 def fit(cryst, u, f, cutoff=-1.0, asr=True):
     """Fit harmonic force constants on the supercell.
 
@@ -42,8 +69,22 @@ def fit(cryst, u, f, cutoff=-1.0, asr=True):
     cell-resolved primitive force constants read back from ALM's HDF5 output.
     Set ``asr=False`` for the on-site bootstrap model, which must not obey the
     acoustic sum rule.
+
+    Parameters
+    ----------
+    cutoff : int or float
+        If int > 0: number of coordination shells to include.
+        If float > 0: fixed cutoff radius in Angstrom for all species pairs.
+        If float <= 0: no cutoff (all pairs included).
     """
     nkd = len(set(cryst.get_atomic_numbers()))
+    if isinstance(cutoff, int) and cutoff > 0:
+        radii = _coordination_shells(cryst, n_shells=cutoff)
+    elif isinstance(cutoff, (int, float)) and cutoff > 0:
+        radii = np.full((1, nkd, nkd), float(cutoff))
+    else:
+        radii = np.full((1, nkd, nkd), -1.0)
+
     with ALM(
         cryst.get_cell(),
         cryst.get_scaled_positions(),
@@ -53,7 +94,7 @@ def fit(cryst, u, f, cutoff=-1.0, asr=True):
     ) as a:
         if not asr:
             a.set_constraint(translation=False)
-        a.define(1, cutoff_radii=np.full((1, nkd, nkd), cutoff), symmetrization_basis="Lattice")
+        a.define(1, cutoff_radii=radii, symmetrization_basis="Lattice")
         a.displacements = np.asarray(u)
         a.forces = np.asarray(f)
         a.optimize(solver="dense")

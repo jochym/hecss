@@ -431,3 +431,65 @@ def plot_bands( bands, output, x, sixel, width, height, label, nodecor):
             print('SixEl graphics support not installed. Install sixelplot package.')
             return
         sixelplot.show()
+
+
+@click.command()
+@click.argument('fname', type=click.Path(exists=True))
+@click.option('-W', '--workdir', default='WORK', type=click.Path(), help='Work directory for calculator files.')
+@click.option('-T', '--temp', default=300.0, type=float, help='Target temperature in Kelvin.')
+@click.option('-C', '--calc', default='VASP', help='Calculator: VASP or EMT.')
+@click.option('-d', '--dfset', default='DFSET.dat', help='Output DFSET file name.')
+@click.option('--cutoff', default='2', help='Interaction cutoff: integer = coordination shells, float = Angstrom. Default: 2 (first two shells).')
+@click.option('--n-train', default=2, type=int, help='Temperature-scaled bootstrap batch size.')
+@click.option('-N', '--nsamples', default=10, type=int, help='DFT-evaluated ensemble batch size.')
+@click.option('--n-out', default=None, type=int, help='Output ensemble size (default: evaluate all).')
+@click.option('-s', '--seed', default=None, type=int, help='Random seed.')
+@click.option('--weight-policy', default='canonical',
+              type=click.Choice(['canonical', 'coverage', 'canonical-last']),
+              help='Ensemble weighting policy.')
+@click.option('--tau', default=1.0, type=float, help='Tempering factor for the coverage policy.')
+@click.option('--dft-budget', default=None, type=int, help='Maximum number of DFT evaluations.')
+@click.option('-c', '--command', default='./run-calc', help='Command to run VASP.')
+@click.version_option(hecss.__version__, '-V', '--version', message=_version_message)
+@click.help_option('-h', '--help')
+def hecss_canonical(fname, workdir, temp, calc, dfset, cutoff, n_train, nsamples,
+                    n_out, seed, weight_policy, tau, dft_budget, command):
+    """Run the fit → generate → reweight canonical sampler on FNAME."""
+    if not math.isfinite(temp) or temp <= 0:
+        print(f'Invalid temperature {temp}. Use a finite value above 0 K.')
+        return
+    from hecss.pipeline import run
+
+    cryst = ase.io.read(fname)
+    workdir = Path(workdir)
+    workdir.mkdir(parents=True, exist_ok=True)
+    src_path = Path(fname)
+    if calc == 'VASP':
+        calculator = Vasp(label='hecss', directory=src_path.parent, restart=True)
+        cryst = ase.Atoms(calculator.atoms)
+        calculator.set(directory=workdir)
+        command = Path(command)
+        calculator.set(command=f'{shlex.quote(str(command.absolute()))} hecss')
+        calculator.set(nsw=0)
+    elif calc == 'EMT':
+        from ase.calculators.emt import EMT
+        calculator = EMT
+    else:
+        print(f'The {calc} calculator is not supported.')
+        return
+
+    # Parse cutoff: int = coordination shells, float = Angstrom
+    try:
+        cutoff_val = int(cutoff)
+    except ValueError:
+        cutoff_val = float(cutoff)
+
+    result = run(
+        cryst, calculator, temp,
+        cutoff=cutoff_val, n_train=n_train, n_eval=nsamples, n_out=n_out,
+        seed=seed, weight_policy=weight_policy, tau=tau, dft_budget=dft_budget,
+        directory=str(workdir), output=str(workdir / dfset),
+    )
+    print(f'Canonical run: ESS={result["ess"]:.2f}, '
+          f'force residual={result["force_residual"]:.3f}, '
+          f'DFT evaluations={result["evaluations"]}, output={result["output"]}')
