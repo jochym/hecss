@@ -2,20 +2,18 @@
 
 
 __all__ = ['hecss_sampler', 'plot_stats', 'plot_bands', 'calculate_xscale',
-           'reshape_sample', 'run_cli_cmd', 'dfset_writer', 'xsl_writer']
+           'reshape_sample', 'dfset_writer', 'xsl_writer']
 
 import ast
 import math
 import os
 import shlex
-import traceback
 from pathlib import Path
 
 import ase
 import click
 from ase import units as un
 from ase.calculators.vasp import Vasp
-from click.testing import CliRunner
 from numpy import array, loadtxt, savetxt, sqrt
 
 import hecss
@@ -27,16 +25,6 @@ _version_message=("HECSS, version %(version)s\n"
                   'High Efficiency Configuration Space Sampler\n'
                   '(C) 2021-2024 by Paweł T. Jochym\n'
                   '    License: GPL v3 or later')
-
-def run_cli_cmd(cmd, args, prt_result=False):
-    """Invoke a Click command with `args`, print its output and any failure traceback."""
-    print(f'$ {cmd.name} {args}\n')
-    run = CliRunner().invoke(cmd, args) 
-    print(run.output)
-    if prt_result or run.exit_code!=0:
-        print(run)
-        if run.exit_code!=0:
-            traceback.print_tb(run.exc_info[-1])        
 
 def _save_xsl(workdir, scale, xsl, sl):
     if scale and xsl:

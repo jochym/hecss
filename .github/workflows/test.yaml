@@ -14,6 +14,7 @@ jobs:
       - run: uv venv
       - run: uv pip install -e '.[test,docs]'
       - run: uv run --no-project python -m pytest -q
+      - run: uv run --no-project python docs/gen_cli_examples.py --check
       - run: uv run --no-project mkdocs build --strict
 
   asap:

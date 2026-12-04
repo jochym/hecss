@@ -28,6 +28,12 @@ work is done. Items marked "on request" are deliberately deferred.
 - [ ] Move the API compatibility probe into the repository as a maintained
       script so parity with 0.5.29 (minus the intentional `hecss.mh` removal)
       stays checkable after future changes.
+- [ ] Compute and commit fresh VASP outputs for the tutorials: a real
+      `hecss_sampler` transcript for the CLI tutorial and regenerated
+      `01_VASP_Tutorial-*.png` figures for the VASP tutorial.
+- [ ] Once those outputs exist, extend `docs/gen_cli_examples.py` to the VASP
+      tutorial and replace the archived 2x2x2 `w_est.dat` excerpt with numbers
+      from the regenerated run.
 
 ## Decisions resolved (full review, 0.6.0)
 
@@ -97,6 +103,13 @@ work is done. Items marked "on request" are deliberately deferred.
 - [x] `-w/--width` now disables `-e/--neta` instead of reporting a conflict
       with the default estimation count; covered by a CLI regression test.
 
+## Completed in 0.6.4
+
+- [x] CLI tutorial rewritten around real, generated command transcripts and
+      plots; the nbdev-era `run_cli_cmd` helper removed from the public API.
+- [x] VASP tutorial cleaned up with archived figures and recorded results;
+      fresh VASP outputs and automatic generation deferred (see Infrastructure).
+
 ## Merge and release
 
 - [x] PR #7 opened: `back-to-std` -> `devel`, after reviewer sign-off.
@@ -112,6 +125,10 @@ work is done. Items marked "on request" are deliberately deferred.
 - [x] Released 0.6.3: version bump, annotated tag `v0.6.3`, GitHub release notes
       and Test PyPI upload via the manual `release.yaml` workflow after
       explicit approval.
+- [x] Released 0.6.4: version bump, annotated tag `v0.6.4`, GitHub release notes,
+      package upload and documentation deployment after explicit approval.
+- [ ] Before each release tag: regenerate the CLI tutorial transcripts with
+      `python docs/gen_cli_examples.py` so version and option help stay current.
 
 ## Standing decisions
 

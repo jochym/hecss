@@ -15,7 +15,6 @@ from hecss.cli import (
     plot_bands,
     plot_stats,
     reshape_sample,
-    run_cli_cmd,
     xsl_writer,
 )
 from hecss.util import write_dfset
@@ -87,11 +86,6 @@ def test_xsl_writer_saves_scale_without_dfset(tmp_path):
     ) is False
     assert (tmp_path / "scale.dat").exists()
     assert not list(tmp_path.glob("*.raw"))
-
-
-def test_run_cli_cmd(capsys):
-    run_cli_cmd(hecss_sampler, ["--version"])
-    assert hecss.__version__ in capsys.readouterr().out
 
 
 def test_sampler_rejects_zero_temperature(tmp_path):
