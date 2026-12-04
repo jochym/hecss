@@ -152,3 +152,80 @@ This simple command line interface to the phonon plotting function allows for qu
 --8<-- "docs/_generated/cli/bands_plot.txt"
 
 ![Phonon bands from the shipped 300 K, 600 K and 3000 K data](../figures/cli-bands.png)
+
+## Canonical configuration sampler: `hecss_canonical`
+
+The recommended interface is the **fit → generate → reweight** canonical
+sampler (`hecss.pipeline`). It replaces the legacy `hecss_sampler`
+amplitude-feedback loop (`hecss.core.HECSS`, deprecated).
+
+```bash
+hecss_canonical FNAME -T 300 -W WORK -N 10 --cutoff 3 -C VASP -c ./runcalc.sh -s 666
+```
+
+- `FNAME` — converged/optimized **supercell** structure (e.g. `sc/CONTCAR`).
+  Use a **≥2×2×2** cell; 1×1×1 is too small (underdetermined Φ, periodic
+  aliasing, only Γ phonons → low ESS / high residual).
+- `-W/--workdir`, `-T/--temp`, `-N/--nsamples` (`n_eval`, default 10),
+  `--n-train` (2), `--n-out`, `--cutoff` (int shells / float Å, default 2),
+  `-d/--dfset`, `-q/--quiet`, `-V`.
+- `-C/--calc` `VASP`(default)/`EMT`/`Tersoff`/`KIM`; `-c/--command`;
+  `--tersoff-file` (Tersoff); `--kim-model` (KIM); `--setups`-style VASP
+  via `runcalc.sh`.
+- `-k/--nwork N` — **parallel DFT workers** (`nwork`); each worker gets a
+  fresh calculator clone + unique `calc/NNNN`. **Does not change results**
+  at fixed `-s` seed.
+- `-s/--seed N` — **required for reproducibility**. `seed=None` → not
+  reproducible. Same seed+code+structure+`nwork`+inputs → identical
+  `DFSET.dat`. k=1 ≡ k=N at fixed seed. VASP itself may still vary
+  (`EDIFF`/`NPAR`/kpts/`runcalc.sh`); tighten for bit-reproducibility.
+- `--weight-policy` `canonical`(default)/`coverage`/`canonical-last`;
+  `--tau`; `--dft-budget`; `--energy0 E0` (skip E₀ DFT);
+  `--restart` (VASP restart `WAVECAR`/`CHGCAR` from supercell).
+- Adaptive-refinement knobs `max_blocks=10`, `ess_threshold=0.5`,
+  `force_threshold=0.3` use `run()` defaults. **CLI does not expose
+  `--max-blocks`/`--ess-threshold`/`--force-threshold`**; CLI only adds
+  `--resume`. Use Python `hecss.pipeline.run(...)` for full control.
+
+### Outputs
+
+`WORK/DFSET.dat` (reweighted + multiplicities; `n_out`; per-atom `E/nat`;
+`## workdir:`), `WORK/DFSET_raw.dat` (every unique sample once),
+`WORK/DFSET.npz` (**checkpoint**), `WORK/calc/NNNN/`, progress
+`[STAGE]/[BLOCK]/[DECIDE]/[INFO]`. Final `ESS`, `force residual`,
+`DFT evaluations`. Legacy `hecss_sampler` unaffected.
+
+### Continue a previous calculation (`.npz`, `--resume`)
+
+```bash
+hecss_canonical FNAME -W WORK -C VASP -c ./runcalc.sh \
+  --resume WORK/DFSET.npz -N 10 -k 3 -s 666
+```
+
+or Python:
+
+```python
+from hecss.pipeline import resume_from_checkpoint
+import ase.io
+
+resume_from_checkpoint(
+    "WORK/DFSET.npz", calculator,
+    cryst=ase.io.read("sc/CONTCAR"),     # REQUIRED; not in checkpoint
+    n_eval=10, nwork=3, seed=666,
+    output="WORK/DFSET.dat", directory="WORK",
+)
+```
+
+- Checkpoint auto-saved as `DFSET.npz`. Restores `phi`, `fc`, accumulated
+  dataset, `temperature`, `cutoff`, `nat`, `energy0`, `weight_policy`,
+  `tau`, `n_eval`, `n_train`, `seed`, `ess_threshold`, `force_threshold`,
+  `max_blocks`, `dft_budget`. **Only `nat`, not structure**; `cryst`/FNAME
+  required. `None` → restored. `n_out` not stored.
+- `max_blocks`=total for this resume; `nwork` supported; outputs
+  `DFSET.dat`, `DFSET_raw.dat`, **new `.npz`** for chaining.
+- **`-N` caveat:** CLI `-N` default 10 → on `--resume` without `-N`,
+  `n_eval=10` overrides checkpoint; pass `-N`. `-s` omitted → restored
+  seed; no-seed originals can't reproduce. `-k`.
+- `--restart` (VASP `WAVECAR`/`CHGCAR`) vs `--resume` (hecss `.npz`):
+  independent; `--energy0` skips E₀. Continues **Stage 4→5**.
+- Background notes: [Canonical configuration sampler](../background.md#canonical-configuration-sampler-fit-generate-reweight).

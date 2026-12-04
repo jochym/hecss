@@ -32,6 +32,11 @@ nav:
       - Degrees of freedom map: tutorials/dof-map.md
   - API reference:
       - hecss: api/core.md
+      - pipeline: api/pipeline.md
+      - alm: api/alm.md
+      - generator: api/generator.md
+      - reweight: api/reweight.md
+      - evaluate: api/evaluate.md
       - cli: api/cli.md
       - monitor: api/monitor.md
       - optimize: api/optimize.md
