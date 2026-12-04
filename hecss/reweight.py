@@ -15,13 +15,22 @@ def accumulate(dataset, u, f, energy, log_q, energy_model=None, block=0):
     """
     batch = np.asarray(u).reshape(len(u), -1)
     forces = np.asarray(f).reshape(len(f), -1)
+    n = len(batch)
+    if energy_model is None:
+        energy_model_arr = np.full(n, np.nan, dtype=float)
+    else:
+        energy_model_arr = np.asarray(energy_model, dtype=float)
+        if energy_model_arr.ndim == 0:
+            energy_model_arr = np.full(n, energy_model_arr, dtype=float)
+        elif energy_model_arr.shape != (n,):
+            energy_model_arr = np.broadcast_to(energy_model_arr, n)
     dataset.append(
         {
             "u": batch,
             "f": forces,
             "energy": np.asarray(energy, dtype=float),
             "log_q": np.asarray(log_q, dtype=float),
-            "energy_model": None if energy_model is None else np.asarray(energy_model, dtype=float),
+            "energy_model": energy_model_arr,
             "block": block,
         }
     )
@@ -46,13 +55,13 @@ def weights(dataset, temperature, policy="canonical", tau=1.0, energy0=0.0):
     for record in dataset:
         delta = record["energy"] - energy0
         if policy == "canonical":
-            log_weights.append(-delta / kT - record["log_q"])
+            log_weights.append(np.array(-delta / kT - record["log_q"]))
         else:
             if record["energy_model"] is None:
                 exponent = np.zeros_like(delta)
             else:
                 exponent = -(delta - record["energy_model"]) / (kT * tau)
-            log_weights.append(exponent)
+            log_weights.append(np.array(exponent))
     log_weights = np.concatenate(log_weights) if log_weights else np.zeros(0)
     w = np.exp(log_weights - np.max(log_weights)) if len(log_weights) else np.zeros(0)
     if len(w) and np.isfinite(w.sum()) and w.sum() > 0:

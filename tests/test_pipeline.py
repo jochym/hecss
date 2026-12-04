@@ -18,12 +18,12 @@ class HarmonicCalculator(Calculator):
     implemented_properties = ["energy", "forces"]
 
     def __init__(self, phi, reference):
-        Calculator.__init__(self)
+        super().__init__()
         self.phi = phi
         self.reference = reference.copy()
 
     def calculate(self, atoms=None, properties=None, system_changes=all_changes):
-        Calculator.calculate(self, atoms, properties, system_changes)
+        super().calculate(atoms, properties, system_changes)
         displacement = (self.atoms.positions - self.reference).reshape(-1)
         nat = len(self.atoms)
         self.results = {

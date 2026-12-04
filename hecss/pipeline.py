@@ -1,5 +1,8 @@
 """Fit -> generate -> reweight orchestration for canonical sampling."""
 
+import sys
+import time
+from pathlib import Path
 import numpy as np
 
 from hecss.alm import fit
@@ -11,6 +14,96 @@ from hecss.util import write_dfset
 __all__ = ["run"]
 
 BOOTSTRAP_SIGMA = 0.015
+
+
+def _flatten(dataset):
+    u = np.concatenate([record["u"] for record in dataset])
+    f = np.concatenate([record["f"] for record in dataset])
+    return u, f
+
+
+def _force_residual(dataset, phi):
+    u, f = _flatten(dataset)
+    relative = np.linalg.norm(f + u @ phi, axis=1) / np.linalg.norm(f, axis=1)
+    return float(np.mean(relative))
+
+
+class ProgressReporter:
+    """Simple progress reporter with stage tracking."""
+    
+    def __init__(self, verbose=True):
+        self.verbose = verbose
+        self.stage = 0
+        self.stage_name = ""
+        self.start_time = time.time()
+        self.task_counter = 0
+        self.block = 0
+        
+    def _print(self, msg, level="INFO"):
+        if self.verbose:
+            elapsed = time.time() - self.start_time
+            prefix = f"[{elapsed:6.1f}s] [{level}]"
+            print(f"{prefix} {msg}", flush=True)
+    
+    def stage_start(self, name, details=""):
+        self.stage += 1
+        self.stage_name = name
+        self.block = 0
+        self._print(f"=== Stage {self.stage}: {name} ===", "STAGE")
+        if details:
+            self._print(f"  {details}", "DETAIL")
+    
+    def stage_end(self, summary=""):
+        if summary:
+            self._print(f"  → {summary}", "DONE")
+        self._print(f"=== Stage {self.stage}: {self.stage_name} complete ===", "STAGE")
+    
+    def block_start(self, name, details=""):
+        self.block += 1
+        self._print(f"  Block {self.block}: {name}", "BLOCK")
+        if details:
+            self._print(f"  {details}", "DETAIL")
+    
+    def decision(self, msg):
+        self._print(f"  Decision: {msg}", "DECIDE")
+    
+    def info(self, msg):
+        self._print(f"  {msg}", "INFO")
+    
+    def warn(self, msg):
+        self._print(f"  WARNING: {msg}", "WARN")
+    
+    def task_start(self, task_id, n_tasks, description=""):
+        self.task_counter = task_id
+        if self.verbose:
+            desc = f" - {description}" if description else ""
+            print(f"  [{task_id:4d}] {description}", flush=True)
+    
+    def task_done(self, task_id, result=""):
+        if self.verbose:
+            res = f" → {result}" if result else ""
+            print(f"  [{task_id:4d}] done{res}", flush=True)
+    
+    def progress(self, current, total, prefix=""):
+        if self.verbose and total > 1:
+            pct = 100 * current / total
+            bar_len = 30
+            filled = int(bar_len * current / total)
+            bar = "█" * filled + "░" * (bar_len - filled)
+            prefix = f"[{self.task_counter:4d}] " if self.task_counter else ""
+            print(f"\r  {prefix}{prefix and '|' or ''}[{ '█' * int(30*current/total) + '░' * (30-int(30*current/total)) }] {current}/{total} ({pct:.0f}%)", end="", flush=True)
+            if current == total:
+                print()
+    
+    def done(self, msg=""):
+        if self.verbose:
+            elapsed = time.time() - self.start_time
+            print(f"\n=== DONE ({elapsed:.1f}s) ===")
+            if msg:
+                print(f"  {msg}")
+
+
+import time
 
 
 def _flatten(dataset):
@@ -50,70 +143,106 @@ def run(
     All DFT results are accumulated; the ensemble written to ``output`` is
     selected by the requested weighting policy and systematic resampling.
     """
+    import time
     rng = np.random.default_rng(seed)
     nat = len(cryst)
     dataset = []
     used = 0
     task_counter = 0
+    
+    reporter = ProgressReporter(verbose=verbose)
+
+    reporter.stage_start("Initialization", 
+        f"T={temperature}K, N={len(cryst)} atoms, cutoff={cutoff}, "
+        f"n_train={n_train}, n_eval={n_eval}, policy={weight_policy}")
 
     def evaluate_batch(u, block, energy_model=None, log_q=None):
         nonlocal used, task_counter
         n_configs = len(u)
+        reporter.info(f"Evaluating {n_configs} configurations (block {block})...")
         energies, forces = evaluate(cryst, u, calculator, directory=directory, 
-                                    base_task_id=task_counter, verbose=verbose)
+                                    base_task_id=task_counter, verbose=True)
         task_counter += n_configs
         used += n_configs
         accumulate(dataset, u, forces, energies, log_q, energy_model, block=block)
         return energies, forces
 
-    # Undistorted reference energy. It is not part of the ensemble because it
-    # has no Gaussian proposal, but it is still evaluated and persisted.
-    e0, _ = evaluate(cryst, np.zeros((1, nat, 3)), calculator, directory=directory, base_task_id=task_counter, verbose=verbose)
+    reporter.info(f"Work directory: {directory}")
+    reporter.info(f"Output DFSET: {output}")
+    reporter.info(f"Calculator: {calculator.__class__.__name__ if hasattr(calculator, '__class__') else type(calculator)}")
+
+    # Undistorted reference energy
+    reporter.block_start("E₀ reference", "Single-point calculation at equilibrium geometry")
+    e0, _ = evaluate(cryst, np.zeros((1, nat, 3)), calculator, directory=directory, base_task_id=task_counter, verbose=True)
     energy0 = float(e0[0])
     used += 1
     task_counter += 1
+    reporter.info(f"E₀ = {energy0:.6f} eV/cell")
 
-    # Stage 1a: minimal on-site model from one small fixed-width configuration.
+    # Stage 1a: minimal on-site model
+    reporter.stage_start("Stage 1a: On-site bootstrap", 
+        f"1 config, σ={BOOTSTRAP_SIGMA:.3f}Å, ASR=off, cutoff=0.1Å")
     u_seed = rng.normal(size=(1, nat, 3)) * BOOTSTRAP_SIGMA
     u_seed -= u_seed.mean(axis=1, keepdims=True)
     log_q_seed = log_proposal_density(u_seed, temperature, BOOTSTRAP_SIGMA)
     evaluate_batch(u_seed, block=0, log_q=log_q_seed)
     phi_min, _ = fit(cryst, u_seed, dataset[-1]["f"].reshape(1, nat, 3), cutoff=0.1, asr=False)
+    n_params = len(dataset[-1]["f"])
+    reporter.decision(f"On-site Φ_min: {n_params} force eqs, ASR=off, dof={len(u_seed[0])*3-3}")
 
-    # Stage 1b/1c: temperature-scaled training batch, then short-range fit.
+    # Stage 1b/1c: temperature-scaled training batch, then short-range fit
+    reporter.stage_start("Stage 1b/1c: Short-range Φ", 
+        f"n_train={n_train}, amp=1.5×, cutoff={cutoff}, ASR=on")
     u_train, model_train, log_q_train, _ = sample(
         phi_min, temperature, n_train, rng=rng, amplitude=1.5
     )
     evaluate_batch(u_train.reshape(-1, nat, 3), block=0, energy_model=model_train, log_q=log_q_train)
     u_all, f_all = _flatten(dataset)
     phi, fc = fit(cryst, u_all.reshape(-1, nat, 3), f_all.reshape(-1, nat, 3), cutoff=cutoff)
+    reporter.decision(f"Short-range Φ: {len(np.unique(np.round(np.diag(phi), 6)))} unique FC values, "
+                      f"ASR={'on' if np.allclose(phi.reshape(nat,3,nat,3).sum(axis=2),0) else 'off'}")
 
-    # Stage 2/3: generate exactly the configurations that are DFT-evaluated.
-    block = 1
+    # Stage 2/3: generate exactly the configurations that are DFT-evaluated
+    reporter.stage_start("Stage 2/3: Production ensemble", 
+        f"n_eval={n_eval}, T={temperature}K, weight_policy={weight_policy}")
     u_gen, model_gen, log_q_gen, _ = sample(phi, temperature, n_eval, rng=rng)
-    evaluate_batch(u_gen.reshape(-1, nat, 3), block=block, energy_model=model_gen, log_q=log_q_gen)
+    evaluate_batch(u_gen.reshape(-1, nat, 3), block=1, energy_model=model_gen, log_q=log_q_gen)
 
     w, ess = weights(dataset, temperature, weight_policy, tau, energy0)
     residual = _force_residual(dataset, phi)
+    reporter.info(f"Initial ESS={ess:.2f}/{len(dataset)}, force residual={residual:.3f}")
 
-    # Stage 4: optional adaptive blocks; no DFT result is ever discarded.
+    # Stage 4: optional adaptive blocks
+    block = 1
     while (ess < ess_threshold or residual > force_threshold) and block < max_blocks:
         if dft_budget is not None and used + n_eval > dft_budget:
+            reporter.warn(f"DFT budget ({dft_budget}) reached, stopping")
             break
+        reporter.block_start("Adaptive refinement", 
+            f"ESS={ess:.2f}/{len(dataset)} (<{ess_threshold}), residual={residual:.3f} (> {force_threshold})")
         u_all, f_all = _flatten(dataset)
         phi, fc = fit(cryst, u_all.reshape(-1, nat, 3), f_all.reshape(-1, nat, 3), cutoff=cutoff)
-        block += 1
         u_extra, model_extra, log_q_extra, _ = sample(phi, temperature, n_eval, rng=rng)
         evaluate_batch(u_extra.reshape(-1, nat, 3), block=block, energy_model=model_extra, log_q=log_q_extra)
         w, ess = weights(dataset, temperature, weight_policy, tau, energy0)
         residual = _force_residual(dataset, phi)
+        reporter.info(f"After block {block}: ESS={ess:.2f}/{len(dataset)}, residual={residual:.3f}")
 
-    # Stage 5: systematic resampling of the selected ensemble.
+    # Stage 5: systematic resampling
+    reporter.stage_start("Stage 5: Ensemble selection", f"policy={weight_policy}")
     multiplicities = systematic_resample(w, len(w) if n_out is None else n_out, rng=rng)
+    reporter.info(f"Selected {multiplicities.sum()} configurations from {len(w)} candidates")
+
     u_ens = np.concatenate([record["u"] for record in dataset])
     f_ens = np.concatenate([record["f"] for record in dataset])
     e_ens = np.concatenate([record["energy"] for record in dataset])
+    log_q_ens = np.concatenate([record["log_q"] for record in dataset])
+    energy_model_ens = np.concatenate([record["energy_model"] for record in dataset])
+    block_ens = np.concatenate([np.full(len(record["u"]), record["block"]) for record in dataset])
     selected = np.repeat(np.arange(len(u_ens)), multiplicities)
+    
+    # Save reweighted DFSET (with multiplicities) - main output
+    output_path = Path(output)
     with open(output, "w") as handle:
         handle.close()
     for number, index in enumerate(selected):
@@ -127,6 +256,58 @@ def run(
                 e_ens[index] / nat,
             ),
         )
+    reporter.info(f"Reweighted DFSET saved: {output} ({len(selected)} entries)")
+
+    # Save raw DFSET (all unique samples, each once) - for post-processing
+    raw_output = output_path.with_stem(output_path.stem + "_raw")
+    with open(raw_output, "w") as handle:
+        handle.close()
+    for number, index in enumerate(range(len(u_ens))):
+        write_dfset(
+            raw_output,
+            (
+                number,
+                int(index),
+                u_ens[index].reshape(nat, 3),
+                f_ens[index].reshape(nat, 3),
+                e_ens[index] / nat,
+            ),
+        )
+    reporter.info(f"Raw DFSET saved: {raw_output} ({len(u_ens)} unique entries)")
+
+    # Save model checkpoint for resuming calculations
+    checkpoint_output = output_path.with_suffix(".npz")
+    np.savez_compressed(
+        checkpoint_output,
+        phi=phi,
+        fc=fc,
+        temperature=temperature,
+        cutoff=cutoff,
+        nat=nat,
+        weight_policy=weight_policy,
+        tau=tau,
+        energy0=energy0,
+        dataset_u=u_ens,
+        dataset_f=f_ens,
+        dataset_e=e_ens,
+        dataset_log_q=log_q_ens,
+        dataset_energy_model=energy_model_ens,
+        dataset_block=block_ens,
+        seed=seed,
+        n_train=n_train,
+        n_eval=n_eval,
+        ess_threshold=ess_threshold,
+        force_threshold=force_threshold,
+        max_blocks=max_blocks,
+        dft_budget=dft_budget,
+    )
+    reporter.info(f"Model checkpoint saved: {checkpoint_output}")
+
+    reporter.done(
+        f"Total DFT evaluations: {task_counter}, "
+        f"output: {output}, "
+        f"final ESS={ess:.2f}, force residual={residual:.3f}"
+    )
 
     return {
         "phi": phi,
@@ -137,6 +318,9 @@ def run(
         "force_residual": residual,
         "multiplicities": multiplicities,
         "energy0": energy0,
-        "evaluations": used,
-        "output": output,
+        "evaluations": task_counter,
+        "output": str(output),
+        "raw_output": str(raw_output),
+        "checkpoint_output": str(checkpoint_output),
     }
+
