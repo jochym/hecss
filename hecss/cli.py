@@ -462,11 +462,13 @@ def plot_bands( bands, output, x, sixel, width, height, label, nodecor):
               help='Suppress progress output.')
 @click.option('--energy0', default=None, type=float,
               help='Reference energy E0 (eV/cell) to skip E0 calculation. If not provided, computed via single-point DFT.')
+@click.option('--restart', is_flag=True, default=False,
+              help='Restart VASP from existing calculation in supercell directory (reads WAVECAR/CHGCAR).')
 @click.version_option(hecss.__version__, '-V', '--version', message=_version_message)
 @click.help_option('-h', '--help')
 def hecss_canonical(fname, workdir, temp, calc, dfset, cutoff, n_train, nsamples,
                     n_out, seed, weight_policy, tau, dft_budget, command,
-                    tersoff_file, kim_model, quiet, energy0):
+                    tersoff_file, kim_model, quiet, energy0, restart):
     """Run the fit → generate → reweight canonical sampler on FNAME."""
     if not math.isfinite(temp) or temp <= 0:
         print(f'Invalid temperature {temp}. Use a finite value above 0 K.')
@@ -478,9 +480,15 @@ def hecss_canonical(fname, workdir, temp, calc, dfset, cutoff, n_train, nsamples
     workdir.mkdir(parents=True, exist_ok=True)
     src_path = Path(fname)
     if calc == 'VASP':
-        calculator = Vasp(label='hecss', directory=src_path.parent, restart=True)
-        cryst = ase.Atoms(calculator.atoms)
-        calculator.set(directory=workdir)
+        # If restart flag is set, read from supercell directory (src_path.parent)
+        # Otherwise start fresh in workdir
+        if restart:
+            calculator = Vasp(label='hecss', directory=src_path.parent, restart=True)
+            cryst = ase.Atoms(calculator.atoms)
+            calculator.set(directory=workdir)
+        else:
+            calculator = Vasp(label='hecss', directory=workdir, restart=False)
+            cryst = ase.io.read(fname)
         command = Path(command)
         calculator.set(command=f'{shlex.quote(str(command.absolute()))} hecss')
         calculator.set(nsw=0)
