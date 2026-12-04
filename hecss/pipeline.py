@@ -137,6 +137,7 @@ def run(
     persist=None,
     output="DFSET.dat",
     verbose=True,
+    energy0=None,
 ):
     """Run the complete canonical sampling pipeline.
 
@@ -172,12 +173,16 @@ def run(
     reporter.info(f"Calculator: {calculator.__class__.__name__ if hasattr(calculator, '__class__') else type(calculator)}")
 
     # Undistorted reference energy
-    reporter.block_start("E₀ reference", "Single-point calculation at equilibrium geometry")
-    e0, _ = evaluate(cryst, np.zeros((1, nat, 3)), calculator, directory=directory, base_task_id=task_counter, verbose=True)
-    energy0 = float(e0[0])
-    used += 1
-    task_counter += 1
-    reporter.info(f"E₀ = {energy0:.6f} eV/cell")
+    if energy0 is not None:
+        reporter.info(f"Using provided E₀ = {energy0:.6f} eV/cell (skipping DFT calculation)")
+        used += 1  # Count as one evaluation equivalent
+    else:
+        reporter.block_start("E₀ reference", "Single-point calculation at equilibrium geometry")
+        e0, _ = evaluate(cryst, np.zeros((1, nat, 3)), calculator, directory=directory, base_task_id=task_counter, verbose=verbose)
+        energy0 = float(e0[0])
+        used += 1
+        task_counter += 1
+        reporter.info(f"E₀ = {energy0:.6f} eV/cell")
 
     # Stage 1a: minimal on-site model
     reporter.stage_start("Stage 1a: On-site bootstrap", 

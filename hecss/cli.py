@@ -460,11 +460,13 @@ def plot_bands( bands, output, x, sixel, width, height, label, nodecor):
               help='OpenKIM model ID (required for KIM calculator).')
 @click.option('-q', '--quiet', is_flag=True, default=False,
               help='Suppress progress output.')
+@click.option('--energy0', default=None, type=float,
+              help='Reference energy E0 (eV/cell) to skip E0 calculation. If not provided, computed via single-point DFT.')
 @click.version_option(hecss.__version__, '-V', '--version', message=_version_message)
 @click.help_option('-h', '--help')
 def hecss_canonical(fname, workdir, temp, calc, dfset, cutoff, n_train, nsamples,
                     n_out, seed, weight_policy, tau, dft_budget, command,
-                    tersoff_file, kim_model, quiet):
+                    tersoff_file, kim_model, quiet, energy0):
     """Run the fit → generate → reweight canonical sampler on FNAME."""
     if not math.isfinite(temp) or temp <= 0:
         print(f'Invalid temperature {temp}. Use a finite value above 0 K.')
@@ -513,7 +515,7 @@ def hecss_canonical(fname, workdir, temp, calc, dfset, cutoff, n_train, nsamples
         cutoff=cutoff_val, n_train=n_train, n_eval=nsamples, n_out=n_out,
         seed=seed, weight_policy=weight_policy, tau=tau, dft_budget=dft_budget,
         directory=str(workdir), output=str(workdir / dfset),
-        verbose=not quiet,
+        verbose=not quiet, energy0=energy0,
     )
     print(f'Canonical run: ESS={result["ess"]:.2f}, '
           f'force residual={result["force_residual"]:.3f}, '
