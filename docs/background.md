@@ -263,340 +263,177 @@ plt.legend(loc='upper left', bbox_to_anchor=(0.65, 0.95));
 The legacy HECSS sampler (`hecss.core.HECSS`) uses an *amplitude-feedback*
 loop: it corrects one marginal (the energy histogram) of the distribution,
 adjusts per-degree-of-freedom displacement widths, runs to a `maxburn`
-convergence, and **discards** most force information. It is now **deprecated**
-and still available only for backwards compatibility (`hecss_sampler`).
+convergence, and discards most force information. That sampler is deprecated.
+The **canonical configuration sampler** (`hecss.pipeline`, CLI
+`hecss_canonical`) replaces it with a rigorous **fit → generate → reweight**
+pipeline aiming at *exact* canonical sampling. This section describes only
+the underlying theory; the user manual (CLI, API, checkpoints, outputs,
+reproducibility, tuning) is on the
+[Canonical sampler](tutorials/canonical-sampler.md) page.
 
-The **canonical configuration sampler** (`hecss.pipeline`, CLI `hecss_canonical`)
-replaces it with a rigorous, **fit → generate → reweight** pipeline whose goal
-is *exact* sampling of the canonical ensemble at temperature $T$:
+### Goal
 
+Select independent configurations distributed as the canonical ensemble at
+temperature $T$:
 $$
 p(\mathbf{u}) \propto \exp\!\left(-\frac{U_\text{DFT}(\mathbf{u})}{k_B T}\right),
 $$
-
-where $\mathbf{u}$ is the set of atomic displacements from the equilibrium
-supercell. The key idea is to *not* try to make samples canonical by
-amplitude feedback, but to:
-
-1. **fit** a cheap *harmonic surrogate* force-constant matrix
-   $\mathbf{\Phi}$ (Hessian) from a handful of DFT force/displacement pairs,
-2. **generate** configurations from an *exact* canonical proposal
-   $p_0 \propto \exp(-\beta U_0(\mathbf{u}))$ of that harmonic model, and
-3. **reweight** every DFT-evaluated configuration with rigorous importance
-   weights to the *true* DFT canonical distribution, then **resample**.
-
-Because a harmonic model is only an approximation, step 3 corrects it. Every
-DFT result is kept; nothing is ever discarded.
+where $\mathbf{u}\in\mathbb{R}^{3N}$ is the displacement of all $N$ atoms
+from the equilibrium supercell, $U_\text{DFT}(\mathbf{u})$ is the true
+(DFT or model) potential energy, and $\beta = 1/(k_B T)$ ($k_B$ ASE
+`un.kB`, eV/K). The strategy is not to shape the energy histogram by
+feedback, but to (1) **fit** a cheap harmonic surrogate, (2) **generate**
+from an *exact* canonical proposal of that surrogate, and (3) **reweight**
+to the true distribution, correcting surrogate error. Every force/displacement
+pair is retained for fitting; nothing is discarded.
 
 ### Notation
 
-- $\mathbf{u}\in\mathbb{R}^{3N}$ — displacement (flattened), $N$ atoms.
-- $U_0(\mathbf{u}) = \tfrac12 \mathbf{u}^\top \mathbf{\Phi}\,\mathbf{u}$ —
-  harmonic potential; harmonic force $\mathbf{f}_0 = -\mathbf{\Phi}\mathbf{u}$.
-- $\mathbf{\Phi}$ — force-constant (Hessian) matrix, $3N\times 3N$, PSD-projected.
-- $\beta = 1/(k_B T)$; $k_B$ ASE `un.kB` (eV/K).
-- $U_\text{DFT}(\mathbf{u})$ — true energy from the DFT (or model) calculator.
-- $E_0$ — `energy0`, single-point energy of the undistorted supercell;
-  $\Delta U = U_\text{DFT} - E_0$.
-- $p_0(\mathbf{u}) = Z_0^{-1}\exp(-\beta U_0(\mathbf{u}))$ — canonical proposal.
+$\mathbf{u}$ — flattened displacement; $\mathbf{f}_\text{DFT}$ — true force;
+$U_0(\mathbf{u}) = \tfrac12\mathbf{u}^\top\mathbf{\Phi}\,\mathbf{u}$ —
+harmonic potential; harmonic force $\mathbf{f}_0=-\mathbf{\Phi}\mathbf{u}$;
+$\mathbf{\Phi}$ — force-constant (Hessian) matrix, $3N\times 3N$;
+$p_0(\mathbf{u}) = Z_0^{-1}\exp(-\beta U_0(\mathbf{u}))$ — canonical
+proposal; $E_0$ — undistorted-cell energy; $\Delta U = U_\text{DFT}-E_0$.
 
-### Pipeline overview
+### Harmonic surrogate model
 
-`hecss.pipeline.run()` executes five stages (with the code's actual labels):
+The potential is expanded to second order (consistent with §*Atomic
+displacement probability distribution* above, $E_p(q)=\sum_n C_n q^n$,
+keeping $n=2$ and dropping $n\ge3$ anharmonic terms):
+$U_\text{DFT}(\mathbf{u}) \approx E_0 + \tfrac12\mathbf{u}^\top\mathbf{\Phi}\,\mathbf{u}$.
+$\mathbf{\Phi}$ is fit from a few displacement–force pairs by least squares
+$\mathbf{f} = -\mathbf{\Phi}\mathbf{u}$ on a short-range model, with the
+acoustic sum rule $\sum_b\mathbf{\Phi}_{ab}=0$ (translational invariance).
+For the proposal, $\mathbf{\Phi}$ is projected to positive semidefiniteness:
+eigendecompose; set the **three acoustic translational modes** to zero;
+floor remaining eigenvalues; use the symmetric scaling below. The harmonic
+approximation is expected to be effective for weakly anharmonic crystals
+(§*Atomic displacement probability distribution* above); any residual
+anharmonicity is removed by reweighting. The model is only as good as the
+data: a too-small cell or insufficient training makes $\mathbf{\Phi}$
+underdetermined, which lowers efficiency (not correctness, since
+reweighting still applies). The legacy argument above — uncorrelated
+independent per-atom displacements are insufficient; inter-atomic
+correlations must be included; equipartition
+$k_B T=\langle q\,\partial H/\partial q\rangle$; harmonic $k_B T/2$ per
+quadratic mode; CLT; single-oscillator $\arcsin$ displacement — motivates
+sampling the correlated harmonic modes correctly; here it is made rigorous
+by exact reweighting rather than amplitude correction.
 
-1. **Stage 1a — On-site bootstrap** (DFT). Compute $E_0$ (`energy0`, or a
-   single-point DFT; `--energy0`/`energy0=` skips it). Draw one tiny
-   small-amplitude configuration ($\sigma = \texttt{BOOTSTRAP\_SIGMA}=0.015$ Å,
-   center-of-mass removed, `log_q` via `log_proposal_density`), DFT-evaluate
-   it, and fit a minimal **on-site** harmonic model `phi_min`
-   (`fit(..., cutoff=0.1, asr=False)`) from its single force equation.
-2. **Stage 1b/1c — Short-range $\mathbf{\Phi}$** (DFT). Draw `n_train`
-   configurations from `phi_min` at temperature $T$ with `amplitude=1.5`
-   (`sample(phi_min, T, n_train, rng=rng, amplitude=1.5)`), DFT-evaluate them,
-   and fit a **short-range** harmonic $\mathbf{\Phi}$ on *all* accumulated data
-   (bootstrap + training) with `fit(..., cutoff=cutoff, asr=True)`.
-   `cutoff`: integer = coordination shells, float = Å; default `2`
-   (first two shells). `n_train` default `2`. Reported diagnostic: number of
-   unique force-constant values and ASR status.
-3. **Stage 2/3 — Production ensemble** (DFT). Draw `n_eval` configurations
-   from the canonical harmonic proposal `sample(phi, T, n_eval, rng=rng)`,
-   DFT-evaluate them, and compute initial importance weights + ESS and
-   **force residual**. (`n_eval`, `-N/--nsamples`, default `10`.)
-4. **Stage 4 — Adaptive refinement** (DFT, optional). While
-   `(ess < ess_threshold or residual > force_threshold) and block < max_blocks`
-   **and** `used + n_eval <= dft_budget`:
-   refit $\mathbf{\Phi}$ on **all** accumulated DFT data, draw `n_eval` *new*
-   configurations from the *improved* `phi`, DFT-evaluate, accumulate,
-   recompute weights + `ess` + `residual`, `block += 1`.
-   Stopping: `ess_threshold=0.5`, `force_threshold=0.3`, `max_blocks=10`,
-   `dft_budget=None`. **`nwork` does not change results** (see *Reproducibility*).
-5. **Stage 5 — Ensemble selection.** Compute normalized weights, then integer
-   **multiplicities** via `systematic_resample(w, n_out or len(w), rng=rng)`.
-   Write `DFSET.dat` (reweighted, with multiplicities; `n_out` entries),
-   `DFSET_raw.dat` (every unique sample once), and `DFSET.npz` (checkpoint).
-   `weight_policy` `canonical` / `coverage` / `canonical-last`. `n_out`
-   default = all. DFSET per-atom energy `E / nat`, workdir comment.
+### Exact canonical proposal in normal modes
 
-### Harmonic model fitting (`hecss.alm`)
-
-`fit(cryst, u, f, cutoff, asr=True, ...)` (ALM-based) builds $\mathbf{\Phi}$:
-
-- **Displacements/forces**: `u` $(n,N,3)$, `f` $(n,N,3)$; center-of-mass-free.
-- **Cutoff**: neighbor search `cutoff` shells/Å; **ASR** (acoustic sum rule)
-  `asr=True` enforces translational invariance
-  $\sum_b \mathbf{\Phi}_{ab}=0$; on-site bootstrap uses `asr=False`.
-- **Least squares**: forces $\mathbf{f} = -\mathbf{\Phi}\mathbf{u}$; solve
-  for force constants; returns `phi` ($3N\times3N$) and `fc`
-  (force-constant values, atom/coord indices, shifts, elements).
-- `model_energy(u, phi)` = $\tfrac12 \mathbf{u}^\top\mathbf{\Phi}\mathbf{u}$.
-- **PSD projection** (`prepare`): eigendecompose $\mathbf{\Phi}$; set the
-  **three acoustic translation modes** to 0; `floor` negative/zero
-  eigenvalues (`max(λmax·1e-8, 1e-8)`); **symmetric harmonic proposal**.
-
-### Exact canonical proposal (`hecss.generator`)
-
-`prepare(phi)` → `(eigenvalues, eigenvectors, is_translation)`.
-`sample(phi, T, count, rng, amplitude=1.0)`:
-
-- non-translation modes scaled by
-  $\sigma_i = \sqrt{k_B T / \lambda_i}\cdot\texttt{amplitude}$,
-- $\mathbf{u} = (\mathbf{z}\,\mathbf{Q}^\top)\circ\boldsymbol{\sigma}$,
-  $\mathbf{z}\sim\mathcal{N}(0,\mathbf{I})$; **translation removed**
-  (`u -= u.mean(axis=1)`),
-- returns `(u, energy_model, log_q, spectral)`.
-
-**Log proposal density** `log_q` (mode-space, dim $=3N-3$):
-
+Diagonalise $\mathbf{\Phi}=\mathbf{Q}\mathbf{\Lambda}\mathbf{Q}^\top$ and
+remove translations. In the $3N-3$ non-translational normal modes,
+$U_0=\tfrac12\sum_i\lambda_i z_i^2$. The canonical harmonic distribution
+is a product of independent Gaussians; exact samples are
 $$
-\log q(\mathbf{u}) = -\tfrac12\sum_i z_i^2 -
-\tfrac12\sum_{i=1}^{3N-3}\log\!\left(2\pi\, k_B T / \lambda_i\right)
+\mathbf{u} = \mathbf{Q}\,\operatorname{diag}\!\left(\sqrt{\tfrac{k_B T}{\lambda_i}}\right)\mathbf{z},
+\qquad \mathbf{z}\sim\mathcal{N}(0,\mathbf{I}),
+$$
+with translation removed and mode $i$ scaled by
+$\sqrt{k_B T/\lambda_i}$. Because each normal mode is an independent
+quadratic harmonic oscillator, equipartition gives $\tfrac12 k_B T$ per
+mode, consistent with §*Atomic displacement probability distribution*
+above. This is an *exact* canonical draw from $p_0$, unlike uncorrelated
+per-atom Gaussians. The log proposal density in the $(3N-3)$-dimensional
+mode space is
+$$
+\log q(\mathbf{u}) = -\tfrac12\sum_i z_i^2
+-\tfrac12\sum_{i=1}^{3N-3}\log\!\left(2\pi\,k_B T/\lambda_i\right)
 = -\tfrac12\sum_i z_i^2 - \log Z_0 .
 $$
 
-Each configuration stores **its own** `log_q`, computed from the `phi` used
-to generate it. `log_q` is **not** recomputed for old samples when `phi` is
-refit, and `nwork` does not affect it — this is exactly why k=1 and k=3
-coincide.
+### Importance reweighting
 
-### Reweighting (`hecss.reweight`)
+For any proposal $q(\mathbf{u})$, canonical expectations are
+$\langle A\rangle = \mathbb{E}_q[A\,w]/\mathbb{E}_q[w]$ with
+$w(\mathbf{u}) = p(\mathbf{u})/q(\mathbf{u})$. With
+$q=p_0\propto e^{-\beta U_0}$ and $p\propto e^{-\beta U_\text{DFT}}$,
+$$
+w(\mathbf{u}) \propto \exp\!\big[-\beta\,(U_\text{DFT}(\mathbf{u}) - U_0(\mathbf{u}))\big],
+$$
+i.e. reweight harmonic proposals by $\exp[-\beta(U_\text{DFT}-U_0)]$.
+**Reweighting identity:** proposals from $p_0$ reweighted this way are
+distributed as $e^{-\beta U_\text{DFT}}$ — exact canonical sampling up to
+Monte Carlo error. The canonical log-weight is
+$\log w = -\Delta U/(k_B T) - \log q$ (the constant $E_0$ cancels in
+normalization); weights are made numerically stable (subtract
+$\max\log w$) and normalized to mean 1. Because each configuration's
+*own* `log_q` is retained, samples drawn from *different* proposals can
+be combined exactly. A `coverage` variant uses a tempered
+$\log w = -(\Delta U - U_0)/(k_B T\,\tau)$ (no `log q`, tempering factor
+$\tau$) to improve coverage; a `canonical-last` variant restricts to the
+most recent block. The variance of $\log w$ is
+$\operatorname{Var}(\Delta U)/(k_B T)^2$, so **model quality controls
+efficiency** (not correctness).
 
-`accumulate(dataset, u, f, energy, log_q, energy_model=None, block=0)` keeps
-every batch: `u` $(n,3N)$, `f` $(n,3N)$, `energy`, `log_q`, `energy_model`,
-`block`. Nothing is discarded.
+### Effective sample size
 
-`weights(dataset, T, policy, tau, energy0)` → `(w, ess)`:
-
-- `kT = T * kB`, $\Delta U = E_\text{DFT} - E_0$,
-- **`canonical`** (default): $\log w = -\Delta U/(k_B T) - \log q$;
-  uses *each configuration's own* `log_q`, so samples drawn from *different*
-  proposals (each `block`, different `phi`) **can be combined exactly**.
-- **`coverage`**: $\log w = -(\Delta U - U_0)/(k_B T\,\tau)$ (no `log_q`;
-  tempered; `tau`, default 1.0; uses `energy_model`; `None`/NaN → exponent 0).
-- **`canonical-last`**: identical to `canonical` but **restrict to the latest
-  `block`**.
-- numerical stability: subtract `max(log_weights)`; renormalize `w` to
-  mean 1 (`w /= w.mean()`); `w=0` if total non-finite.
-- **ESS** (effective sample size): $\text{ESS}=(\sum w)^2/\sum w^2$
-  (`w.sum()**2 / sum(w**2)`); range $1..n$; high = weights even.
-
-**Reweighting identity** (exact canonical sampling). Proposals
-$p_0\propto e^{-\beta U_0}$ with $w(\mathbf{u})\propto e^{-\beta(U_\text{DFT}-U_0)}$
-yield $p\propto e^{-\beta U_\text{DFT}}$. The variance of $\log w$ is
-$\operatorname{Var}(\Delta U)/(k_B T)^2$; **model quality = efficiency**.
-Stage-4 stopping uses $\text{ESS}\ge$`ess_threshold` *and*
-`residual` $\le$ `force_threshold`.
+With normalized weights $w_i$ ($\sum_i w_i = N$, mean 1),
+$$
+\text{ESS} = \frac{(\sum_i w_i)^2}{\sum_i w_i^2},
+\qquad 1 \le \text{ESS} \le n .
+$$
+ESS measures how many independent samples the weighted ensemble is worth;
+equal weights give $\text{ESS}=n$, one dominant weight gives
+$\text{ESS}\to1$. It is sensitive to small changes in weights. ESS
+relative to total $n$ is used as a stopping/quality diagnostic.
 
 ### Force residual
 
-`_force_residual(dataset, phi)`:
-
+Since $\mathbf{f}_0=-\mathbf{\Phi}\mathbf{u}$, the harmonic force residual
+measures model inadequacy:
 $$
 \text{residual} = \frac{1}{n}\sum_{\text{configs}}
-\frac{\lVert \mathbf{f}_\text{DFT} + \mathbf{u}\,\mathbf{\Phi} \rVert}
+\frac{\lVert \mathbf{f}_\text{DFT} + \mathbf{u}\,\mathbf{\Phi}\rVert}
 {\lVert \mathbf{f}_\text{DFT}\rVert}
 = \frac{1}{n}\sum \frac{\lVert \mathbf{f}_\text{DFT} - \mathbf{f}_0\rVert}
 {\lVert \mathbf{f}_\text{DFT}\rVert}.
 $$
-
-0 = harmonic model perfect; larger = anharmonicity / poor fit.
-Stopping `force_threshold=0.3`. `_flatten` concatenates `u`,`f` to
-$(n,3N)$; `u @ phi`. (`_force_residual` expects flattened rows; a
-`(n,N,3)`-vs-`(n,3N)` mismatch is a known pitfall.)
+0 = harmonic model exact; larger = anharmonicity / poor fit. It does not
+enter the weights; it is a diagnostic and a stopping rule (with ESS).
 
 ### Systematic resampling
 
-`systematic_resample(w, count, rng)` → integer multiplicities summing to
-`count`, **low variance**; `count=n_out` (or `len(w)`). Selected =
-`np.repeat(arange, multiplicities)`. Weighted → unweighted ALAMODE DFSET.
+To produce an unweighted output, weights are converted to integer
+multiplicities $\{m_i\}$, $\sum_i m_i = M$, by **systematic (low-variance)
+resampling**: $M$ ordered uniform draws spaced $1/M$ mapped through the
+CDF of $w$. High-weight configurations get $m_i\ge1$, low-weight $m_i=0$;
+variance is lower than multinomial resampling.
 
-### Stage / block / progress reporting
+### Pipeline overview and adaptive refinement
 
-`ProgressReporter(verbose)` prints timestamped
-`[STAGE]`, `[DETAIL]`, `[BLOCK]`, `[DECIDE]`, `[INFO]`, `[WARN]`, `[DONE]`.
-`block` numbers adaptive blocks; `block += 1` each iteration (a previously
-fixed bug left it stuck at 1 / made `max_blocks` ineffective). `--quiet/-q`.
-`n_out`, `n_train`, `n_eval`, `nwork`, `task_counter`, per-task `task_id`.
+The pipeline instantiates the above (details in the manual):
 
-### Independent batch evaluation & calculator handling (`hecss.evaluate`)
+1. **Bootstrap** a minimal on-site harmonic model from one tiny
+   small-amplitude configuration, with $E_0$.
+2. **Fit short-range $\mathbf{\Phi}$** on a temperature-scaled training
+   batch.
+3. **Generate** exact canonical samples; evaluate; reweight; compute
+   ESS + force residual.
+4. **Adaptive refinement**: while ESS or force residual are unsatisfactory,
+   refit $\mathbf{\Phi}$ on *all* accumulated data, generate another block,
+   reweight, repeat. Refitting improves $q$ hence ESS, but each sample
+   keeps its own `log q`, so combining remains exact.
+5. **Systematic resampling** + output.
 
-`evaluate(cryst, displacements, calculator, directory, nwork, persist, base_task_id, verbose)`
-→ `(energies, forces)`. Every configuration is **independent**.
+### Efficiency, reproducibility, and scope
 
-- **`nwork` / `-k`**: `nwork<=1` serial; else `ThreadPoolExecutor(max_workers=nwork)`
-  + `as_completed`. Futures preserve per-index `record(index, E, F)`.
-- **Unique per-task directory** `directory/NNNN` (`base_task_id + index`;
-  `task_id`; `os.makedirs(..., exist_ok=True)`; `calc.set(directory=task_dir)`);
-  `directory=None` → no per-task dir.
-- **`_fresh_calculator`** — a **parallel-safe clone**, called per task:
-  - `if callable(calculator): return calculator()` — **factory** (recommended;
-    e.g. VASP/`Tersoff`/`KIM`/`EMT` factories; `EMT` class);
-  - else **proven legacy recipe** (`master`): `fresh = cls(); fresh.fromdict(calc.asdict())`;
-    **restore `command`** (not in `asdict()`; `set(command=...)` + attribute);
-    **do NOT restore `directory`** (per-task set); do NOT restore `label`;
-    per-task `set(directory=...)`. `asdict`/`fromdict` roundtrip *loses*
-    `command`, `label`, `restart`, `directory`, `nat`, `nsw`, etc. —
-    `command` must be restored; other VASP settings live in `inputs`;
-  - **no shared-object fallback**: `except → copy.deepcopy`, *not*
-    `return calculator`. Returning the shared original is **not thread-safe**
-    when `nwork>1` (this was the k>1 VASP bug); `nwork` now provably does
-    not change results.
-- `persist` appends raw DFSET as results arrive.
-- Supported calculators: **VASP**, **EMT**, **Tersoff**, **KIM** (OpenKIM).
-  VASP CLI builds a **factory** `make_vasp()`; `nsw=0`; `command`;
-  `--restart` (`restart=True`, supercell dir); `--energy0`; `-c/--command`.
-- **Parallel VASP**: each worker → own clone + own `calc/NNNN`; needs a
-  **reproducible** VASP setup to be bit-identical (see below).
+Full force vectors are used; DFT calls are minimized; independent
+evaluations are parallelizable; every result is reused; nothing is
+discarded. **Exactness** (reweighting) is separate from **efficiency**
+(proposal quality → ESS → variance $\operatorname{Var}(\Delta U)/(k_BT)^2$).
+**Reproducibility** requires a fixed random seed and identical inputs;
+parallel and serial then coincide. With no seed, results are not
+reproducible. (Independently, an external DFT engine may not be
+bit-reproducible run-to-run; that is a numerical property of the engine,
+not of this reweighting.) Statistical requirements on cell size — a
+too-small cell under-determines $\mathbf{\Phi}$ and cannot represent
+non-Γ phonons, lowering ESS/efficiency without breaking exactness — and
+all practical details are in the
+[manual](tutorials/canonical-sampler.md).
 
-### Checkpointing & resuming (`DFSET.npz`, `hecss.pipeline.resume_from_checkpoint`)
+### Reference
 
-A checkpoint is written automatically next to output:
-`output.with_suffix(".npz")` (`DFSET.dat`→**`DFSET.npz`**). Contents:
-`phi`, `fc`, `temperature`, `cutoff`, `nat`, `energy0`, `weight_policy`, `tau`,
-`n_eval`, `n_train`, `seed`, `ess_threshold`, `force_threshold`,
-`max_blocks`, `dft_budget`, and full accumulated dataset
-`dataset_u/f/e/log_q/energy_model/block`. (Checkpoint stores **only `nat`**,
-**not** cell/positions/elements.)
-
-```python
-resume_from_checkpoint(
-    checkpoint_path, calculator, cryst=None, n_eval=None, n_out=None,
-    seed=None, weight_policy=None, tau=None, dft_budget=None,
-    max_blocks=None, ess_threshold=None, force_threshold=None,
-    directory=None, persist=None, output=None, verbose=True, nwork=1,
-)
-```
-
-- **`cryst` is REQUIRED** (not in checkpoint); clear `ValueError` otherwise.
-  CLI `--resume` passes `cryst` from `FNAME`.
-- `None` → restored checkpoint value for `weight_policy`, `tau`, `n_eval`,
-  `seed`, `ess_threshold`, `force_threshold`, `max_blocks`, `dft_budget`,
-  `nat`, `cutoff`, `temperature`, `energy0`. `n_out` not stored.
-  `max_blocks` = total blocks *for this resume call*; internal `block` resets.
-- Restores dataset, recomputes weights + `_force_residual`, **continues
-  Stage 4** (refit `phi`, `sample`, `evaluate`, `accumulate`, parallel
-  `nwork` via local `evaluate_batch`, `nonlocal used/task_counter`), then
-  **Stage 5**; writes `DFSET.dat`, `DFSET_raw.dat`, **new `.npz`**
-  (`output.with_suffix('.npz')`) for chaining. `nwork` supported.
-- CLI `--resume PATH`. FNAME + calculator still required.
-  **CLI `-N/--nsamples` default `10`**: on resume without explicit `-N`,
-  `n_eval=10` *overrides* checkpoint; pass `-N`. `-s` omitted → restored
-  `seed`; a no-seed original cannot be reproduced. `-k` `nwork`.
-- **VASP `--restart` vs `--resume`**: `--restart` reads `WAVECAR/CHGCAR`
-  from supercell (`restart=True`, `directory=src_path.parent`); `--resume`
-  restores the *hecss* `.npz`. They are independent; `--energy0` skips E₀.
-- (Fixed: `w,ess=weights(...)[0]`; `_force_residual` shape; `reporter`;
-  `cryst`; local `evaluate_batch`; `nwork`; `energy_model=None`;
-  `seed=None`.)
-
-### Reproducibility & determinism
-
-- **`seed`** (`-s/--seed`, default `None`): `rng=np.random.default_rng(seed)`.
-  **`seed=None` → not reproducible.** Same `seed` + same code + same
-  structure + same `nwork` + same everything → identical output.
-  Original no-seed runs can't be reproduced on resume.
-- **k=1 ≡ k=3 (and any `nwork`)**: with fixed `seed`, serial and parallel
-  produce **bit-identical** `DFSET.dat`. Verified on `hecss.pipeline` and
-  CLI for real VASP at fixed seed, and for Tersoff; k>1 parallel only
-  changes wall-time. The `## workdir` DFSET comment differs (different `-W`).
-  (Resolved the earlier "k>1 differs" issue; root cause was no seed +
-  shared-calculator fallback + stale `log_q`, not `ThreadPoolExecutor`.)
-- **BUT `nwork` does not rescue `seed=None`.** And **VASP itself may not be
-  bit-reproducible run-to-run** even at identical code+inputs: `EDIFF`,
-  `ISMEAR`/smearing, `NPAR`/`NCORE`, k-points/`kpts`, `PREC`, `ISTART`/`ICHARG`,
-  `LREAL`, convergence, `runcalc.sh`, machine. **ESS is sensitive**; residual
-  may match while ESS shifts. Across-time reproducibility needs a tight
-  reproducible VASP setup.
-- **`nat3`/shape pitfalls** (`_flatten`/`_force_residual` expect `(n,3N)`),
-  `NaN energy_model`, `seed=None`, `cryst` missing — known issues, fixed.
-- **1x1x1 cells are too small**: `N=8` → `(3N-3)²=441` Φ unknowns vs. few
-  equations; **underdetermined Φ**; periodic-image aliasing at `cutoff=3`;
-  only Γ phonons; poor harmonic model → low ESS / high residual. Reduce
-  `cutoff` won't fix; use **≥2×2×2**, more `n_train`/`n_eval`, higher
-  `max_blocks`. Changing cell ≠ same system (e.g. `E₀`, `nat`, `dof` change).
-- **`max_blocks`** `run()` default `10`; `max_blocks=0`/thresholds already
-  met → Stage 4 skipped; `dft_budget` caps total DFT.
-- `n_out`, `n_eval`, `n_train`, `nwork`, `seed`, `-q`, `--dft-budget`, etc.
-
-### CLI
-
-```bash
-hecss_canonical FNAME -T TEMP -W WORKDIR -N n_eval \
-  --n-train 2 --n-out N --cutoff CUTOFF \
-  -C {VASP,EMT,Tersoff,KIM} -c CMD -k NWORK -s SEED \
-  --weight-policy {canonical,coverage,canonical-last} --tau T \
-  --dft-budget B \
-  --energy0 E0 --restart --resume CHECKPOINT.npz -d DFSET -q
-```
-
-- `FNAME` structure (required); `-W`; `-T`; `-N`; `-k`; `-s`; `-d`;
-  `--cutoff` int shells/float Å; `--n-train`; `--n-out`;
-  `--weight-policy`; `--tau`; `--dft-budget`; `-c`; `--tersoff-file`;
-  `--kim-model`; `--energy0`; `--restart`; `--resume`; `-q`; `-V`; `-h`.
-- `hecss_canonical` outputs `DFSET.dat`, `DFSET_raw.dat`, `DFSET.npz`,
-  per-task `calc/NNNN`, prints ESS/residual/evals.
-- (CLI exposes `--resume`; `max_blocks`/thresholds use `run()` defaults
-  on CLI; Python API exposes all.) **(Recommended reproducible call:
-  fixed `-s`, `-k`, `-N`, `--cutoff`, fresh `-W`.)**
-
-### Outputs
-
-`DFSET.dat` (ALAMODE DFSET: `n atom`, displacements, forces, per-atom `E`,
-`nat` rows/config, `## workdir:`, reweighted multiplicities),
-`DFSET_raw.dat` (each unique sample once), `DFSET.npz` (resume checkpoint),
-`calc/NNNN/` per-task VASP dirs. Legacy `hecss_sampler` also writes
-`DFSET.dat.raw`, `xscale`, etc.
-
-### Energy and force verification
-
-For SiC 2×2×2 at 300 K with a short-range fit (`--cutoff 3`, VASP):
-energy residual $\sigma(E_\text{DFT}-E_0-U_0)\approx0.018\,k_B T$ per atom;
-force residual ~0.24 (first shell) / ~0.16 (second shell); ~0.186 typical;
-independent of which DFT configuration was used for the fit. (These are
-empirical, not guarantees; results depend on cell, cutoff, model, VASP.)
-Uses full force vectors, minimal DFT calls, parallelizes DFT within a
-stage, reuses every DFT result — no calculation is discarded.
-
-### Correctness notes / known pitfalls
-
-- `block += 1` required in Stage 4 (`max_blocks`; "block 1" forever bug).
-- `weights(...)` returns `(w, ess)`; don't index `[0]`.
-- `_force_residual` needs `(n,3N)`; `_flatten` concatenates 1-D wrongly.
-- `ProgressReporter` must be constructed; `cryst` must be passed on resume.
-- `energy_model` must be array/NaN, not `None`, for concatenation.
-- `seed` (checkpoint `None`) handling; `n_eval` CLI default `10` on resume.
-- Legacy `HECSS` amplitude-feedback is **deprecated**; `hecss_sampler`
-  (`nwork` parallel *width estimation only*, serial sampling) remains.
-- No test coverage existed for `resume_from_checkpoint`; now exercised.
-- This page describes behavior verified in code; **real VASP not runnable
-  in all environments** — confirm E₀/reproducibility/EDIFF on your setup.
-
-### Usage
-
-```bash
-hecss_canonical supercell.CONTCAR -T 300 -W WORK -N 10 --cutoff 2.0 -s 666
-hecss_canonical supercell.CONTCAR -T 300 -W WORK -N 10 -k 4 -s 666   # parallel
-hecss_canonical supercell.CONTCAR -W WORK -C VASP -c ./runcalc.sh \
-  --resume WORK/DFSET.npz -N 10 -k 3 -s 666                          # resume
-```
-
-See the [CLI tutorial](tutorials/cli.md) and `hecss_canonical --help`.
+Physical foundation: [SciPost Phys. 10, 129 (2021)](https://scipost.org/SciPostPhys.10.6.129).

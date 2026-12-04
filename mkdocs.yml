@@ -26,6 +26,7 @@ nav:
       - LAMMPS: tutorials/lammps.md
       - VASP: tutorials/vasp.md
       - VASP workflow: tutorials/vasp-workflow.md
+      - Canonical sampler: tutorials/canonical-sampler.md
       - Command line: tutorials/cli.md
       - Monitor statistics: tutorials/monitor-stats.md
       - Monitor phonons: tutorials/monitor-phonons.md
