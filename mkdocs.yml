@@ -55,9 +55,12 @@ markdown_extensions:
       permalink: true
 
 extra_javascript:
+  - _generated/version.js
+  - javascripts/version.js
   - assets/katex/katex.min.js
   - assets/katex/contrib/auto-render.min.js
   - javascripts/katex.js
 
 extra_css:
   - assets/katex/katex.min.css
+  - assets/stylesheets/version.css

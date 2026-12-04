@@ -16,6 +16,7 @@ jobs:
       - uses: astral-sh/setup-uv@v5
       - run: uv venv
       - run: uv pip install -e '.[docs]'
+      - run: uv run --no-project python docs/gen_cli_examples.py --check
       - run: uv run --no-project mkdocs build --strict
       - uses: peaceiris/actions-gh-pages@v4
         with:
