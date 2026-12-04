@@ -13,16 +13,25 @@ __all__ = ["evaluate"]
 def _fresh_calculator(calculator):
     if callable(calculator):
         return calculator()
+    # Proven legacy (master) recipe for parallel-safe cloning.
+    # `directory` is NOT restored; _run_one sets a unique per-task directory.
+    # `command` does not survive asdict/fromdict and must be restored.
+    command = getattr(calculator, 'command', None)
     try:
-        # Preserve VASP command which may not survive asdict/fromdict roundtrip
-        command = getattr(calculator, 'command', None)
         fresh = calculator.__class__()
         fresh.fromdict(calculator.asdict())
-        if command is not None:
-            fresh.command = command
-        return fresh
     except (AttributeError, TypeError, NotImplementedError):
-        return calculator
+        # Never fall back to the shared original object: it is not
+        # thread-safe when nwork > 1. Return an independent copy instead.
+        import copy
+        fresh = copy.deepcopy(calculator)
+    if command is not None:
+        try:
+            fresh.set(command=command)
+        except AttributeError:
+            fresh.command = command
+        fresh.command = command
+    return fresh
 
 
 def _run_one(cryst, calculator, index, displacement, directory, task_id=None):
