@@ -97,3 +97,13 @@ def test_resume_continues_block_numbering(resume_case):
                                      output=str(path / 'B.dat'), verbose=False)
     new = int(np.max(np.load(resumed['checkpoint_output'], allow_pickle=True)['dataset_block']))
     assert new == old + 1
+
+
+def test_resume_honours_budget_override(resume_case):
+    from hecss.pipeline import resume_from_checkpoint
+
+    cryst, calculator, _, checkpoint, path = resume_case
+    resumed = resume_from_checkpoint(checkpoint, calculator, cryst=cryst, dft_budget=100,
+                                     max_blocks=0, output=str(path / 'BD.dat'), verbose=False)
+    data = np.load(resumed['checkpoint_output'], allow_pickle=True)
+    assert int(data['dft_budget']) == 100

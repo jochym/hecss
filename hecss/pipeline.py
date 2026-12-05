@@ -423,12 +423,12 @@ def resume_from_checkpoint(
         seed = int(saved_seed) if saved_seed is not None else None
     n_train = int(data["n_train"])
     n_eval = int(data["n_eval"]) if n_eval is None else n_eval
-    weight_policy = weight_policy or str(data["weight_policy"])
-    tau = float(data["tau"]) if tau is None else tau
     ess_threshold = float(data["ess_threshold"]) if ess_threshold is None else ess_threshold
     force_threshold = float(data["force_threshold"]) if force_threshold is None else force_threshold
     max_blocks = int(data["max_blocks"]) if max_blocks is None else max_blocks
-    dft_budget = int(data["dft_budget"]) if dft_budget is not None else dft_budget
+    if dft_budget is None:
+        saved = data["dft_budget"].item() if data["dft_budget"].shape == () else data["dft_budget"]
+        dft_budget = int(saved) if saved is not None else None
 
     # Restore dataset
     u_ens = data["dataset_u"]
