@@ -107,3 +107,12 @@ def test_resume_honours_budget_override(resume_case):
                                      max_blocks=0, output=str(path / 'BD.dat'), verbose=False)
     data = np.load(resumed['checkpoint_output'], allow_pickle=True)
     assert int(data['dft_budget']) == 100
+
+
+def test_resume_default_output_path(resume_case, monkeypatch):
+    from hecss.pipeline import resume_from_checkpoint
+
+    cryst, calculator, _, checkpoint, path = resume_case
+    monkeypatch.chdir(path)
+    resumed = resume_from_checkpoint(checkpoint, calculator, cryst=cryst, max_blocks=0, verbose=False)
+    assert resumed['output'] == 'DFSET.dat'

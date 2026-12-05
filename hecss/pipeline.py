@@ -404,6 +404,7 @@ def resume_from_checkpoint(
     import numpy as np
     from pathlib import Path
 
+    output = str(output or "DFSET.dat")
     reporter = ProgressReporter(verbose=verbose)
 
     data = np.load(checkpoint_path, allow_pickle=True)
@@ -515,7 +516,7 @@ def resume_from_checkpoint(
     selected = np.repeat(np.arange(len(u_ens)), multiplicities)
 
     # Save reweighted DFSET (with multiplicities) - main output
-    output_path = Path(output or "DFSET.dat")
+    output_path = Path(output)
     with open(output, "w") as handle:
         handle.close()
     for number, index in enumerate(selected):
@@ -533,7 +534,7 @@ def resume_from_checkpoint(
     reporter.info(f"Reweighted DFSET saved: {output} ({len(selected)} entries)")
 
     # Save raw DFSET (all unique samples, each once) - for post-processing
-    raw_output = Path(str(output or "DFSET.dat")).with_stem(Path(str(output or "DFSET.dat")).stem + "_raw")
+    raw_output = output_path.with_stem(output_path.stem + "_raw")
     with open(raw_output, "w") as handle:
         handle.close()
     for number, index in enumerate(range(len(u_ens))):
@@ -551,7 +552,7 @@ def resume_from_checkpoint(
     reporter.info(f"Raw DFSET saved: {raw_output} ({len(u_ens)} unique entries)")
 
     # Save model checkpoint for resuming calculations
-    checkpoint_output = Path(str(output or "DFSET.dat")).with_suffix(".npz")
+    checkpoint_output = output_path.with_suffix(".npz")
     np.savez_compressed(
         checkpoint_output,
         phi=phi,
