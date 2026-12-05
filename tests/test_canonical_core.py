@@ -78,7 +78,8 @@ def test_policies_and_resampling():
     last, _ = weights(dataset, 300.0, policy="canonical-last")
     assert len(canonical) == 20
     assert len(coverage) == 20
-    assert len(last) == 10
+    assert len(last) == 20
+    assert np.all(last[:10] == 0) and np.all(last[10:] > 0)
     multiplicities = systematic_resample(coverage, 37, rng=rng)
     assert multiplicities.sum() == 37
     assert len(multiplicities) == len(coverage)

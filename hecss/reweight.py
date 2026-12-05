@@ -48,18 +48,20 @@ def weights(dataset, temperature, policy="canonical", tau=1.0, energy0=0.0):
     """
     if policy not in POLICIES:
         raise ValueError(f"Unknown weight policy {policy!r}; choose from {POLICIES}")
+    active = None
     if policy == "canonical-last" and dataset:
         last = max(record["block"] for record in dataset)
-        dataset = [record for record in dataset if record["block"] == last]
+        active = [record["block"] == last for record in dataset]
     kT = temperature * un.kB
     log_weights = []
-    for record in dataset:
+    for index, record in enumerate(dataset):
         delta = record["energy"] - energy0
+        if active is not None and not active[index]:
+            log_weights.append(np.full(np.shape(-delta / kT), -np.inf))
+            continue
         if policy == "canonical":
             log_weights.append(np.array(-delta / kT - record["log_q"]))
         else:
-            if record["energy_model"] is None:
-                exponent = np.zeros_like(delta)
             model = np.asarray(record["energy_model"], dtype=float)
             if np.all(np.isfinite(model)):
                 exponent = -(delta - model) / (kT * tau)
