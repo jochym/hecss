@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from hecss.alm import fit, model_energy
-from hecss.generator import log_proposal_density, sample
+from hecss.generator import clipped_count, log_proposal_density, sample
 from hecss.reweight import accumulate, systematic_resample, weights
 
 EXAMPLE = "example/VASP_3C-SiC_calculated/2x2x2"
@@ -132,6 +132,12 @@ def test_coverage_weights_are_finite_with_bootstrap_batch():
     assert np.all(np.isfinite(w))
     assert ess > 0
     assert systematic_resample(w, 5).sum() == 5
+
+
+def test_clipped_count_reports_unstable_non_translation_modes():
+    phi = np.diag([-3.0, -2.0, -1.0, -0.5, 2.0, 3.0])
+    assert clipped_count(phi) == 1
+    assert clipped_count(np.eye(6)) == 0
 
 
 def test_weights_reject_nonpositive_tau():

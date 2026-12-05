@@ -7,7 +7,7 @@ import numpy as np
 
 from hecss.alm import fit
 from hecss.evaluate import evaluate
-from hecss.generator import log_proposal_density, sample
+from hecss.generator import clipped_count, log_proposal_density, sample
 from hecss.reweight import accumulate, systematic_resample, weights
 from hecss.util import write_dfset
 
@@ -166,8 +166,11 @@ def run(
     evaluate_batch(u_train.reshape(-1, nat, 3), block=0, energy_model=model_train, log_q=log_q_train)
     u_all, f_all = _flatten(dataset)
     phi, fc = fit(cryst, u_all.reshape(-1, nat, 3), f_all.reshape(-1, nat, 3), cutoff=cutoff)
-    reporter.decision(f"Short-range Φ: {len(np.unique(np.round(np.diag(phi), 6)))} unique FC values, "
-                      f"ASR={'on' if np.allclose(phi.reshape(nat,3,nat,3).sum(axis=2),0) else 'off'}")
+    reporter.decision(
+        f"Short-range Φ: {np.count_nonzero(phi)} nonzero entries, "
+        f"ASR={'on' if np.allclose(phi.reshape(nat,3,nat,3).sum(axis=2), 0) else 'off'}, "
+        f"clipped modes={clipped_count(phi)}"
+    )
 
     # Stage 2/3: generate exactly the configurations that are DFT-evaluated
     reporter.stage_start("Production ensemble", 
@@ -177,6 +180,13 @@ def run(
 
     w, ess = weights(dataset, temperature, weight_policy, tau, energy0)
     residual = _force_residual(dataset, phi)
+    if not np.isfinite(residual):
+        raise ValueError("Force residual is not finite; check the fitted model and DFT data")
+    if residual > 1.0:
+        reporter.warn(
+            f"Force residual {residual:.3f} exceeds 1: the model is worse than zero forces; "
+            "check cutoff and fit data"
+        )
     reporter.info(f"Initial ESS={ess:.2f}/{len(w)}, force residual={residual:.3f}")
 
     # Stage 4: optional adaptive blocks
@@ -439,6 +449,8 @@ def resume_from_checkpoint(
         energy0=energy0,
     )
     residual = _force_residual(dataset, phi)
+    if not np.isfinite(residual):
+        raise ValueError("Force residual is not finite; check the fitted model and DFT data")
 
     # Continue Stage 4: Adaptive refinement (same as run() but starting from Stage 4)
     block = int(np.max(block_ens)) + 1 if len(block_ens) > 0 else 0

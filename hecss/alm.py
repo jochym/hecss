@@ -14,6 +14,7 @@ already a dependency of alamode-python, so this adds no extra install.
 
 
 import tempfile
+import warnings
 from pathlib import Path
 
 import ase.units as un
@@ -101,6 +102,24 @@ def fit(cryst, u, f, cutoff=-1.0, asr=True):
         values, indices = a.get_fc(1, mode="all", permutation=True)
         phi = np.zeros((3 * len(cryst), 3 * len(cryst)))
         np.add.at(phi, (indices[:, 0], indices[:, 1]), values * FC_CONV)
+        if not np.any(np.abs(phi) > np.finfo(float).eps):
+            raise ValueError(
+                "Harmonic fit produced no force constants: the cutoff is "
+                "probably shorter than the nearest-neighbour distance. "
+                "Increase cutoff or use an integer number of shells."
+            )
+        forces = np.asarray(f).reshape(len(f), -1)
+        displacements = np.asarray(u).reshape(len(u), -1)
+        residual = np.linalg.norm(forces + displacements @ phi) / max(
+            np.linalg.norm(forces), np.finfo(float).tiny
+        )
+        if residual > 1.0:
+            warnings.warn(
+                f"Harmonic fit reproduces the input forces poorly "
+                f"(relative residual {residual:.3f}); check units and cutoff.",
+                RuntimeWarning,
+                stacklevel=2,
+            )
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "fc.h5"
             a.save_fc(str(path), format="alamode_h5")

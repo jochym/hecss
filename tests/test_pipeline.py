@@ -72,7 +72,7 @@ def test_end_to_end_pipeline(tmp_path):
         cryst,
         calculator,
         300.0,
-        cutoff=2.0,
+        cutoff=3.0,
         n_train=2,
         n_eval=10,
         n_out=12,
@@ -96,7 +96,7 @@ def resume_case(tmp_path_factory):
 
     path = tmp_path_factory.mktemp("resume")
     cryst = bulk('Cu', 'fcc', a=3.6, cubic=True).repeat((2, 2, 2))
-    result = run(cryst, EMT, 300.0, cutoff=2.0, n_train=1, n_eval=2, n_out=2,
+    result = run(cryst, EMT, 300.0, cutoff=3.0, n_train=1, n_eval=2, n_out=2,
                  seed=1, dft_budget=12, max_blocks=1, output=str(path / 'D.dat'), verbose=False)
     return cryst, EMT, result, result['checkpoint_output'], path
 
@@ -108,7 +108,7 @@ def test_ess_display_uses_sample_count_not_batch_count(capsys, tmp_path):
     from ase.calculators.emt import EMT
 
     cryst = bulk("Cu", "fcc", a=3.6, cubic=True).repeat((2, 2, 2))
-    result = run(cryst, EMT, 300.0, cutoff=2.0, n_train=1, n_eval=2,
+    result = run(cryst, EMT, 300.0, cutoff=3.0, n_train=1, n_eval=2,
                  max_blocks=0, output=str(tmp_path / "E.dat"))
     out = capsys.readouterr().out
     shown = re.search(r"ESS=[\d.]+/(\d+)", out)
@@ -118,7 +118,7 @@ def test_ess_display_uses_sample_count_not_batch_count(capsys, tmp_path):
 
 def test_quiet_run_suppresses_evaluation_output(resume_case, capsys, tmp_path):
     cryst, calculator = resume_case[0], resume_case[1]
-    run(cryst, calculator, 300.0, cutoff=2.0, n_train=1, n_eval=1, n_out=1,
+    run(cryst, calculator, 300.0, cutoff=3.0, n_train=1, n_eval=1, n_out=1,
         seed=1, max_blocks=0, output=str(tmp_path / 'Q.dat'), verbose=False)
     output = capsys.readouterr().out
     assert 'Evaluating' not in output
@@ -195,7 +195,7 @@ def test_adaptive_blocks_use_unique_ids(tmp_path):
     from ase.calculators.emt import EMT
 
     cryst = bulk('Cu', 'fcc', a=3.6, cubic=True).repeat((2, 2, 2))
-    result = run(cryst, EMT, 300.0, cutoff=2.0, n_train=1, n_eval=2,
+    result = run(cryst, EMT, 300.0, cutoff=3.0, n_train=1, n_eval=2,
                  seed=1, max_blocks=3, ess_threshold=1e9, force_threshold=-1.0,
                  output=str(tmp_path / 'B.dat'), verbose=False)
     blocks = np.load(result['checkpoint_output'], allow_pickle=True)['dataset_block']

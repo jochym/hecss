@@ -5,7 +5,16 @@ import numpy as np
 
 from hecss.alm import model_energy
 
-__all__ = ["prepare", "sample", "log_proposal_density"]
+__all__ = ["prepare", "clipped_count", "sample", "log_proposal_density"]
+
+
+def _spectrum(phi):
+    """Raw eigenvalues, eigenvectors, translation mask and PSD floor."""
+    eigenvalues, eigenvectors = np.linalg.eigh(phi)
+    is_translation = np.zeros(len(eigenvalues), dtype=bool)
+    is_translation[np.argsort(eigenvalues)[:3]] = True
+    floor = max(np.max(np.abs(eigenvalues)) * 1e-8, 1e-8)
+    return eigenvalues, eigenvectors, is_translation, floor
 
 
 def prepare(phi):
@@ -14,12 +23,15 @@ def prepare(phi):
     Returns ``(eigenvalues, eigenvectors, is_translation)`` in eV/Angstrom^2.
     The three softest modes are taken as uniform translations and set to zero.
     """
-    eigenvalues, eigenvectors = np.linalg.eigh(phi)
-    is_translation = np.zeros(len(eigenvalues), dtype=bool)
-    is_translation[np.argsort(eigenvalues)[:3]] = True
-    floor = max(np.max(np.abs(eigenvalues)) * 1e-8, 1e-8)
+    eigenvalues, eigenvectors, is_translation, floor = _spectrum(phi)
     eigenvalues = np.where(is_translation, 0.0, np.maximum(eigenvalues, floor))
     return eigenvalues, eigenvectors, is_translation
+
+
+def clipped_count(phi):
+    """Number of non-translation modes clipped to the PSD floor by :func:`prepare`."""
+    eigenvalues, _, is_translation, floor = _spectrum(phi)
+    return int(np.count_nonzero(eigenvalues[~is_translation] < floor))
 
 
 def sample(phi, temperature, count, rng=None, amplitude=1.0):

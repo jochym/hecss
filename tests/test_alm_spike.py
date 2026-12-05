@@ -19,6 +19,7 @@ import pytest
 alm = pytest.importorskip("alm", reason="install alamode-python>=2.0.2")
 from alm import ALM, optimizer_control_data_types  # noqa: E402
 
+from hecss.alm import fit  # noqa: E402
 from hecss.util import load_dfset  # noqa: E402
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "example/VASP_3C-SiC_calculated/2x2x2"
@@ -282,3 +283,16 @@ def test_our_fit_fcsxml_reproduces_anphon_bands(tmp_path, sic, dfset):
     reference = np.loadtxt(tmp_path / "reference/cryst.bands")[:, 1:]
     assert np.max(np.abs(ours - reference)) < 0.01
     assert np.max(np.abs(python_bands - ours)) < 0.01
+
+
+def test_fit_rejects_cutoff_without_force_constants():
+    """A cutoff below the nearest-neighbour distance yields an empty fit."""
+    from ase.build import bulk
+
+    cryst = bulk("Cu", "fcc", a=3.6, cubic=True).repeat((2, 2, 2))
+    rng = np.random.default_rng(7)
+    u = rng.normal(size=(1, len(cryst), 3)) * 0.01
+    u -= u.mean(axis=1, keepdims=True)
+    f = rng.normal(size=(1, len(cryst), 3)) * 0.01
+    with pytest.raises(ValueError, match="no force constants"):
+        fit(cryst, u, f, cutoff=1.0)
