@@ -313,6 +313,7 @@ def run(
         force_threshold=force_threshold,
         max_blocks=max_blocks,
         dft_budget=dft_budget,
+        task_counter=task_counter,
     )
     reporter.info(f"Model checkpoint saved: {checkpoint_output}")
 
@@ -457,7 +458,7 @@ def resume_from_checkpoint(
         )
     rng = np.random.default_rng(seed)
     used = len(u_ens)
-    task_counter = int(np.max(block_ens)) + 1 if len(block_ens) > 0 else 0
+    task_counter = int(data["task_counter"]) if "task_counter" in data.files else (int(np.max(block_ens)) + 1 if len(block_ens) > 0 else 0)
 
     def evaluate_batch(u, block, energy_model=None, log_q=None):
         nonlocal used, task_counter
@@ -574,6 +575,7 @@ def resume_from_checkpoint(
         force_threshold=force_threshold,
         max_blocks=max_blocks,
         dft_budget=dft_budget,
+        task_counter=task_counter,
     )
     reporter.info(f"Model checkpoint saved: {checkpoint_output}")
 

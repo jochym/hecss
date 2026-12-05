@@ -3,6 +3,7 @@
 import ase
 import ase.io
 import numpy as np
+import pytest
 from ase.calculators.calculator import Calculator, all_changes
 
 from hecss.alm import fit
@@ -62,3 +63,25 @@ def test_end_to_end_pipeline(tmp_path):
     assert result["ess"] > 1.0
     assert result["evaluations"] == 1 + 1 + 2 + 10
     assert np.all(np.isfinite(result["weights"]))
+
+
+@pytest.fixture(scope="module")
+def resume_case(tmp_path_factory):
+    from ase.build import bulk
+    from ase.calculators.emt import EMT
+
+    path = tmp_path_factory.mktemp("resume")
+    cryst = bulk('Cu', 'fcc', a=3.6, cubic=True).repeat((2, 2, 2))
+    result = run(cryst, EMT, 300.0, cutoff=2.0, n_train=1, n_eval=2, n_out=2,
+                 seed=1, dft_budget=12, max_blocks=1, output=str(path / 'D.dat'), verbose=False)
+    return cryst, EMT, result, result['checkpoint_output'], path
+
+
+def test_resume_keeps_task_counter(resume_case):
+    from hecss.pipeline import resume_from_checkpoint
+
+    cryst, calculator, result, checkpoint, path = resume_case
+    resumed = resume_from_checkpoint(checkpoint, calculator, cryst=cryst, max_blocks=0,
+                                     output=str(path / 'TC.dat'), verbose=False)
+    counter = int(np.load(resumed['checkpoint_output'], allow_pickle=True)['task_counter'])
+    assert counter == result['evaluations']
