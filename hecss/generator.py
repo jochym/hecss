@@ -1,7 +1,7 @@
 """Gaussian sampling of the canonical harmonic model in normal modes."""
 
-import numpy as np
 import ase.units as un
+import numpy as np
 
 from hecss.alm import model_energy
 

@@ -13,9 +13,9 @@ from pathlib import Path
 import ase
 import click
 from ase import units as un
-from ase.calculators.vasp import Vasp
-from ase.calculators.tersoff import Tersoff
 from ase.calculators.kim import KIM
+from ase.calculators.tersoff import Tersoff
+from ase.calculators.vasp import Vasp
 from numpy import array, loadtxt, savetxt, sqrt
 
 import hecss

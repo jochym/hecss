@@ -18,8 +18,13 @@ os.environ.setdefault("MPLBACKEND", "Agg")
 
 from click.testing import CliRunner
 
-from hecss.cli import (calculate_xscale, hecss_sampler, plot_bands,
-                       plot_stats, reshape_sample)
+from hecss.cli import (
+    calculate_xscale,
+    hecss_sampler,
+    plot_bands,
+    plot_stats,
+    reshape_sample,
+)
 
 FRAGMENTS = ROOT / "docs" / "_generated" / "cli"
 FIGURES = ROOT / "docs" / "figures"

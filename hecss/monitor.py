@@ -10,6 +10,7 @@ import sys
 from collections import Counter
 from time import sleep
 
+import numpy as np
 from ase import units as un
 from ase.data import chemical_symbols
 from IPython.display import clear_output
@@ -32,7 +33,6 @@ from matplotlib.pyplot import (
     ylabel,
     ylim,
 )
-import numpy as np
 from numpy import (
     abs,
     arange,

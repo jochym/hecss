@@ -2,6 +2,7 @@
 
 import time
 from pathlib import Path
+
 import numpy as np
 
 from hecss.alm import fit
@@ -103,6 +104,8 @@ def run(
     All DFT results are accumulated; the ensemble written to ``output`` is
     selected by the requested weighting policy and systematic resampling.
     """
+    if not np.isfinite(temperature) or temperature <= 0:
+        raise ValueError(f"temperature must be finite and positive, got {temperature}")
     rng = np.random.default_rng(seed)
     nat = len(cryst)
     dataset = []
@@ -182,6 +185,7 @@ def run(
         if dft_budget is not None and used + n_eval > dft_budget:
             reporter.warn(f"DFT budget ({dft_budget}) reached, stopping")
             break
+        block += 1
         reporter.block_start("Adaptive refinement", 
             f"ESS={ess:.2f}/{len(w)} (<{ess_threshold}), residual={residual:.3f} (> {force_threshold})")
         u_all, f_all = _flatten(dataset)
@@ -191,7 +195,6 @@ def run(
         w, ess = weights(dataset, temperature, weight_policy, tau, energy0)
         residual = _force_residual(dataset, phi)
         reporter.info(f"After block {block}: ESS={ess:.2f}/{len(w)}, residual={residual:.3f}")
-        block += 1
 
     # Stage 5: systematic resampling
     reporter.stage_start("Ensemble selection", f"policy={weight_policy}")

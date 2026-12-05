@@ -188,3 +188,26 @@ def test_resume_accepts_checkpoint_without_task_ids(resume_case, tmp_path):
     resumed = resume_from_checkpoint(old_path, calculator, cryst=cryst, max_blocks=0,
                                      output=str(tmp_path / 'OLD.dat'), verbose=False)
     assert len(load_dfset(resumed['raw_output'])) == len(load_dfset(str(path / 'D_raw.dat')))
+
+
+def test_adaptive_blocks_use_unique_ids(tmp_path):
+    from ase.build import bulk
+    from ase.calculators.emt import EMT
+
+    cryst = bulk('Cu', 'fcc', a=3.6, cubic=True).repeat((2, 2, 2))
+    result = run(cryst, EMT, 300.0, cutoff=2.0, n_train=1, n_eval=2,
+                 seed=1, max_blocks=3, ess_threshold=1e9, force_threshold=-1.0,
+                 output=str(tmp_path / 'B.dat'), verbose=False)
+    blocks = np.load(result['checkpoint_output'], allow_pickle=True)['dataset_block']
+    counts = {int(b): int(np.sum(blocks == b)) for b in np.unique(blocks)}
+    assert counts == {0: 2, 1: 2, 2: 2, 3: 2}
+
+
+def test_run_rejects_nonpositive_temperature(tmp_path):
+    from ase.build import bulk
+    from ase.calculators.emt import EMT
+
+    cryst = bulk('Cu', 'fcc', a=3.6, cubic=True)
+    for temperature in (0.0, -300.0, np.inf):
+        with pytest.raises(ValueError, match="temperature must be finite and positive"):
+            run(cryst, EMT, temperature, output=str(tmp_path / 'T.dat'))

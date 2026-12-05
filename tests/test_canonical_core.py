@@ -1,12 +1,12 @@
 """Milestone 2-3 tests: mode generator and reweighting."""
 
-import numpy as np
 import ase.io
-import pytest
 import ase.units as un
+import numpy as np
+import pytest
 
 from hecss.alm import fit, model_energy
-from hecss.generator import log_proposal_density, prepare, sample
+from hecss.generator import log_proposal_density, sample
 from hecss.reweight import accumulate, systematic_resample, weights
 
 EXAMPLE = "example/VASP_3C-SiC_calculated/2x2x2"
@@ -132,3 +132,12 @@ def test_coverage_weights_are_finite_with_bootstrap_batch():
     assert np.all(np.isfinite(w))
     assert ess > 0
     assert systematic_resample(w, 5).sum() == 5
+
+
+def test_weights_reject_nonpositive_tau():
+    with pytest.raises(ValueError, match="tau must be finite and positive"):
+        weights([], 300.0, policy="coverage", tau=0.0)
+    with pytest.raises(ValueError, match="tau must be finite and positive"):
+        weights([], 300.0, policy="coverage", tau=-1.0)
+    with pytest.raises(ValueError, match="tau must be finite and positive"):
+        weights([], 300.0, policy="coverage", tau=np.inf)

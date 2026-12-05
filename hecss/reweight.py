@@ -1,7 +1,7 @@
 """Accumulation, importance weights and systematic resampling."""
 
-import numpy as np
 import ase.units as un
+import numpy as np
 
 __all__ = ["accumulate", "weights", "systematic_resample"]
 
@@ -54,6 +54,8 @@ def weights(dataset, temperature, policy="canonical", tau=1.0, energy0=0.0):
     """
     if policy not in POLICIES:
         raise ValueError(f"Unknown weight policy {policy!r}; choose from {POLICIES}")
+    if not np.isfinite(tau) or tau <= 0:
+        raise ValueError(f"tau must be finite and positive, got {tau}")
     active = None
     if policy == "canonical-last" and dataset:
         last = max(record["block"] for record in dataset)

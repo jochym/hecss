@@ -12,7 +12,6 @@ The HDF5 writer resolves ALM's internal primitive/supercell mapping; h5py is
 already a dependency of alamode-python, so this adds no extra install.
 """
 
-from functools import lru_cache
 
 import tempfile
 from pathlib import Path
@@ -21,7 +20,8 @@ import ase.units as un
 import h5py
 import numpy as np
 import spglib
-from scipy.constants import c, e as e_charge, m_u, pi
+from scipy.constants import c, m_u, pi
+from scipy.constants import e as e_charge
 
 from hecss.util import get_cell_data
 

@@ -6,9 +6,9 @@ and :mod:`hecss.generator` instead. The legacy sampler is kept for comparison
 during development and will be removed in a future release.
 """
 
-import warnings
 import pathlib
 import sys
+import warnings
 
 import ase
 import ase.units as un
