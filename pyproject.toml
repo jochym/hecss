@@ -37,9 +37,9 @@ requires-python = ">=3.9"
 
 [project.optional-dependencies]
 ifc = ["alamode-python==2.0.2"]
-test = ["pytest>=7", "asap3"]
-docs = ["mkdocs-material>=9", "mkdocstrings[python]>=0.24"]
-dev = ["pytest>=7", "asap3", "build", "twine", "mkdocs-material>=9", "mkdocstrings[python]>=0.24"]
+test = ["pytest>=7", "asap3", "alamode-python==2.0.2"]
+docs = ["mkdocs-material>=9", "mkdocstrings[python]>=0.24", "alamode-python==2.0.2"]
+dev = ["pytest>=7", "asap3", "build", "twine", "mkdocs-material>=9", "mkdocstrings[python]>=0.24", "alamode-python==2.0.2"]
 
 [project.urls]
 Repository = "https://github.com/jochym/hecss/"
