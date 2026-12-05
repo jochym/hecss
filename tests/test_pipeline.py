@@ -89,6 +89,21 @@ def resume_case(tmp_path_factory):
     return cryst, EMT, result, result['checkpoint_output'], path
 
 
+def test_ess_display_uses_sample_count_not_batch_count(capsys, tmp_path):
+    import re
+
+    from ase.build import bulk
+    from ase.calculators.emt import EMT
+
+    cryst = bulk("Cu", "fcc", a=3.6, cubic=True).repeat((2, 2, 2))
+    result = run(cryst, EMT, 300.0, cutoff=2.0, n_train=1, n_eval=2,
+                 max_blocks=0, output=str(tmp_path / "E.dat"))
+    out = capsys.readouterr().out
+    shown = re.search(r"ESS=[\d.]+/(\d+)", out)
+    assert shown is not None
+    assert int(shown.group(1)) == len(result["weights"])
+
+
 def test_quiet_run_suppresses_evaluation_output(resume_case, capsys, tmp_path):
     cryst, calculator = resume_case[0], resume_case[1]
     run(cryst, calculator, 300.0, cutoff=2.0, n_train=1, n_eval=1, n_out=1,

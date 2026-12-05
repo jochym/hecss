@@ -176,7 +176,7 @@ def run(
 
     w, ess = weights(dataset, temperature, weight_policy, tau, energy0)
     residual = _force_residual(dataset, phi)
-    reporter.info(f"Initial ESS={ess:.2f}/{len(dataset)}, force residual={residual:.3f}")
+    reporter.info(f"Initial ESS={ess:.2f}/{len(w)}, force residual={residual:.3f}")
 
     # Stage 4: optional adaptive blocks
     block = 1
@@ -185,14 +185,14 @@ def run(
             reporter.warn(f"DFT budget ({dft_budget}) reached, stopping")
             break
         reporter.block_start("Adaptive refinement", 
-            f"ESS={ess:.2f}/{len(dataset)} (<{ess_threshold}), residual={residual:.3f} (> {force_threshold})")
+            f"ESS={ess:.2f}/{len(w)} (<{ess_threshold}), residual={residual:.3f} (> {force_threshold})")
         u_all, f_all = _flatten(dataset)
         phi, fc = fit(cryst, u_all.reshape(-1, nat, 3), f_all.reshape(-1, nat, 3), cutoff=cutoff)
         u_extra, model_extra, log_q_extra, _ = sample(phi, temperature, n_eval, rng=rng)
         evaluate_batch(u_extra.reshape(-1, nat, 3), block=block, energy_model=model_extra, log_q=log_q_extra)
         w, ess = weights(dataset, temperature, weight_policy, tau, energy0)
         residual = _force_residual(dataset, phi)
-        reporter.info(f"After block {block}: ESS={ess:.2f}/{len(dataset)}, residual={residual:.3f}")
+        reporter.info(f"After block {block}: ESS={ess:.2f}/{len(w)}, residual={residual:.3f}")
         block += 1
 
     # Stage 5: systematic resampling
@@ -447,14 +447,14 @@ def resume_from_checkpoint(
             reporter.warn(f"DFT budget ({dft_budget}) reached, stopping")
             break
         reporter.block_start("Adaptive refinement (resumed)", 
-            f"ESS={ess:.2f}/{len(dataset)} (<{ess_threshold}), residual={residual:.3f} (> {force_threshold})")
+            f"ESS={ess:.2f}/{len(w)} (<{ess_threshold}), residual={residual:.3f} (> {force_threshold})")
         u_all, f_all = _flatten(dataset)
         phi, fc = fit(cryst, u_all.reshape(-1, nat, 3), f_all.reshape(-1, nat, 3), cutoff=cutoff)
         u_extra, model_extra, log_q_extra, _ = sample(phi, temperature, n_eval, rng=rng)
         evaluate_batch(u_extra.reshape(-1, nat, 3), block=block, energy_model=model_extra, log_q=log_q_extra)
         w, ess = weights(dataset, temperature, weight_policy, tau, energy0)
         residual = _force_residual(dataset, phi)
-        reporter.info(f"After block {block + 1}: ESS={ess:.2f}/{len(dataset)}, residual={residual:.3f}")
+        reporter.info(f"After block {block + 1}: ESS={ess:.2f}/{len(w)}, residual={residual:.3f}")
         block += 1
 
     # Stage 5: systematic resampling
