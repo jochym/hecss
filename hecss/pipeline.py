@@ -434,9 +434,8 @@ def resume_from_checkpoint(
 
     # Recompute weights and state
     w, ess = weights(
-        [{"energy": e, "energy_model": em, "log_q": lq, "block": b}
-         for e, em, lq, b in zip(e_ens, energy_model_ens, log_q_ens, block_ens)],
-        temperature=np.array([temperature]),
+        dataset,
+        temperature=temperature,
         policy=weight_policy,
         tau=tau,
         energy0=energy0,
