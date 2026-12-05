@@ -7,7 +7,7 @@ import pytest
 from ase.calculators.calculator import Calculator, all_changes
 
 from hecss.alm import fit
-from hecss.pipeline import run
+from hecss.pipeline import _force_residual, run
 from hecss.util import get_dfset_len, load_dfset
 
 EXAMPLE = "example/VASP_3C-SiC_calculated/2x2x2"
@@ -31,6 +31,11 @@ class HarmonicCalculator(Calculator):
             "energy": 0.5 * float(displacement @ self.phi @ displacement),
             "forces": -(displacement @ self.phi).reshape(nat, 3),
         }
+
+
+def test_force_residual_is_finite_with_zero_forces():
+    dataset = [{"u": np.zeros((1, 3)), "f": np.zeros((1, 3))}]
+    assert _force_residual(dataset, np.zeros((3, 3))) == 0.0
 
 
 def test_run_default_max_blocks_matches_cli_and_docs():

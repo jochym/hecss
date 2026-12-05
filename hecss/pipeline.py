@@ -23,7 +23,10 @@ def _flatten(dataset):
 
 def _force_residual(dataset, phi):
     u, f = _flatten(dataset)
-    relative = np.linalg.norm(f + u @ phi, axis=1) / np.linalg.norm(f, axis=1)
+    denominator = np.linalg.norm(f, axis=1)
+    relative = np.linalg.norm(f + u @ phi, axis=1) / np.maximum(
+        denominator, np.finfo(float).tiny
+    )
     return float(np.mean(relative))
 
 
