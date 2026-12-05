@@ -47,7 +47,7 @@ def test_energy_and_logq_relation(fitted):
     kT = temperature * un.kB
     assert np.allclose(energy / kT + log_q, np.full(5, log_q[0] + energy[0] / kT))
     sigma = 0.015
-    onsite_log_q = log_proposal_density(u, temperature, sigma)
+    onsite_log_q = log_proposal_density(u, sigma)
     assert np.all(np.isfinite(onsite_log_q))
 
 
@@ -100,7 +100,7 @@ def test_onsite_logq_excludes_translations():
     sigma = 0.015
     expected = (-0.5 * np.sum(u.reshape(5, -1) ** 2, axis=1) / sigma**2
                 - 0.5 * 9 * np.log(2 * np.pi * sigma**2))
-    assert np.allclose(log_proposal_density(u, 300.0, sigma), expected)
+    assert np.allclose(log_proposal_density(u, sigma), expected)
 
 
 def test_coverage_weights_are_finite_with_bootstrap_batch():

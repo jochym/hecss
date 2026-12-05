@@ -150,7 +150,7 @@ def run(
         f"1 config, σ={BOOTSTRAP_SIGMA:.3f}Å, ASR=off, cutoff=0.1Å")
     u_seed = rng.normal(size=(1, nat, 3)) * BOOTSTRAP_SIGMA
     u_seed -= u_seed.mean(axis=1, keepdims=True)
-    log_q_seed = log_proposal_density(u_seed, temperature, BOOTSTRAP_SIGMA)
+    log_q_seed = log_proposal_density(u_seed, BOOTSTRAP_SIGMA)
     evaluate_batch(u_seed, block=0, log_q=log_q_seed)
     phi_min, _ = fit(cryst, u_seed, dataset[-1]["f"].reshape(1, nat, 3), cutoff=0.1, asr=False)
     n_params = len(dataset[-1]["f"])

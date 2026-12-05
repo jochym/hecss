@@ -45,7 +45,7 @@ def sample(phi, temperature, count, rng=None, amplitude=1.0):
     return u, energy, log_q, spectral
 
 
-def log_proposal_density(u, temperature, sigma, spectral=None):
+def log_proposal_density(u, sigma):
     """Log density of an on-site Gaussian proposal with width ``sigma`` (Angstrom).
 
     Used for the stage-1a configurations, which are drawn from a fixed-width
