@@ -1,6 +1,7 @@
 """Fit -> generate -> reweight orchestration for canonical sampling."""
 
 import time
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -138,6 +139,7 @@ def run(
     if energy0 is not None:
         reporter.info(f"Using provided E₀ = {energy0:.6f} eV/cell (skipping DFT calculation)")
         used += 1  # Count as one evaluation equivalent
+        task_counter += 1
     else:
         reporter.block_start("E₀ reference", "Single-point calculation at equilibrium geometry")
         e0, _ = evaluate(cryst, np.zeros((1, nat, 3)), calculator, directory=directory, base_task_id=task_counter, verbose=verbose, nwork=nwork)
@@ -189,13 +191,16 @@ def run(
         )
     reporter.info(f"Initial ESS={ess:.2f}/{len(w)}, force residual={residual:.3f}")
 
-    # Stage 4: optional adaptive blocks
+    # Stage 4: optional adaptive blocks. max_blocks counts blocks added here;
+    # the production batch is block 1 and is not counted as adaptive.
     block = 1
-    while (ess < ess_threshold or residual > force_threshold) and block < max_blocks:
+    adaptive_blocks = 0
+    while (ess < ess_threshold or residual > force_threshold) and adaptive_blocks < max_blocks:
         if dft_budget is not None and used + n_eval > dft_budget:
             reporter.warn(f"DFT budget ({dft_budget}) reached, stopping")
             break
         block += 1
+        adaptive_blocks += 1
         reporter.block_start("Adaptive refinement", 
             f"ESS={ess:.2f}/{len(w)} (<{ess_threshold}), residual={residual:.3f} (> {force_threshold})")
         u_all, f_all = _flatten(dataset)
@@ -283,6 +288,7 @@ def run(
         max_blocks=max_blocks,
         dft_budget=dft_budget,
         task_counter=task_counter,
+        rng_state=np.array(rng.bit_generator.state, dtype=object),
     )
     reporter.info(f"Model checkpoint saved: {checkpoint_output}")
 
@@ -324,6 +330,7 @@ def resume_from_checkpoint(
     directory=None,
     output=None,
     verbose=True,
+    energy0=None,
     nwork=1,
 ):
     """Resume canonical sampling from a checkpoint file.
@@ -350,7 +357,9 @@ def resume_from_checkpoint(
     dft_budget : int, optional
         New DFT budget (overrides checkpoint).
     max_blocks : int, optional
-        New max blocks (overrides checkpoint).
+        Number of additional adaptive blocks (overrides checkpoint).
+    energy0 : float, optional
+        Reference energy in eV/cell (overrides checkpoint).
     ess_threshold : float, optional
         New ESS threshold (overrides checkpoint).
     force_threshold : float, optional
@@ -380,7 +389,7 @@ def resume_from_checkpoint(
     nat = int(data["nat"])
     weight_policy = weight_policy or str(data["weight_policy"])
     tau = float(data["tau"]) if tau is None else tau
-    energy0 = float(data["energy0"])
+    energy0 = float(data["energy0"]) if energy0 is None else float(energy0)
     if seed is None:
         saved_seed = data["seed"]
         saved_seed = saved_seed.item() if isinstance(saved_seed, np.ndarray) and saved_seed.ndim == 0 else saved_seed
@@ -425,8 +434,18 @@ def resume_from_checkpoint(
             "only `nat`, not cell/positions/elements. Pass cryst=... "
             "(CLI supplies it from FNAME)."
         )
-    rng = np.random.default_rng(seed)
-    used = len(u_ens)
+    if "rng_state" in data.files:
+        rng = np.random.default_rng()
+        rng.bit_generator.state = data["rng_state"].item()
+    else:
+        warnings.warn(
+            "Checkpoint has no RNG state; resuming replays the original random "
+            "stream and may duplicate already evaluated configurations.",
+            RuntimeWarning,
+            stacklevel=2,
+        )
+        rng = np.random.default_rng(seed)
+    used = len(u_ens) + 1  # the reference E0 evaluation is not in the dataset
     task_counter = int(data["task_counter"]) if "task_counter" in data.files else (int(np.max(block_ens)) + 1 if len(block_ens) > 0 else 0)
 
     def evaluate_batch(u, block, energy_model=None, log_q=None):
@@ -454,7 +473,8 @@ def resume_from_checkpoint(
 
     # Continue Stage 4: Adaptive refinement (same as run() but starting from Stage 4)
     block = int(np.max(block_ens)) + 1 if len(block_ens) > 0 else 0
-    while (ess < ess_threshold or residual > force_threshold) and block < max_blocks:
+    adaptive_blocks = 0
+    while (ess < ess_threshold or residual > force_threshold) and adaptive_blocks < max_blocks:
         if dft_budget is not None and used + n_eval > dft_budget:
             reporter.warn(f"DFT budget ({dft_budget}) reached, stopping")
             break
@@ -466,7 +486,8 @@ def resume_from_checkpoint(
         evaluate_batch(u_extra.reshape(-1, nat, 3), block=block, energy_model=model_extra, log_q=log_q_extra)
         w, ess = weights(dataset, temperature, weight_policy, tau, energy0)
         residual = _force_residual(dataset, phi)
-        reporter.info(f"After block {block + 1}: ESS={ess:.2f}/{len(w)}, residual={residual:.3f}")
+        reporter.info(f"After block {block}: ESS={ess:.2f}/{len(w)}, residual={residual:.3f}")
+        adaptive_blocks += 1
         block += 1
 
     # Stage 5: systematic resampling
@@ -544,6 +565,7 @@ def resume_from_checkpoint(
         max_blocks=max_blocks,
         dft_budget=dft_budget,
         task_counter=task_counter,
+        rng_state=np.array(rng.bit_generator.state, dtype=object),
     )
     reporter.info(f"Model checkpoint saved: {checkpoint_output}")
 

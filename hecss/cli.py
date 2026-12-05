@@ -445,7 +445,8 @@ def plot_bands( bands, output, x, sixel, width, height, label, nodecor):
 @click.option('-d', '--dfset', default='DFSET.dat', help='Output DFSET file name.')
 @click.option('--cutoff', default='2', help='Interaction cutoff: integer = coordination shells, float = Angstrom. Default: 2 (first two shells).')
 @click.option('--n-train', default=2, type=int, help='Temperature-scaled bootstrap batch size.')
-@click.option('-N', '--nsamples', default=10, type=int, help='DFT-evaluated ensemble batch size.')
+@click.option('-N', '--nsamples', default=None, type=int,
+              help='DFT-evaluated ensemble batch size (default: 10, or checkpoint value on resume).')
 @click.option('--n-out', default=None, type=int, help='Output ensemble size (default: evaluate all).')
 @click.option('-k', '--nwork', default=1, type=int, help='Number of parallel workers for DFT evaluations (default: 1).')
 @click.option('-s', '--seed', default=None, type=int, help='Random seed.')
@@ -454,7 +455,8 @@ def plot_bands( bands, output, x, sixel, width, height, label, nodecor):
               help='Ensemble weighting policy.')
 @click.option('--tau', default=1.0, type=float, help='Tempering factor for the coverage policy.')
 @click.option('--dft-budget', default=None, type=int, help='Maximum number of DFT evaluations.')
-@click.option('--max-blocks', default=None, type=int, help='Max adaptive blocks (default: 10 / checkpoint; on resume total for this call).')
+@click.option('--max-blocks', default=None, type=int,
+              help='Max adaptive blocks (default: 10 / checkpoint; on resume, additional blocks for this call).')
 @click.option('--ess-threshold', default=None, type=float, help='ESS stopping threshold (default: 0.5 / checkpoint).')
 @click.option('--force-threshold', default=None, type=float, help='Force-residual stopping threshold (default: 0.3 / checkpoint).')
 @click.option('-c', '--command', default='./run-calc', help='Command to run VASP.')
@@ -531,7 +533,7 @@ def hecss_canonical(fname, workdir, temp, calc, dfset, cutoff, n_train, nsamples
         from hecss.pipeline import resume_from_checkpoint
         result = resume_from_checkpoint(
             resume, calculator, cryst=cryst,
-            n_eval=nsamples if nsamples else None,
+            n_eval=nsamples,
             n_out=n_out,
             seed=seed,
             weight_policy=weight_policy,
@@ -543,12 +545,14 @@ def hecss_canonical(fname, workdir, temp, calc, dfset, cutoff, n_train, nsamples
             directory=str(workdir),
             output=str(workdir / dfset),
             verbose=not quiet,
+            energy0=energy0 if energy0 is not None else energy0_from_restart,
             nwork=nwork,
         )
     else:
         result = run(
             cryst, calculator, temp,
-            cutoff=cutoff_val, n_train=n_train, n_eval=nsamples, n_out=n_out,
+            cutoff=cutoff_val, n_train=n_train,
+            n_eval=nsamples if nsamples is not None else 10, n_out=n_out,
             seed=seed, weight_policy=weight_policy, tau=tau, dft_budget=dft_budget,
             max_blocks=max_blocks if max_blocks is not None else 10,
             ess_threshold=ess_threshold if ess_threshold is not None else 0.5,

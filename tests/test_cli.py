@@ -321,3 +321,29 @@ def test_canonical_restart_uses_existing_energy_as_e0(monkeypatch, tmp_path):
     result = CliRunner().invoke(hecss_canonical, args + ["--energy0", "-10"])
     assert result.exit_code == 0, result.output
     assert captured["energy0"] == -10.0
+
+
+def test_canonical_resume_keeps_checkpoint_batch_size(monkeypatch, tmp_path):
+    captured = {}
+
+    def fake_resume(checkpoint, calculator, **kwargs):
+        captured.update(kwargs)
+        return {"ess": 1.0, "force_residual": 0.0,
+                "evaluations": 1, "output": "DFSET.dat"}
+
+    monkeypatch.setattr("hecss.pipeline.resume_from_checkpoint", fake_resume)
+    structure = tmp_path / "CONTCAR"
+    write(structure, bulk("Cu"))
+    checkpoint = tmp_path / "old.npz"
+    checkpoint.write_bytes(b"")
+    workdir = str(tmp_path / "WORK")
+    runner = CliRunner()
+    result = runner.invoke(hecss_canonical, [str(structure), "-C", "EMT", "-W", workdir,
+                                             "--resume", str(checkpoint)])
+    assert result.exit_code == 0, result.output
+    assert captured["n_eval"] is None
+
+    result = runner.invoke(hecss_canonical, [str(structure), "-C", "EMT", "-W", workdir,
+                                             "--resume", str(checkpoint), "-N", "5"])
+    assert result.exit_code == 0, result.output
+    assert captured["n_eval"] == 5

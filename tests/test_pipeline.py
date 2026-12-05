@@ -144,7 +144,7 @@ def test_resume_continues_block_numbering(resume_case):
                                      ess_threshold=1e9, force_threshold=-1.0,
                                      output=str(path / 'B.dat'), verbose=False)
     new = int(np.max(np.load(resumed['checkpoint_output'], allow_pickle=True)['dataset_block']))
-    assert new == old + 1
+    assert new == old + 3
 
 
 def test_resume_honours_budget_override(resume_case):
@@ -200,7 +200,39 @@ def test_adaptive_blocks_use_unique_ids(tmp_path):
                  output=str(tmp_path / 'B.dat'), verbose=False)
     blocks = np.load(result['checkpoint_output'], allow_pickle=True)['dataset_block']
     counts = {int(b): int(np.sum(blocks == b)) for b in np.unique(blocks)}
-    assert counts == {0: 2, 1: 2, 2: 2, 3: 2}
+    assert counts == {0: 2, 1: 2, 2: 2, 3: 2, 4: 2}
+
+
+def test_resume_advances_rng_stream(resume_case):
+    from hecss.pipeline import resume_from_checkpoint
+
+    cryst, calculator, _, checkpoint, path = resume_case
+    with np.load(checkpoint, allow_pickle=True) as data:
+        original = data["dataset_u"][-2:]
+    resumed = resume_from_checkpoint(
+        checkpoint, calculator, cryst=cryst, max_blocks=1,
+        ess_threshold=1e9, force_threshold=-1.0,
+        output=str(path / "RNG.dat"), verbose=False,
+    )
+    with np.load(resumed["checkpoint_output"], allow_pickle=True) as data:
+        blocks = data["dataset_block"]
+        new_u = data["dataset_u"][blocks == blocks.max()]
+    assert not np.allclose(new_u, original)
+
+
+def test_resume_honours_energy0_override(resume_case):
+    from hecss.pipeline import resume_from_checkpoint
+
+    cryst, calculator, original, checkpoint, path = resume_case
+    resumed = resume_from_checkpoint(
+        checkpoint, calculator, cryst=cryst, energy0=0.0, max_blocks=0,
+        output=str(path / "E0.dat"), verbose=False,
+    )
+    assert resumed["energy0"] == 0.0
+    assert float(np.load(resumed["checkpoint_output"], allow_pickle=True)["energy0"]) == 0.0
+    old_energies = np.array([c[4] for c in load_dfset(original["raw_output"])])
+    new_energies = np.array([c[4] for c in load_dfset(resumed["raw_output"])])
+    assert np.allclose(new_energies - old_energies, original["energy0"] / len(cryst))
 
 
 def test_run_rejects_nonpositive_temperature(tmp_path):
