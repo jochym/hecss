@@ -90,8 +90,13 @@ def systematic_resample(w, count, rng=None):
         raise ValueError("count must be non-negative")
     if len(w) == 0:
         return np.zeros(0, dtype=int)
+    if count == 0:
+        return np.zeros(len(w), dtype=int)
     cdf = np.cumsum(w)
-    cdf /= cdf[-1]
+    if not np.isfinite(cdf[-1]) or cdf[-1] <= 0:
+        cdf = np.arange(1, len(w) + 1, dtype=float) / len(w)
+    else:
+        cdf /= cdf[-1]
     positions = (np.arange(count) + rng.random()) / count
     indices = np.searchsorted(cdf, positions)
     return np.bincount(indices, minlength=len(w))

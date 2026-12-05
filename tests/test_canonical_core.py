@@ -103,6 +103,13 @@ def test_onsite_logq_excludes_translations():
     assert np.allclose(log_proposal_density(u, sigma), expected)
 
 
+def test_systematic_resample_zero_weights_and_zero_count():
+    multiplicities = systematic_resample(np.zeros(4), 8, rng=np.random.default_rng(1))
+    assert len(multiplicities) == 4
+    assert multiplicities.sum() == 8
+    assert np.array_equal(systematic_resample(np.ones(3), 0), np.zeros(3, dtype=int))
+
+
 def test_accumulate_coerces_scalar_energy_and_logq():
     dataset = []
     accumulate(dataset, np.zeros((3, 2, 3)), np.zeros((3, 2, 3)),
