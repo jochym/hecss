@@ -306,6 +306,7 @@ def run(
         dataset_log_q=log_q_ens,
         dataset_energy_model=energy_model_ens,
         dataset_block=block_ens,
+        dataset_task_ids=task_ids_ens,
         seed=seed,
         n_train=n_train,
         n_eval=n_eval,
@@ -438,6 +439,10 @@ def resume_from_checkpoint(
     log_q_ens = data["dataset_log_q"]
     energy_model_ens = data["dataset_energy_model"]
     block_ens = data["dataset_block"]
+    if "dataset_task_ids" in data.files:
+        task_ids_ens = data["dataset_task_ids"]
+    else:
+        task_ids_ens = np.arange(len(u_ens))
 
     dataset = []
     for i in range(len(u_ens)):
@@ -448,6 +453,7 @@ def resume_from_checkpoint(
             "log_q": np.array([log_q_ens[i]]),
             "energy_model": np.array([energy_model_ens[i]]),
             "block": int(block_ens[i]),
+            "task_ids": task_ids_ens[i:i+1],
         })
 
     # Compute current state
@@ -569,6 +575,7 @@ def resume_from_checkpoint(
         dataset_log_q=log_q_ens,
         dataset_energy_model=energy_model_ens,
         dataset_block=block_ens,
+        dataset_task_ids=task_ids_ens,
         seed=seed,
         n_train=n_train,
         n_eval=n_eval,

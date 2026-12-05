@@ -116,3 +116,27 @@ def test_resume_default_output_path(resume_case, monkeypatch):
     monkeypatch.chdir(path)
     resumed = resume_from_checkpoint(checkpoint, calculator, cryst=cryst, max_blocks=0, verbose=False)
     assert resumed['output'] == 'DFSET.dat'
+
+
+def test_resume_preserves_config_ids(resume_case):
+    from hecss.pipeline import resume_from_checkpoint
+
+    cryst, calculator, _, checkpoint, path = resume_case
+    original = [config[1] for config in load_dfset(str(path / 'D_raw.dat'))]
+    resumed = resume_from_checkpoint(checkpoint, calculator, cryst=cryst, max_blocks=0,
+                                     output=str(path / 'IDs.dat'), verbose=False)
+    after = [config[1] for config in load_dfset(resumed['raw_output'])]
+    assert after == original
+
+
+def test_resume_accepts_checkpoint_without_task_ids(resume_case, tmp_path):
+    from hecss.pipeline import resume_from_checkpoint
+
+    cryst, calculator, _, checkpoint, path = resume_case
+    old_path = tmp_path / 'old.npz'
+    with np.load(checkpoint, allow_pickle=True) as data:
+        arrays = {key: data[key] for key in data.files if key != 'dataset_task_ids'}
+    np.savez_compressed(old_path, **arrays)
+    resumed = resume_from_checkpoint(old_path, calculator, cryst=cryst, max_blocks=0,
+                                     output=str(tmp_path / 'OLD.dat'), verbose=False)
+    assert len(load_dfset(resumed['raw_output'])) == len(load_dfset(str(path / 'D_raw.dat')))
