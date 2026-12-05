@@ -37,6 +37,10 @@ including plotting the resulting energy distribution.
 pip install hecss
 ```
 
+Python 3.11 or newer is required: the canonical sampler's `ifc` extra
+depends on `alamode-python`, which does not support older interpreters.
+The conda-forge `alm` package is an alternative source of ALM.
+
 or, with conda:
 
 ```bash
