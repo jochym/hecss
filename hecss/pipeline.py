@@ -144,7 +144,7 @@ def run(
         reporter.info(f"E₀ = {energy0:.6f} eV/cell")
 
     # Stage 1a: minimal on-site model
-    reporter.stage_start("Stage 1a: On-site bootstrap", 
+    reporter.stage_start("On-site bootstrap", 
         f"1 config, σ={BOOTSTRAP_SIGMA:.3f}Å, ASR=off, cutoff=0.1Å")
     u_seed = rng.normal(size=(1, nat, 3)) * BOOTSTRAP_SIGMA
     u_seed -= u_seed.mean(axis=1, keepdims=True)
@@ -155,7 +155,7 @@ def run(
     reporter.decision(f"On-site Φ_min: {n_params} force eqs, ASR=off, dof={len(u_seed[0])*3-3}")
 
     # Stage 1b/1c: temperature-scaled training batch, then short-range fit
-    reporter.stage_start("Stage 1b/1c: Short-range Φ", 
+    reporter.stage_start("Short-range Φ", 
         f"n_train={n_train}, amp=1.5×, cutoff={cutoff}, ASR=on")
     u_train, model_train, log_q_train, _ = sample(
         phi_min, temperature, n_train, rng=rng, amplitude=1.5
@@ -167,7 +167,7 @@ def run(
                       f"ASR={'on' if np.allclose(phi.reshape(nat,3,nat,3).sum(axis=2),0) else 'off'}")
 
     # Stage 2/3: generate exactly the configurations that are DFT-evaluated
-    reporter.stage_start("Stage 2/3: Production ensemble", 
+    reporter.stage_start("Production ensemble", 
         f"n_eval={n_eval}, T={temperature}K, weight_policy={weight_policy}")
     u_gen, model_gen, log_q_gen, _ = sample(phi, temperature, n_eval, rng=rng)
     evaluate_batch(u_gen.reshape(-1, nat, 3), block=1, energy_model=model_gen, log_q=log_q_gen)
@@ -194,7 +194,7 @@ def run(
         block += 1
 
     # Stage 5: systematic resampling
-    reporter.stage_start("Stage 5: Ensemble selection", f"policy={weight_policy}")
+    reporter.stage_start("Ensemble selection", f"policy={weight_policy}")
     multiplicities = systematic_resample(w, len(w) if n_out is None else n_out, rng=rng)
     reporter.info(f"Selected {multiplicities.sum()} configurations from {len(w)} candidates")
 
@@ -455,7 +455,7 @@ def resume_from_checkpoint(
         block += 1
 
     # Stage 5: systematic resampling
-    reporter.stage_start("Stage 5: Ensemble selection", f"policy={weight_policy}")
+    reporter.stage_start("Ensemble selection", f"policy={weight_policy}")
     multiplicities = systematic_resample(w, len(w) if n_out is None else n_out, rng=rng)
     reporter.info(f"Selected {multiplicities.sum()} configurations from {len(w)} candidates")
 
