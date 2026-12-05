@@ -35,7 +35,6 @@ class ProgressReporter:
         self.stage = 0
         self.stage_name = ""
         self.start_time = time.time()
-        self.task_counter = 0
         self.block = 0
         
     def _print(self, msg, level="INFO"):
@@ -71,28 +70,6 @@ class ProgressReporter:
     
     def warn(self, msg):
         self._print(f"  WARNING: {msg}", "WARN")
-    
-    def task_start(self, task_id, n_tasks, description=""):
-        self.task_counter = task_id
-        if self.verbose:
-            desc = f" - {description}" if description else ""
-            print(f"  [{task_id:4d}] {description}", flush=True)
-    
-    def task_done(self, task_id, result=""):
-        if self.verbose:
-            res = f" → {result}" if result else ""
-            print(f"  [{task_id:4d}] done{res}", flush=True)
-    
-    def progress(self, current, total, prefix=""):
-        if self.verbose and total > 1:
-            pct = 100 * current / total
-            bar_len = 30
-            filled = int(bar_len * current / total)
-            bar = "█" * filled + "░" * (bar_len - filled)
-            prefix = f"[{self.task_counter:4d}] " if self.task_counter else ""
-            print(f"\r  {prefix}{prefix and '|' or ''}[{ '█' * int(30*current/total) + '░' * (30-int(30*current/total)) }] {current}/{total} ({pct:.0f}%)", end="", flush=True)
-            if current == total:
-                print()
     
     def done(self, msg=""):
         if self.verbose:
