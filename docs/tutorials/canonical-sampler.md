@@ -188,6 +188,9 @@ fixed `-s`. Changing cell ≠ same system (`E₀`, `nat`, `dof`, `E₀` factor).
 
 ## Energy and force verification
 
+These are recorded example values, not guarantees: they depend on the cell,
+cutoff, model and VASP setup and have not been re-measured in every environment.
+
 SiC 2×2×2 @300 K, short-range fit, `--cutoff 3` VASP: energy residual
 $\sigma(E_\text{DFT}-E_0-U_0)\approx0.018\,k_BT$/atom; force residual
 ~0.24 (1st shell) / ~0.16 (2nd); ~0.186 typical; `ESS=3.94`, residual
