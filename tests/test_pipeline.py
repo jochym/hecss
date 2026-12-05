@@ -85,3 +85,15 @@ def test_resume_keeps_task_counter(resume_case):
                                      output=str(path / 'TC.dat'), verbose=False)
     counter = int(np.load(resumed['checkpoint_output'], allow_pickle=True)['task_counter'])
     assert counter == result['evaluations']
+
+
+def test_resume_continues_block_numbering(resume_case):
+    from hecss.pipeline import resume_from_checkpoint
+
+    cryst, calculator, _, checkpoint, path = resume_case
+    old = int(np.max(np.load(checkpoint, allow_pickle=True)['dataset_block']))
+    resumed = resume_from_checkpoint(checkpoint, calculator, cryst=cryst, max_blocks=3,
+                                     ess_threshold=1e9, force_threshold=-1.0,
+                                     output=str(path / 'B.dat'), verbose=False)
+    new = int(np.max(np.load(resumed['checkpoint_output'], allow_pickle=True)['dataset_block']))
+    assert new == old + 1

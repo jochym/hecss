@@ -484,7 +484,7 @@ def resume_from_checkpoint(
     residual = _force_residual(dataset, phi)
 
     # Continue Stage 4: Adaptive refinement (same as run() but starting from Stage 4)
-    block = 0
+    block = int(np.max(block_ens)) + 1 if len(block_ens) > 0 else 0
     while (ess < ess_threshold or residual > force_threshold) and block < max_blocks:
         if dft_budget is not None and used + n_eval > dft_budget:
             reporter.warn(f"DFT budget ({dft_budget}) reached, stopping")
