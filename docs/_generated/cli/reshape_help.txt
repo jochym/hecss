@@ -3,18 +3,12 @@ $ reshape_sample --help
 
 Usage: reshape-sample [OPTIONS] DFSET [T]
 
-  Reshape the sample to the normal distribution centered around mean energy
-  (temperature), or around provided temperature T (Kelvin). The reshaping is
-  done by adjusting weighting of the samples by repeating the ones which should
-  be up-weighted.  The parameters are the variants of the weighting algorithm
-  (see the docs).
+  Reshape samples using the deprecated energy-histogram weighting.
 
-  The procedure reads and produces a file with in the DFSET format. For the
-  'check' function to work the parameter must point to the root directory  of
-  the calculated samples. The checked directories will be in the form:
-  '{root}/nnnn'.
-
-  In check mode the raw file is *not* reshaped, just filtered.
+  .. deprecated:: 0.7.0    This command uses the legacy energy-histogram
+  reweighting.    The new pipeline uses importance weights from the fit →
+  generate → reweight    algorithm. This command will be removed in a future
+  release.
 
 Options:
   -N, --nmul INTEGER  Sample length multiplier (default: 4)

@@ -3,6 +3,12 @@ $ hecss_sampler --help
 
 Usage: hecss-sampler [OPTIONS] FNAME
 
+  Run the **deprecated** HECSS amplitude-feedback sampler.
+
+  .. deprecated:: 0.7.0    Use ``hecss_canonical`` for the fit → generate →
+  reweight pipeline.    This command is kept for comparison and will be removed
+  in a future release.
+
   Run HECSS sampler on the structure in the provided file (FNAME). Read the
   docs at: https://jochym.github.io/hecss/
 
