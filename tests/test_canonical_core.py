@@ -103,6 +103,18 @@ def test_onsite_logq_excludes_translations():
     assert np.allclose(log_proposal_density(u, sigma), expected)
 
 
+def test_accumulate_coerces_scalar_energy_and_logq():
+    dataset = []
+    accumulate(dataset, np.zeros((3, 2, 3)), np.zeros((3, 2, 3)),
+               1.5, -2.0, None, block=0)
+    record = dataset[0]
+    assert np.array_equal(record["energy"], np.full(3, 1.5))
+    assert np.array_equal(record["log_q"], np.full(3, -2.0))
+    w, ess = weights(dataset, 300.0)
+    assert len(w) == 3
+    assert np.isfinite(ess)
+
+
 def test_coverage_weights_are_finite_with_bootstrap_batch():
     dataset = []
     accumulate(dataset, np.zeros((1, 2, 3)), np.zeros((1, 2, 3)),

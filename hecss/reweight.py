@@ -24,11 +24,17 @@ def accumulate(dataset, u, f, energy, log_q, energy_model=None, block=0, task_id
             energy_model_arr = np.full(n, energy_model_arr, dtype=float)
         elif energy_model_arr.shape != (n,):
             energy_model_arr = np.broadcast_to(energy_model_arr, n)
+    energy_arr = np.asarray(energy, dtype=float)
+    if energy_arr.ndim == 0:
+        energy_arr = np.full(n, energy_arr)
+    log_q_arr = np.asarray(log_q, dtype=float)
+    if log_q_arr.ndim == 0:
+        log_q_arr = np.full(n, log_q_arr)
     record = {
         "u": batch,
         "f": forces,
-        "energy": np.asarray(energy, dtype=float),
-        "log_q": np.asarray(log_q, dtype=float),
+        "energy": energy_arr,
+        "log_q": log_q_arr,
         "energy_model": energy_model_arr,
         "block": block,
     }
