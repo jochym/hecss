@@ -60,8 +60,11 @@ def weights(dataset, temperature, policy="canonical", tau=1.0, energy0=0.0):
         else:
             if record["energy_model"] is None:
                 exponent = np.zeros_like(delta)
+            model = np.asarray(record["energy_model"], dtype=float)
+            if np.all(np.isfinite(model)):
+                exponent = -(delta - model) / (kT * tau)
             else:
-                exponent = -(delta - record["energy_model"]) / (kT * tau)
+                exponent = np.zeros_like(delta)
             log_weights.append(np.array(exponent))
     log_weights = np.concatenate(log_weights) if log_weights else np.zeros(0)
     w = np.exp(log_weights - np.max(log_weights)) if len(log_weights) else np.zeros(0)

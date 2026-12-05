@@ -82,3 +82,15 @@ def test_policies_and_resampling():
     multiplicities = systematic_resample(coverage, 37, rng=rng)
     assert multiplicities.sum() == 37
     assert len(multiplicities) == len(coverage)
+
+
+def test_coverage_weights_are_finite_with_bootstrap_batch():
+    dataset = []
+    accumulate(dataset, np.zeros((1, 2, 3)), np.zeros((1, 2, 3)),
+               np.array([1.0]), np.zeros(1), None, block=0)
+    accumulate(dataset, np.zeros((2, 2, 3)), np.zeros((2, 2, 3)),
+               np.array([1.1, 1.2]), np.zeros(2), np.zeros(2), block=1)
+    w, ess = weights(dataset, 300.0, policy="coverage")
+    assert np.all(np.isfinite(w))
+    assert ess > 0
+    assert systematic_resample(w, 5).sum() == 5
