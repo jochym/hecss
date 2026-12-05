@@ -30,9 +30,10 @@ phonons → low ESS / high residual; see below).
   reproducibility.**
 - `--weight-policy` `canonical`(default)/`coverage`/`canonical-last`;
   `--tau` (1.0); `--dft-budget`.
-- `--energy0 E0` (skip E₀ DFT; `energy0=`); `--restart` (VASP restart
-  `WAVECAR`/`CHGCAR` from supercell, `restart=True`);
-  `--resume PATH.npz` (continue; see below).
+- `--energy0 E0` (skip E₀ DFT; `energy0=`); `--restart` (use converged
+  VASP energy from the supercell directory as E0; skips E₀ DFT);
+  `--resume PATH.npz` (continue; see below). Explicit `--energy0` wins
+  over `--restart`.
 - `max_blocks=10`, `ess_threshold=0.5`, `force_threshold=0.3`. CLI
   exposes **`--max-blocks`, `--ess-threshold`, `--force-threshold`**
   (default `None` → `run()` default / restored checkpoint); `--resume`;
@@ -130,8 +131,9 @@ used/task_counter`, `task_counter`), then **Stage 5**; writes
 internal `block` resets. **CLI `-N/--nsamples` default `10`**: on
 `--resume` without `-N`, `n_eval=10` *overrides* checkpoint; pass `-N`.
 `-s` omitted → restored `seed`; **no-seed original can't reproduce.**
-**`--restart` (VASP `WAVECAR`/`CHGCAR`) vs `--resume` (hecss `.npz`)**:
-independent; `--energy0` skips E₀. `nwork` supported.
+**`--restart` (VASP energy used as E0) vs `--resume` (hecss `.npz`)**:
+independent; `--energy0` also skips E₀ and wins over `--restart`.
+`nwork` supported.
 
 Fixed resume bugs: `w,ess=weights(...)[0]`; `_force_residual` shape;
 `reporter`; `cryst`; local `evaluate_batch`; `nwork`; `energy_model=None`;

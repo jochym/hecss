@@ -11,6 +11,7 @@ from click.testing import CliRunner
 import hecss
 from hecss.cli import (
     calculate_xscale,
+    hecss_canonical,
     hecss_sampler,
     plot_bands,
     plot_stats,
@@ -284,3 +285,39 @@ def test_dfset_header_is_written(monkeypatch, tmp_path):
     )
     assert result.exit_code == 0
     assert "T=300.0" in comments
+
+
+def test_canonical_restart_uses_existing_energy_as_e0(monkeypatch, tmp_path):
+    from hecss import cli
+
+    captured = {}
+
+    class FakeVasp:
+        def __init__(self, **kwargs):
+            assert kwargs.get("restart") is True
+            self.atoms = bulk("Cu")
+
+        def get_potential_energy(self):
+            return -123.0
+
+        def set(self, **kwargs):
+            pass
+
+    def fake_run(cryst, calculator, temperature, **kwargs):
+        captured.update(kwargs)
+        return {"ess": 1.0, "force_residual": 0.0,
+                "evaluations": 1, "output": "DFSET.dat"}
+
+    monkeypatch.setattr(cli, "Vasp", FakeVasp)
+    monkeypatch.setattr("hecss.pipeline.run", fake_run)
+    structure = tmp_path / "CONTCAR"
+    write(structure, bulk("Cu"))
+    args = ["--restart", "-W", str(tmp_path / "WORK"), "-N", "1", str(structure)]
+
+    result = CliRunner().invoke(hecss_canonical, args)
+    assert result.exit_code == 0, result.output
+    assert captured["energy0"] == -123.0
+
+    result = CliRunner().invoke(hecss_canonical, args + ["--energy0", "-10"])
+    assert result.exit_code == 0, result.output
+    assert captured["energy0"] == -10.0

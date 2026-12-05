@@ -467,7 +467,7 @@ def plot_bands( bands, output, x, sixel, width, height, label, nodecor):
 @click.option('--energy0', default=None, type=float,
               help='Reference energy E0 (eV/cell) to skip E0 calculation. If not provided, computed via single-point DFT.')
 @click.option('--restart', is_flag=True, default=False,
-              help='Restart VASP from existing calculation in supercell directory (reads WAVECAR/CHGCAR).')
+              help='Use the converged energy of an existing VASP calculation in the supercell directory as E0, skipping the reference DFT run.')
 @click.option('--resume', default=None, type=click.Path(exists=True),
               help='Resume from checkpoint file (.npz) to continue adaptive refinement.')
 @click.version_option(hecss.__version__, '-V', '--version', message=_version_message)
@@ -486,12 +486,14 @@ def hecss_canonical(fname, workdir, temp, calc, dfset, cutoff, n_train, nsamples
     workdir = Path(workdir)
     workdir.mkdir(parents=True, exist_ok=True)
     src_path = Path(fname)
+    energy0_from_restart = None
     if calc == 'VASP':
         # If restart flag is set, read from supercell directory (src_path.parent)
         # Otherwise start fresh in workdir
         if restart:
             calculator = Vasp(label='hecss', directory=src_path.parent, restart=True)
             cryst = ase.Atoms(calculator.atoms)
+            energy0_from_restart = calculator.get_potential_energy()
             calculator.set(directory=workdir)
         else:
             calculator = Vasp(label='hecss', directory=workdir, restart=False)
@@ -552,7 +554,9 @@ def hecss_canonical(fname, workdir, temp, calc, dfset, cutoff, n_train, nsamples
             ess_threshold=ess_threshold if ess_threshold is not None else 0.5,
             force_threshold=force_threshold if force_threshold is not None else 0.3,
             directory=str(workdir), output=str(workdir / dfset),
-            verbose=not quiet, energy0=energy0, nwork=nwork,
+            verbose=not quiet,
+            energy0=energy0 if energy0 is not None else energy0_from_restart,
+            nwork=nwork,
         )
     print(f'Canonical run: ESS={result["ess"]:.2f}, '
           f'force residual={result["force_residual"]:.3f}, '
