@@ -10,7 +10,7 @@ from hecss.generator import log_proposal_density, sample
 from hecss.reweight import accumulate, systematic_resample, weights
 from hecss.util import write_dfset
 
-__all__ = ["run"]
+__all__ = ["run", "resume_from_checkpoint"]
 
 BOOTSTRAP_SIGMA = 0.015
 

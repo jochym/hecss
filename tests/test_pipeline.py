@@ -33,6 +33,13 @@ class HarmonicCalculator(Calculator):
         }
 
 
+def test_star_import_exposes_resume_from_checkpoint():
+    namespace = {}
+    exec("from hecss.pipeline import *", namespace)  # noqa: S102
+    assert "run" in namespace
+    assert "resume_from_checkpoint" in namespace
+
+
 def test_force_residual_is_finite_with_zero_forces():
     dataset = [{"u": np.zeros((1, 3)), "f": np.zeros((1, 3))}]
     assert _force_residual(dataset, np.zeros((3, 3))) == 0.0
