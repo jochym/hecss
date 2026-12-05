@@ -211,8 +211,7 @@ def run(
     
     # Save reweighted DFSET (with multiplicities) - main output
     output_path = Path(output)
-    with open(output, "w") as handle:
-        handle.close()
+    output_path.write_text("")
     # Include work directory in comment for traceability
     workdir_str = str(directory) if directory else "unknown"
     for number, index in enumerate(selected):
@@ -231,8 +230,7 @@ def run(
 
     # Save raw DFSET (all unique samples, each once) - for post-processing
     raw_output = output_path.with_stem(output_path.stem + "_raw")
-    with open(raw_output, "w") as handle:
-        handle.close()
+    raw_output.write_text("")
     for number, index in enumerate(range(len(u_ens))):
         write_dfset(
             raw_output,
@@ -475,8 +473,7 @@ def resume_from_checkpoint(
 
     # Save reweighted DFSET (with multiplicities) - main output
     output_path = Path(output)
-    with open(output, "w") as handle:
-        handle.close()
+    output_path.write_text("")
     for number, index in enumerate(selected):
         write_dfset(
             output,
@@ -493,8 +490,7 @@ def resume_from_checkpoint(
 
     # Save raw DFSET (all unique samples, each once) - for post-processing
     raw_output = output_path.with_stem(output_path.stem + "_raw")
-    with open(raw_output, "w") as handle:
-        handle.close()
+    raw_output.write_text("")
     for number, index in enumerate(range(len(u_ens))):
         write_dfset(
             raw_output,
