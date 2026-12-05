@@ -3,6 +3,18 @@
 This file is the single maintained todo list for the project. Update it as
 work is done. Items marked "on request" are deliberately deferred.
 
+## Completed in 0.8 (canonical sampler release preparation)
+
+- [x] Reject harmonic fits with no force constants and warn when a fit does not
+      reproduce its own forces; report clipped unstable modes instead of
+      misleading FC diagnostics.
+- [x] Persist and restore the RNG state in checkpoints, so a fixed-seed resume
+      continues the proposal stream instead of replaying evaluated batches.
+- [x] Make `--max-blocks` count additional adaptive blocks on resume; stop
+      `-N` overriding the checkpoint batch size; accept `energy0` on resume.
+- [x] Version bumped past the published 0.7.0 and README rewritten for the
+      canonical sampler and `hecss[ifc]`.
+
 ## 0.7 — API cleanup
 
 - [ ] Merge the two `plot_virial_stat` implementations. `hecss.monitor` plots
@@ -42,8 +54,8 @@ work is done. Items marked "on request" are deliberately deferred.
 - [x] Keep docs deployment on `devel` only; no auto-publishing from branches
       or tags.
 - [x] Keep the current ASAP CI skip behaviour.
-- [x] Python metadata aligned: `requires-python = ">=3.9"` and classifiers
-      3.9-3.12 (CI runs 3.11).
+- [x] Python metadata aligned: `requires-python = ">=3.11"` and classifiers
+      3.11-3.13 (CI runs 3.11).
 
 ## Completed in 0.6
 

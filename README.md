@@ -5,47 +5,51 @@
 [![License](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](COPYING)
 
 HECSS is a Monte-Carlo configuration space sampler using a sample weighting
-algorithm for probability distribution sampling. It provides an alternative
-way to create representations of systems at thermal equilibrium without
-running an expensive molecular dynamics simulation. The theoretical
-foundation is described in [SciPost Phys. 10, 129 (2021)](https://scipost.org/SciPostPhys.10.6.129)
-and summarised in the [Background](https://jochym.github.io/hecss/background/) page
-of the [documentation](https://jochym.github.io/hecss/).
+algorithm for probability distribution sampling. The current canonical sampler
+uses a fit → generate → reweight pipeline: a short-range harmonic model is
+fitted from a small DFT training batch, configurations are drawn from its
+canonical distribution, and DFT energies/forces are combined into importance
+weights. Every DFT evaluation is retained. The theoretical foundation is
+described in [SciPost Phys. 10, 129 (2021)](https://scipost.org/SciPostPhys.10.6.129)
+and summarised in the [Background](https://jochym.github.io/hecss/background/)
+page of the [documentation](https://jochym.github.io/hecss/).
 
 ## Quick start
 
 ```python
-from hecss import HECSS
-from hecss.util import select_asap_model, create_asap_calculator
 from ase.build import bulk
+from ase.calculators.emt import EMT
+from hecss.pipeline import run
 
-model = select_asap_model('SiC')
-cryst = bulk('SiC', crystalstructure='zincblende',
-             a=4.38120844, cubic=True).repeat((3, 3, 3))
-cryst.calc = create_asap_calculator(model)
-sampler = HECSS(cryst, lambda: create_asap_calculator(model))
-samples = sampler.sample(300, 100)
-distribution = sampler.generate(samples, 300)
+cryst = bulk('Cu', 'fcc', a=3.6, cubic=True).repeat((2, 2, 2))
+result = run(cryst, EMT, 300.0, cutoff=3.0, n_train=2, n_eval=10,
+             seed=42, output='DFSET.dat')
+print(result['ess'], result['force_residual'])
 ```
 
-The [documentation](https://jochym.github.io/hecss/) has the full worked example,
-including plotting the resulting energy distribution.
+The same pipeline is available as `hecss_canonical FNAME -C EMT -T 300 -N 10
+--cutoff 3 -s 42`. See the
+[canonical sampler manual](https://jochym.github.io/hecss/tutorials/canonical-sampler/)
+for VASP/Tersoff/KIM calculators, weighting policies, resuming and diagnostics.
+
+The original amplitude-feedback sampler (`HECSS` in `hecss.core`, CLI
+`hecss_sampler`) is deprecated but still available; its documentation remains
+in the [CLI tutorial](https://jochym.github.io/hecss/tutorials/cli/).
 
 ## Installation
 
-```bash
-pip install hecss
-```
-
-Python 3.11 or newer is required: the canonical sampler's `ifc` extra
-depends on `alamode-python`, which does not support older interpreters.
-The conda-forge `alm` package is an alternative source of ALM.
-
-or, with conda:
+The harmonic fit uses the `alm` Python module. Install the extra that provides
+it together with the package:
 
 ```bash
-conda install -c conda-forge hecss
+pip install "hecss[ifc]"
 ```
+
+Python 3.11 or newer is required: the `ifc` extra depends on
+`alamode-python`, which does not support older interpreters. The conda-forge
+`alm` package is an alternative source of ALM on platforms without a
+`alamode-python` wheel; conda-forge's `hecss` package currently trails these
+releases, so use pip or a source checkout for the canonical sampler.
 
 ## Development
 
