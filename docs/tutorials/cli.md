@@ -173,7 +173,7 @@ hecss_canonical FNAME -T 300 -W WORK -N 10 --cutoff 3 -C VASP -c ./runcalc.sh -s
   `--tersoff-file` (Tersoff); `--kim-model` (KIM); `--setups`-style VASP
   via `runcalc.sh`.
 - `-k/--nwork N` — **parallel DFT workers** (`nwork`); each worker gets a
-  fresh calculator clone + unique `calc/NNNN`. **Does not change results**
+  fresh calculator clone + unique `WORK/NNNN`. **Does not change results**
   at fixed `-s` seed.
 - `-s/--seed N` — **required for reproducibility**. `seed=None` → not
   reproducible. Same seed+code+structure+`nwork`+inputs → identical
@@ -192,7 +192,7 @@ hecss_canonical FNAME -T 300 -W WORK -N 10 --cutoff 3 -C VASP -c ./runcalc.sh -s
 
 `WORK/DFSET.dat` (reweighted + multiplicities; `n_out`; per-atom `E/nat`;
 `## workdir:`), `WORK/DFSET_raw.dat` (every unique sample once),
-`WORK/DFSET.npz` (**checkpoint**), `WORK/calc/NNNN/`, progress
+`WORK/DFSET.npz` (**checkpoint**), `WORK/NNNN/`, progress
 `[STAGE]/[BLOCK]/[DECIDE]/[INFO]`. Final `ESS`, `force residual`,
 `DFT evaluations`. Legacy `hecss_sampler` unaffected.
 
