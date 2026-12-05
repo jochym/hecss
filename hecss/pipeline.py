@@ -91,7 +91,7 @@ def run(
     weight_policy="canonical",
     tau=1.0,
     dft_budget=None,
-    max_blocks=2,
+    max_blocks=10,
     ess_threshold=0.5,
     force_threshold=0.3,
     directory=None,

@@ -33,6 +33,18 @@ class HarmonicCalculator(Calculator):
         }
 
 
+def test_run_default_max_blocks_matches_cli_and_docs():
+    import inspect
+    from pathlib import Path
+
+    from hecss.cli import hecss_canonical
+
+    cli_default = next(p.default for p in hecss_canonical.params if p.name == "max_blocks")
+    effective_cli_default = 10 if cli_default is None else cli_default
+    assert inspect.signature(run).parameters["max_blocks"].default == effective_cli_default
+    assert "max_blocks=10" in Path("docs/tutorials/canonical-sampler.md").read_text()
+
+
 def test_end_to_end_pipeline(tmp_path):
     cryst = ase.io.read(f"{EXAMPLE}/sc/CONTCAR")
     from hecss.util import load_dfset
