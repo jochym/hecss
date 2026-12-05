@@ -53,7 +53,7 @@ result = run(
     cutoff=2.0, n_train=2, n_eval=10, n_out=None,
     seed=None, weight_policy="canonical", tau=1.0,
     dft_budget=None, max_blocks=10, ess_threshold=0.5, force_threshold=0.3,
-    directory=None, persist=None, output="DFSET.dat", verbose=True,
+    directory=None, output="DFSET.dat", verbose=True,
     energy0=None, nwork=1,
 )
 ```
@@ -88,7 +88,7 @@ original is not thread-safe at `nwork>1`. This is what makes k=1 ≡ k=N.
 `DFSET.dat` — reweighted ALAMODE DFSET + integer multiplicities, `n_out`
 entries, per-atom `E/nat`, `nat` rows/config, `## workdir:`.
 `DFSET_raw.dat` — every unique sample once. `DFSET.npz` — checkpoint.
-`calc/NNNN/` — per-task calculator dirs. `persist`. Legacy `hecss_sampler`
+`NNNN/` — per-task calculator dirs. Legacy `hecss_sampler`
 also writes `DFSET.dat.raw`, `xscale`, etc. Per-task `task_id`;
 `base_task_id`. Progress `ProgressReporter(verbose)`
 `[STAGE]/[DETAIL]/[BLOCK]/[DECIDE]/[INFO]/[WARN]/[DONE]`, timestamps;
@@ -111,7 +111,7 @@ resume_from_checkpoint(
     checkpoint_path, calculator, cryst=None, n_eval=None, n_out=None,
     seed=None, weight_policy=None, tau=None, dft_budget=None,
     max_blocks=None, ess_threshold=None, force_threshold=None,
-    directory=None, persist=None, output=None, verbose=True, nwork=1,
+    directory=None, output=None, verbose=True, nwork=1,
 )
 ```
 

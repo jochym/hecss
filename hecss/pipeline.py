@@ -134,7 +134,6 @@ def run(
     ess_threshold=0.5,
     force_threshold=0.3,
     directory=None,
-    persist=None,
     output="DFSET.dat",
     verbose=True,
     energy0=None,
@@ -354,7 +353,6 @@ def resume_from_checkpoint(
     ess_threshold=None,
     force_threshold=None,
     directory=None,
-    persist=None,
     output=None,
     verbose=True,
     nwork=1,
@@ -390,8 +388,6 @@ def resume_from_checkpoint(
         New force threshold (overrides checkpoint).
     directory : str or Path, optional
         Work directory for DFT calculations (overrides checkpoint).
-    persist : str, optional
-        Persist file path (overrides checkpoint).
     output : str or Path, optional
         Output DFSET path (overrides checkpoint).
     verbose : bool

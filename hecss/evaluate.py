@@ -5,8 +5,6 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import ase
 import numpy as np
 
-from hecss.util import write_dfset
-
 __all__ = ["evaluate"]
 
 
@@ -55,13 +53,12 @@ def _run_one(cryst, calculator, index, displacement, directory, task_id=None):
     return index, atoms.get_potential_energy(), atoms.get_forces()
 
 
-def evaluate(cryst, displacements, calculator, directory=None, nwork=1, persist=None, 
+def evaluate(cryst, displacements, calculator, directory=None, nwork=1,
              base_task_id=0, verbose=True):
     """Evaluate a batch of displacements, returning total energies and forces.
 
-    Every configuration is independent. Results are written to ``persist`` as
-    they arrive, so a failed batch does not lose the completed calculations.
-    
+    Every configuration is independent.
+
     Parameters
     ----------
     base_task_id : int
@@ -77,11 +74,6 @@ def evaluate(cryst, displacements, calculator, directory=None, nwork=1, persist=
     def record(index, energy, force):
         energies[index] = energy
         forces[index] = force
-        if persist is not None:
-            write_dfset(
-                persist,
-                (index, index, displacements[index], force, energy),
-            )
 
     if verbose:
         print(f"  Evaluating {n_configs} configurations...")
