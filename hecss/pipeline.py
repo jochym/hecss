@@ -54,11 +54,6 @@ class ProgressReporter:
         if details:
             self._print(f"  {details}", "DETAIL")
     
-    def stage_end(self, summary=""):
-        if summary:
-            self._print(f"  → {summary}", "DONE")
-        self._print(f"=== Stage {self.stage}: {self.stage_name} complete ===", "STAGE")
-    
     def block_start(self, name, details=""):
         self.block += 1
         self._print(f"  Block {self.block}: {name}", "BLOCK")
