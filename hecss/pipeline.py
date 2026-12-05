@@ -1,6 +1,5 @@
 """Fit -> generate -> reweight orchestration for canonical sampling."""
 
-import sys
 import time
 from pathlib import Path
 import numpy as np
@@ -103,21 +102,6 @@ class ProgressReporter:
                 print(f"  {msg}")
 
 
-import time
-
-
-def _flatten(dataset):
-    u = np.concatenate([record["u"] for record in dataset])
-    f = np.concatenate([record["f"] for record in dataset])
-    return u, f
-
-
-def _force_residual(dataset, phi):
-    u, f = _flatten(dataset)
-    relative = np.linalg.norm(f + u @ phi, axis=1) / np.linalg.norm(f, axis=1)
-    return float(np.mean(relative))
-
-
 def run(
     cryst,
     calculator,
@@ -144,7 +128,6 @@ def run(
     All DFT results are accumulated; the ensemble written to ``output`` is
     selected by the requested weighting policy and systematic resampling.
     """
-    import time
     rng = np.random.default_rng(seed)
     nat = len(cryst)
     dataset = []
@@ -398,9 +381,6 @@ def resume_from_checkpoint(
     dict
         Same as :func:`run`.
     """
-    import numpy as np
-    from pathlib import Path
-
     output = str(output or "DFSET.dat")
     reporter = ProgressReporter(verbose=verbose)
 
@@ -475,7 +455,6 @@ def resume_from_checkpoint(
         return energies, forces
 
     # Recompute weights and state
-    from hecss.reweight import weights
     w, ess = weights(
         [{"energy": e, "energy_model": em, "log_q": lq, "block": b}
          for e, em, lq, b in zip(e_ens, energy_model_ens, log_q_ens, block_ens)],
