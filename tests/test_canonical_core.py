@@ -85,6 +85,24 @@ def test_policies_and_resampling():
     assert len(multiplicities) == len(coverage)
 
 
+def test_logq_includes_amplitude_normalization(fitted):
+    _, phi = fitted
+    dof = len(phi) - 3
+    first = sample(phi, 300.0, 4, rng=np.random.default_rng(11), amplitude=1.0)
+    second = sample(phi, 300.0, 4, rng=np.random.default_rng(11), amplitude=1.5)
+    assert np.allclose(first[2] - second[2], dof * np.log(1.5))
+
+
+def test_onsite_logq_excludes_translations():
+    rng = np.random.default_rng(12)
+    u = rng.normal(size=(5, 4, 3))
+    u -= u.mean(axis=1, keepdims=True)
+    sigma = 0.015
+    expected = (-0.5 * np.sum(u.reshape(5, -1) ** 2, axis=1) / sigma**2
+                - 0.5 * 9 * np.log(2 * np.pi * sigma**2))
+    assert np.allclose(log_proposal_density(u, 300.0, sigma), expected)
+
+
 def test_coverage_weights_are_finite_with_bootstrap_batch():
     dataset = []
     accumulate(dataset, np.zeros((1, 2, 3)), np.zeros((1, 2, 3)),

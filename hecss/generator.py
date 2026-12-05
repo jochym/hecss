@@ -40,6 +40,7 @@ def sample(phi, temperature, count, rng=None, amplitude=1.0):
     u -= u.mean(axis=1, keepdims=True)
     energy = model_energy(u, phi)
     log_norm = 0.5 * np.sum(np.log(2 * np.pi * temperature * un.kB / eigenvalues[finite]))
+    log_norm += np.count_nonzero(finite) * np.log(amplitude)
     log_q = -0.5 * np.sum(z[:, finite] ** 2, axis=1) - log_norm
     return u, energy, log_q, spectral
 
@@ -51,6 +52,6 @@ def log_proposal_density(u, temperature, sigma, spectral=None):
     Gaussian rather than from a canonical harmonic model.
     """
     displacements = np.asarray(u).reshape(len(u), -1)
-    dimension = displacements.shape[1]
+    dimension = displacements.shape[1] - 3
     log_norm = 0.5 * dimension * np.log(2 * np.pi * sigma**2)
     return -0.5 * np.sum(displacements**2, axis=1) / sigma**2 - log_norm
