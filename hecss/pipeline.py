@@ -164,7 +164,7 @@ def run(
         task_ids = np.arange(task_counter, task_counter + n_configs)
         reporter.info(f"Evaluating {n_configs} configurations (block {block})...")
         energies, forces = evaluate(cryst, u, calculator, directory=directory, 
-                                    base_task_id=task_counter, verbose=True, nwork=nwork)
+                                    base_task_id=task_counter, verbose=verbose, nwork=nwork)
         task_counter += n_configs
         used += n_configs
         accumulate(dataset, u, forces, energies, log_q, energy_model, block=block, task_ids=task_ids)
@@ -472,7 +472,7 @@ def resume_from_checkpoint(
         n_configs = len(u)
         task_ids = np.arange(task_counter, task_counter + n_configs)
         energies, forces = evaluate(cryst, u, calculator, directory=directory,
-                                    base_task_id=task_counter, verbose=True, nwork=nwork)
+                                    base_task_id=task_counter, verbose=verbose, nwork=nwork)
         task_counter += n_configs
         used += n_configs
         accumulate(dataset, u, forces, energies, log_q, energy_model, block=block, task_ids=task_ids)
