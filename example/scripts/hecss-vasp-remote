@@ -11,9 +11,8 @@ Environment variables:
 
   HECSS_VASP_REMOTE_HOST       ssh alias of the submission host (required)
   HECSS_VASP_REMOTE_BASE       staging directory on that host (required)
-  HECSS_VASP_REMOTE_RUN        command executed in the staged directory
-                               (required, used verbatim)
-  HECSS_VASP_REMOTE_RUN_ARGS   arguments appended to that command
+  HECSS_VASP_REMOTE_RUN        full command line executed in the staged
+                               directory (required, used verbatim)
   HECSS_VASP_REMOTE_TIMEOUT    ssh/copy timeout and limit for waiting on results
   HECSS_VASP_REMOTE_POTCAR     local POTCAR copied into task directories
   HECSS_VASP_REMOTE_INPUT_DIR  local directory of extra inputs, e.g. KPOINTS
@@ -35,7 +34,6 @@ TIMEOUT = int(os.environ.get("HECSS_VASP_REMOTE_TIMEOUT", "3600"))
 HOST = os.environ.get("HECSS_VASP_REMOTE_HOST")
 BASE = os.environ.get("HECSS_VASP_REMOTE_BASE")
 RUN = os.environ.get("HECSS_VASP_REMOTE_RUN")
-RUN_ARGS = os.environ.get("HECSS_VASP_REMOTE_RUN_ARGS", "")
 EXTRA_INPUTS = os.environ.get("HECSS_VASP_REMOTE_INPUT_DIR")
 TRANSFER = os.environ.get("HECSS_VASP_REMOTE_TRANSFER", "rsync")
 INPUTS = [p.strip() for p in os.environ.get(
@@ -98,10 +96,9 @@ def add_extra_inputs(workdir, source):
     return copied
 
 
-def execute_command(remote_dir, run, args=""):
-    """Run the prepared command, with optional arguments, in the staged dir."""
-    command = f"cd {shlex.quote(str(remote_dir))} && {run}"
-    return f"{command} {args}".rstrip() if args else command
+def execute_command(remote_dir, run):
+    """Run the prepared command line in the staged directory."""
+    return f"cd {shlex.quote(str(remote_dir))} && {run}"
 
 
 def main():
@@ -138,7 +135,7 @@ def main():
         if "INCAR" not in uploaded or "POSCAR" not in uploaded:
             fail("INCAR and POSCAR must exist in the task directory")
 
-        remote(execute_command(Path(remote_dir), RUN, RUN_ARGS))
+        remote(execute_command(Path(remote_dir), RUN))
         deadline = time.monotonic() + TIMEOUT
         while not remote_has(Path(remote_dir) / "vasprun.xml"):
             if time.monotonic() >= deadline:
