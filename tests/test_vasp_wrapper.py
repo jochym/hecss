@@ -17,13 +17,12 @@ def load_wrapper():
     return module
 
 
-def test_direct_run_command_is_shell_safe():
+def test_prepared_command_runs_in_the_staged_directory():
     module = load_wrapper()
-    command = module.run_command(
-        "cd {workdir} && {vasp} -j {job_name}",
-        Path("/scratch/a b"), "job 1", "vasp_std",
+    command = module.execute_command(
+        Path("/scratch/a b"), "/scratch/me/bin/run-vasp"
     )
-    assert command == "cd '/scratch/a b' && vasp_std -j 'job 1'"
+    assert command == "cd '/scratch/a b' && /scratch/me/bin/run-vasp"
 
 
 def test_rsync_is_the_default_transfer(monkeypatch):

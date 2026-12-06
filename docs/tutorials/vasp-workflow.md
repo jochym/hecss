@@ -125,51 +125,32 @@ for T in T_list:
 
 ![](../figures/05_vasp_workflow-4.png)
 
-## Running VASP on a remote SLURM host
+## Running VASP on a remote host
 
-When VASP is available only on a submission host, use the wrapper at
-`example/scripts/hecss-vasp-remote` as the ASE `Vasp` command. It:
+When VASP runs on a submission host, use `example/scripts/hecss-vasp-remote`
+as the ASE `Vasp` command. The host already has a script that runs VASP in the
+directory from which it is called; the wrapper:
 
-1. copies INCAR, POSCAR, KPOINTS, POTCAR and optional restart files from the
-   local per-task directory to a unique directory on the remote host with
-   `scp`;
-2. submits a SLURM job with `sbatch -W`, which blocks until the job ends — or
-   runs a ready-made host command via `HECSS_VASP_REMOTE_RUN` instead;
-3. copies all result files back (including `vasprun.xml` and the job logs);
-4. removes the remote directory on success, or keeps it and prints its path
-   on failure.
+1. creates a unique staging directory on the host;
+2. syncs INCAR, POSCAR, KPOINTS, POTCAR and optional restart files there;
+3. executes `HECSS_VASP_REMOTE_RUN` in that directory over ssh;
+4. syncs the results back and removes the remote directory on success.
 
-`HECSS_VASP_REMOTE_RUN` accepts the shell-safe placeholders `{workdir}`,
-`{job_name}` and `{vasp}`, bypasses the job template and `sbatch`, and must
-block until VASP finishes. See `example/scripts/README.md` for an example.
-
-Nothing in `hecss/` is changed: the wrapper is just the calculator command,
-so per-task directories and `nwork` keep working as before.
-
-Required environment variables:
-
-- `HECSS_VASP_REMOTE_HOST` — ssh alias of the submission host;
-- `HECSS_VASP_REMOTE_BASE` — existing staging directory on that host;
-- `HECSS_VASP_REMOTE_POTCAR` — local POTCAR, copied into each task directory
-  (the canonical pipeline creates new directories for every DFT task);
-- `HECSS_VASP_REMOTE_INPUT_DIR` — optional directory of extra inputs such as
-  KPOINTS, also copied into each task directory.
-
-Optional variables: `HECSS_VASP_REMOTE_RUN` (ready-made host command,
-bypasses SLURM), `HECSS_VASP_REMOTE_JOB_TEMPLATE` (default is
-`example/scripts/vasp-remote.job.example`), `HECSS_VASP_REMOTE_SUBMIT`
-(default `sbatch -W {script}`, must block), `HECSS_VASP_REMOTE_PARTITION`,
-`HECSS_VASP_REMOTE_NTASKS`, `HECSS_VASP_REMOTE_TIME`,
-`HECSS_VASP_REMOTE_VASP`, `HECSS_VASP_REMOTE_INPUTS`,
-`HECSS_VASP_REMOTE_TRANSFER` (`rsync` by default, or `scp`) and
-`HECSS_VASP_REMOTE_TIMEOUT`. The job template uses the placeholders
-`@JOB_NAME@`, `@PARTITION@`, `@NTASKS@`, `@TIME@`, `@WORKDIR@` and `@VASP@`.
-Key-based, non-interactive ssh is assumed (`BatchMode=yes`).
+Set `HECSS_VASP_REMOTE_HOST` (ssh alias), `HECSS_VASP_REMOTE_BASE` (existing
+staging directory) and `HECSS_VASP_REMOTE_RUN` (the prepared host command,
+used verbatim). For the canonical sampler also set `HECSS_VASP_REMOTE_POTCAR`
+and `HECSS_VASP_REMOTE_INPUT_DIR` containing KPOINTS, since every DFT task
+gets a fresh directory. Transfers use rsync by default; set
+`HECSS_VASP_REMOTE_TRANSFER=scp` on a host without rsync. See
+`example/scripts/README.md` for the full variable list and a worked example.
 
 ```bash
 export HECSS_VASP_REMOTE_HOST=cluster
 export HECSS_VASP_REMOTE_BASE=/scratch/me/hecss
+export HECSS_VASP_REMOTE_RUN=/scratch/me/bin/run-vasp
 export HECSS_VASP_REMOTE_POTCAR=$PWD/POTCAR
+export HECSS_VASP_REMOTE_INPUT_DIR=$PWD/vasp-inputs  # contains KPOINTS
+
 hecss_canonical sc/CONTCAR -T 300 -C VASP \
   -c "$PWD/example/scripts/hecss-vasp-remote" -N 2 --n-train 1 -s 1
 ```
@@ -179,9 +160,8 @@ single-point calculation and a small canonical run through this path:
 
 ```bash
 HECSS_VASP_REMOTE_HOST=cluster HECSS_VASP_REMOTE_BASE=/scratch/me/hecss \
+HECSS_VASP_REMOTE_RUN=/scratch/me/bin/run-vasp \
   pytest -m vasp -k remote
 ```
 
-They are skipped unless the host variables are set. The sshfs variant is not
-implemented yet; with a mounted filesystem the transfer steps would be
-dropped and only the submission/wait step would remain.
+They are skipped unless the host, base and run variables are set.

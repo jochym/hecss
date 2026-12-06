@@ -5,6 +5,7 @@ the normal ASE ``command`` hook, so no HECSS code path is specialised for the
 remote host. Configure the environment before running them:
 
     HECSS_VASP_REMOTE_HOST=cluster HECSS_VASP_REMOTE_BASE=/scratch/me/hecss \
+    HECSS_VASP_REMOTE_RUN=/scratch/me/bin/run-vasp \
         pytest -m vasp -k remote
 
 ``HECSS_VASP_REMOTE_BASE`` must exist on the host. The tests are skipped when
@@ -30,6 +31,7 @@ def configured():
     return bool(
         os.environ.get("HECSS_VASP_REMOTE_HOST")
         and os.environ.get("HECSS_VASP_REMOTE_BASE")
+        and os.environ.get("HECSS_VASP_REMOTE_RUN")
         and shutil.which("ssh")
         and shutil.which("scp")
         and WRAPPER.is_file()
