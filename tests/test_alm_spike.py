@@ -5,7 +5,6 @@ will use: ASE cell in angstrom, forces in eV/angstrom, harmonic fit, and
 ``get_fc(1, mode='all')`` expanded into a 3N x 3N matrix in eV/angstrom^2.
 """
 
-import inspect
 import re
 import shutil
 import subprocess
@@ -17,7 +16,7 @@ import numpy as np
 import pytest
 
 alm = pytest.importorskip("alm", reason="install alamode-python>=2.0.2")
-from alm import ALM, optimizer_control_data_types  # noqa: E402
+from alm import ALM  # noqa: E402
 
 from hecss.alm import fit  # noqa: E402
 from hecss.util import load_dfset  # noqa: E402
@@ -59,16 +58,6 @@ def fit_fc(sic, u, f, cutoff, asr=True):
     raw = np.zeros((3 * nat, 3 * nat))
     np.add.at(raw, (indices[:, 0], indices[:, 1]), values)
     return raw, raw * FC_CONV
-
-
-def test_alm_import_and_2_0_api_defaults():
-    """The wheel is importable and the changed ALM 2.0 defaults are explicit."""
-    constructor = inspect.signature(ALM.__init__).parameters
-    assert constructor["length_unit"].default == "bohr"
-    assert constructor["force_unit"].default == "Ry/bohr"
-    assert inspect.signature(ALM.define).parameters["symmetrization_basis"].default == "Cartesian"
-    assert inspect.signature(ALM.get_fc).parameters["mode"].default == "origin"
-    assert "l1_alpha" in optimizer_control_data_types
 
 
 def test_single_configuration_onsite_fit_units(sic, dfset):

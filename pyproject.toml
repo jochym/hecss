@@ -64,5 +64,7 @@ markers = [
     "asap: requires ASAP3 and OpenKIM models",
     "vasp: requires a VASP executable in the dedicated environment",
 ]
-addopts = "-m 'not asap and not vasp'"
+# Integration markers are deselected by default; run them explicitly with
+# `-m asap` or `-m vasp` in a suitable environment.
+addopts = "-m 'not asap and not vasp' --strict-markers"
 

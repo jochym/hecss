@@ -65,11 +65,19 @@ def test_zero_samples_skips_sampling_and_sentinel():
     assert not called
 
 
-def test_modify_hook_with_default_args():
-    def modify(cr, base, s, *args):
-        return 0.0, cr.get_forces()
+def test_modify_hook_replaces_energy_and_forces():
+    calls = []
 
-    assert len(emt_sampler().sample(300, 1, modify=modify)) == 1
+    def modify(cr, base, s, *args):
+        calls.append(s)
+        return 0.0, np.zeros((len(cr), 3))
+
+    sampler = emt_sampler()
+    samples = sampler.sample(300, 1, modify=modify)
+    assert calls == ['s']
+    assert len(samples) == 1
+    assert samples[0][4] == pytest.approx(-sampler.Ep0 / len(sampler.cryst))
+    assert np.allclose(samples[0][3], 0.0)
 
 
 def test_nwork_reports_serial_sampling(capsys):

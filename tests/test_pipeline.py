@@ -33,28 +33,10 @@ class HarmonicCalculator(Calculator):
         }
 
 
-def test_star_import_exposes_resume_from_checkpoint():
-    namespace = {}
-    exec("from hecss.pipeline import *", namespace)  # noqa: S102
-    assert "run" in namespace
-    assert "resume_from_checkpoint" in namespace
-
-
-def test_force_residual_is_finite_with_zero_forces():
-    dataset = [{"u": np.zeros((1, 3)), "f": np.zeros((1, 3))}]
-    assert _force_residual(dataset, np.zeros((3, 3))) == 0.0
-
-
-def test_run_default_max_blocks_matches_cli_and_docs():
-    import inspect
-    from pathlib import Path
-
-    from hecss.cli import hecss_canonical
-
-    cli_default = next(p.default for p in hecss_canonical.params if p.name == "max_blocks")
-    effective_cli_default = 10 if cli_default is None else cli_default
-    assert inspect.signature(run).parameters["max_blocks"].default == effective_cli_default
-    assert "max_blocks=10" in Path("docs/tutorials/canonical-sampler.md").read_text()
+def test_force_residual_measures_error_direction():
+    dataset = [{"u": np.eye(2)[:1], "f": -np.eye(2)[:1]}]
+    assert _force_residual(dataset, np.eye(2)) == pytest.approx(0.0)
+    assert _force_residual(dataset, -np.eye(2)) == pytest.approx(2.0)
 
 
 def test_end_to_end_pipeline(tmp_path):

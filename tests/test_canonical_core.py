@@ -69,20 +69,25 @@ def test_canonical_weights_are_uniform_for_perfect_model():
 def test_policies_and_resampling():
     rng = np.random.default_rng(7)
     u = rng.normal(size=(10, 2, 3))
-    model = np.zeros(10)
+    energies = rng.normal(size=10)
+    model = energies * 0.9
+    log_q = -rng.normal(size=10)
+    forces = rng.normal(size=(10, 2, 3))
     dataset = []
-    accumulate(dataset, u, rng.normal(size=(10, 2, 3)), np.zeros(10), np.zeros(10), model, block=0)
-    accumulate(dataset, u, rng.normal(size=(10, 2, 3)), np.zeros(10), np.zeros(10), model, block=1)
+    accumulate(dataset, u, forces, energies, log_q, model, block=0)
+    accumulate(dataset, u, forces, energies + 0.2, log_q, model, block=1)
     canonical, _ = weights(dataset, 300.0, policy="canonical")
-    coverage, _ = weights(dataset, 300.0, policy="coverage", tau=2.0)
+    coverage1, _ = weights(dataset, 300.0, policy="coverage", tau=1.0)
+    coverage2, _ = weights(dataset, 300.0, policy="coverage", tau=2.0)
     last, _ = weights(dataset, 300.0, policy="canonical-last")
-    assert len(canonical) == 20
-    assert len(coverage) == 20
-    assert len(last) == 20
+    assert len(canonical) == len(coverage1) == len(coverage2) == len(last) == 20
     assert np.all(last[:10] == 0) and np.all(last[10:] > 0)
-    multiplicities = systematic_resample(coverage, 37, rng=rng)
+    assert not np.allclose(canonical, coverage1)
+    spread = lambda w: np.std(np.log(w[w > 0]))
+    assert spread(coverage2) < spread(coverage1)
+    multiplicities = systematic_resample(coverage2, 37, rng=rng)
     assert multiplicities.sum() == 37
-    assert len(multiplicities) == len(coverage)
+    assert len(multiplicities) == len(coverage2)
 
 
 def test_logq_includes_amplitude_normalization(fitted):
@@ -122,15 +127,17 @@ def test_accumulate_coerces_scalar_energy_and_logq():
     assert np.isfinite(ess)
 
 
-def test_coverage_weights_are_finite_with_bootstrap_batch():
+def test_coverage_weights_keep_bootstrap_records():
     dataset = []
     accumulate(dataset, np.zeros((1, 2, 3)), np.zeros((1, 2, 3)),
                np.array([1.0]), np.zeros(1), None, block=0)
     accumulate(dataset, np.zeros((2, 2, 3)), np.zeros((2, 2, 3)),
                np.array([1.1, 1.2]), np.zeros(2), np.zeros(2), block=1)
-    w, ess = weights(dataset, 300.0, policy="coverage")
-    assert np.all(np.isfinite(w))
-    assert ess > 0
+    with pytest.warns(RuntimeWarning, match="bootstrap batch"):
+        w, ess = weights(dataset, 300.0, policy="coverage")
+    assert w[0] == pytest.approx(3.0)
+    assert np.all(w[1:] < 1e-10)
+    assert ess == pytest.approx(1.0)
     assert systematic_resample(w, 5).sum() == 5
 
 
