@@ -469,9 +469,9 @@ def plot_bands( bands, output, x, sixel, width, height, label, nodecor):
 @click.option('-q', '--quiet', is_flag=True, default=False,
               help='Suppress progress output.')
 @click.option('--energy0', default=None, type=float,
-              help='Reference energy E0 (eV/cell) to skip E0 calculation. If not provided, computed via single-point DFT.')
-@click.option('--restart', is_flag=True, default=False,
-              help='Use the converged energy of an existing VASP calculation in the supercell directory as E0, skipping the reference DFT run.')
+              help='Reference energy E0 (eV/cell); overrides E0 read from the complete `sc` calculation. If not provided, E0 is taken from `sc`.')
+@click.option('--recompute-e0', '-R', is_flag=True, default=False,
+              help='Recompute E0 (step 0) instead of using the converged energy from the complete `sc` calculation.')
 @click.option('--resume', default=None, type=click.Path(exists=True),
               help='Resume from checkpoint file (.npz) to continue adaptive refinement.')
 @click.version_option(hecss.__version__, '-V', '--version', message=_version_message)
@@ -479,7 +479,7 @@ def plot_bands( bands, output, x, sixel, width, height, label, nodecor):
 def hecss_canonical(fname, workdir, temp, calc, dfset, cutoff, n_train, nsamples,
                     n_out, seed, weight_policy, tau, dft_budget, max_blocks,
                     ess_threshold, force_threshold, command,
-                    tersoff_file, kim_model, quiet, energy0, restart, resume, nwork):
+                    tersoff_file, kim_model, quiet, energy0, recompute_e0, resume, nwork):
     """Run the fit → generate → reweight canonical sampler on FNAME."""
     if not math.isfinite(temp) or temp <= 0:
         print(f'Invalid temperature {temp}. Use a finite value above 0 K.')
@@ -490,18 +490,14 @@ def hecss_canonical(fname, workdir, temp, calc, dfset, cutoff, n_train, nsamples
     workdir = Path(workdir)
     workdir.mkdir(parents=True, exist_ok=True)
     src_path = Path(fname)
-    energy0_from_restart = None
+    energy0_from_sc = None
     if calc == 'VASP':
-        # If restart flag is set, read from supercell directory (src_path.parent)
-        # Otherwise start fresh in workdir
-        if restart:
-            calculator = Vasp(label='hecss', directory=src_path.parent, restart=True)
-            cryst = ase.Atoms(calculator.atoms)
-            energy0_from_restart = calculator.get_potential_energy()
-            calculator.set(directory=workdir)
-        else:
-            calculator = Vasp(label='hecss', directory=workdir, restart=False)
-            cryst = ase.io.read(fname)
+        # Read the canonical supercell setup from the structure directory.
+        calculator = Vasp(label='hecss', directory=src_path.parent, restart=True)
+        cryst = ase.Atoms(calculator.atoms)
+        # E0 is taken from the complete `sc` calculation by default.
+        energy0_from_sc = calculator.get_potential_energy()
+        calculator.set(directory=workdir)
         command = Path(command)
         calculator.set(command=f'{shlex.quote(str(command.absolute()))} hecss')
         calculator.set(nsw=0)
@@ -531,6 +527,17 @@ def hecss_canonical(fname, workdir, temp, calc, dfset, cutoff, n_train, nsamples
     except ValueError:
         cutoff_val = float(cutoff)
 
+    # E0: explicit --energy0 wins; --recompute-e0 forces step 0; on --resume the checkpoint's
+    # energy0 is used; otherwise E0 read from `sc`.
+    if energy0 is not None:
+        energy0_effective = energy0
+    elif recompute_e0:
+        energy0_effective = None
+    elif resume:
+        energy0_effective = None
+    else:
+        energy0_effective = energy0_from_sc
+
     if resume:
         from hecss.pipeline import resume_from_checkpoint
         result = resume_from_checkpoint(
@@ -547,7 +554,7 @@ def hecss_canonical(fname, workdir, temp, calc, dfset, cutoff, n_train, nsamples
             directory=str(workdir),
             output=str(workdir / dfset),
             verbose=not quiet,
-            energy0=energy0 if energy0 is not None else energy0_from_restart,
+            energy0=energy0_effective,
             nwork=nwork,
         )
     else:
@@ -561,7 +568,7 @@ def hecss_canonical(fname, workdir, temp, calc, dfset, cutoff, n_train, nsamples
             force_threshold=force_threshold if force_threshold is not None else 0.3,
             directory=str(workdir), output=str(workdir / dfset),
             verbose=not quiet,
-            energy0=energy0 if energy0 is not None else energy0_from_restart,
+            energy0=energy0_effective,
             nwork=nwork,
         )
     print(f'Canonical run: ESS={result["ess"]:.2f}, '

@@ -38,12 +38,12 @@ Options:
   --kim-model TEXT                OpenKIM model ID (required for KIM
                                   calculator).
   -q, --quiet                     Suppress progress output.
-  --energy0 FLOAT                 Reference energy E0 (eV/cell) to skip E0
-                                  calculation. If not provided, computed via
-                                  single-point DFT.
-  --restart                       Use the converged energy of an existing VASP
-                                  calculation in the supercell directory as E0,
-                                  skipping the reference DFT run.
+  --energy0 FLOAT                 Reference energy E0 (eV/cell); overrides E0
+                                  read from the complete `sc` calculation. If
+                                  not provided, E0 is taken from `sc`.
+  -R, --recompute-e0              Recompute E0 (step 0) instead of using the
+                                  converged energy from the complete `sc`
+                                  calculation.
   --resume PATH                   Resume from checkpoint file (.npz) to continue
                                   adaptive refinement.
   -V, --version                   Show the version and exit.

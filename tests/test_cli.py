@@ -281,7 +281,7 @@ def test_dfset_header_is_written(monkeypatch, tmp_path):
     assert "T=300.0" in comments
 
 
-def test_canonical_restart_uses_existing_energy_as_e0(monkeypatch, tmp_path):
+def test_canonical_uses_e0_from_sc_by_default(monkeypatch, tmp_path):
     from hecss import cli
 
     captured = {}
@@ -306,7 +306,7 @@ def test_canonical_restart_uses_existing_energy_as_e0(monkeypatch, tmp_path):
     monkeypatch.setattr("hecss.pipeline.run", fake_run)
     structure = tmp_path / "CONTCAR"
     write(structure, bulk("Cu"))
-    args = ["--restart", "-W", str(tmp_path / "WORK"), "-N", "1", str(structure)]
+    args = ["-W", str(tmp_path / "WORK"), "-N", "1", str(structure)]
 
     result = CliRunner().invoke(hecss_canonical, args)
     assert result.exit_code == 0, result.output
@@ -315,6 +315,54 @@ def test_canonical_restart_uses_existing_energy_as_e0(monkeypatch, tmp_path):
     result = CliRunner().invoke(hecss_canonical, args + ["--energy0", "-10"])
     assert result.exit_code == 0, result.output
     assert captured["energy0"] == -10.0
+
+
+def test_canonical_vasp_restarts_from_structure_directory(monkeypatch, tmp_path):
+    from hecss import cli
+
+    captured = {}
+
+    class FakeVasp:
+        def __init__(self, **kwargs):
+            captured["init"] = kwargs
+            self.atoms = bulk("Cu")
+
+        def get_potential_energy(self):
+            return -10.0
+
+        def set(self, **kwargs):
+            captured.setdefault("set", []).append(kwargs)
+
+    def fake_run(cryst, calculator, temperature, **kwargs):
+        captured.update(kwargs)
+        return {"ess": 1.0, "force_residual": 0.0,
+                "evaluations": 1, "output": "DFSET.dat"}
+
+    monkeypatch.setattr(cli, "Vasp", FakeVasp)
+    monkeypatch.setattr("hecss.pipeline.run", fake_run)
+    structure = tmp_path / "sc" / "CONTCAR"
+    structure.parent.mkdir()
+    write(structure, bulk("Cu"))
+
+    result = CliRunner().invoke(
+        hecss_canonical,
+        ["-W", str(tmp_path / "calc"), "-N", "1", str(structure)],
+    )
+
+    assert result.exit_code == 0, result.output
+    assert captured["init"]["restart"] is True
+    assert captured["init"]["directory"] == structure.parent
+    assert captured["energy0"] == -10.0
+    assert {"directory": tmp_path / "calc"} in captured["set"]
+    assert {"nsw": 0} in captured["set"]
+
+    # step-0 recompute is optional via --recompute-e0 / -R
+    result = CliRunner().invoke(
+        hecss_canonical,
+        ["-W", str(tmp_path / "calc"), "-N", "1", "-R", str(structure)],
+    )
+    assert result.exit_code == 0, result.output
+    assert captured["energy0"] is None
 
 
 def test_canonical_cutoff_parses_shells_and_angstrom(monkeypatch, tmp_path):

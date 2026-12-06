@@ -68,19 +68,22 @@ The result dict contains `phi`, `force_constants`, `dataset`, `weights`, `ess`,
 | `--max-blocks` | `10` | additional adaptive blocks |
 | `--ess-threshold` | `0.5` | stop when ESS is at least this fraction |
 | `--force-threshold` | `0.3` | stop when the relative force residual is below this |
-| `--energy0` | computed | reference cell energy in eV; skips the E₀ calculation |
-| `--restart` | off | take E₀ from an existing VASP calculation in the structure directory |
+| `--energy0` | E₀ from `sc` | reference cell energy in eV; overrides E₀ read from `sc`; skips the E₀ calculation |
+| `--recompute-e0`, `-R` | off | recompute E₀ (step 0) instead of taking E₀ from the complete `sc` calculation |
 | `--resume` | none | continue from a `.npz` checkpoint |
 | `-q/--quiet` | off | suppress progress output |
 | `-V`, `-h` | | version, help |
 
-An explicit `--energy0` takes precedence over `--restart`. VASP settings
-(setups, smearing, convergence) belong in the wrapper script.
+An explicit `--energy0` takes precedence over `--recompute-e0`. For VASP,
+the complete `sc` calculation is always read and E₀ is taken from it by
+default; `--recompute-e0`/`-R` recomputes E₀ instead. VASP settings (setups,
+smearing, convergence) belong in the wrapper script.
 
 ## How the pipeline works
 
-1. **Reference energy**: one single-point calculation of the undistorted cell,
-   unless `energy0` is supplied.
+1. **Reference energy**: E₀ is read from the complete `sc` calculation by
+   default; `--recompute-e0`/`-R` falls back to one single-point calculation
+   of the undistorted cell; `--energy0`/`energy0` supplies it explicitly.
 2. **On-site bootstrap**: one configuration drawn with a fixed width
    (`BOOTSTRAP_SIGMA = 0.015` Å) is evaluated and fitted without the acoustic
    sum rule. It only sets displacement amplitudes.
@@ -143,7 +146,8 @@ hecss_canonical FNAME -W WORK -C VASP -c ./run-calc \
 `FNAME` is still required because the checkpoint stores only the atom count,
 not the structure. `--max-blocks` here means **additional** adaptive blocks.
 `-N` is optional: without it the checkpoint's `n_eval` is used. `--energy0`
-or `--restart` on this call replaces the stored E₀. The generator state is
+on this call replaces the stored E₀; `--recompute-e0`/`-R` has no effect on
+resume. The generator state is
 restored, so a fixed-seed resume continues the random stream; checkpoints
 written before that state was saved warn and fall back to re-seeding, which
 can repeat already evaluated proposals. Outputs are rewritten and a new

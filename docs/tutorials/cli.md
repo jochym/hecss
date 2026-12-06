@@ -186,8 +186,9 @@ hecss_canonical FNAME -T 300 -W WORK -N 10 --cutoff 3 -C VASP -c ./run-calc -s 6
   inputs give identical `DFSET.dat` for any `nwork`. VASP runs may still vary
   (`EDIFF`, `NPAR`, k-points, wrapper); tighten those for reproducibility.
 - `--weight-policy` `canonical`(default)/`coverage`/`canonical-last`;
-  `--tau`; `--dft-budget`; `--energy0 E0` (skip E₀ DFT);
-  `--restart` (use converged energy of existing VASP calculation as E0).
+  `--tau`; `--dft-budget`; `--energy0 E0` (override E₀; no E₀ DFT);
+  `--recompute-e0`/`-R` (recompute E₀ step 0 instead of taking E₀ from `sc`).
+  VASP reads the complete `sc` calculation and takes E₀ from it by default.
 - Adaptive-refinement knobs: `--max-blocks` (10), `--ess-threshold` (0.5),
   `--force-threshold` (0.3). `max_blocks` counts **additional adaptive
   blocks** — a fresh run also takes one production batch, and a resume adds
@@ -238,9 +239,9 @@ resume_from_checkpoint(
 - `-N/--nsamples` is unset by default: without it the checkpoint's `n_eval`
   is used. Passing `-s` explicitly overrides the stored seed; if the
   original run had no seed, exact reproduction is impossible.
-- `--energy0` and `--restart` are honoured on resume: an E0 supplied here
-  replaces the stored one and shifts the energies written to the DFSET.
-  `--restart` (converged VASP energy) and `--resume` (checkpoint) are
-  independent; an explicit `--energy0` wins over `--restart`. Stage 4 then
-  Stage 5 are re-run.
+- `--energy0` is honoured on resume: an E0 supplied here replaces the stored
+  one and shifts the energies written to the DFSET; an explicit `--energy0`
+  wins. On `--resume`, E₀ is taken from the checkpoint; `--recompute-e0`/`-R`
+  has no effect (`resume_from_checkpoint` has no E₀ reference step), and E₀
+  from `sc` is not re-applied. Stage 4 then Stage 5 are re-run.
 - Background notes: [Canonical configuration sampler](../background.md#canonical-configuration-sampler-fit-generate-reweight).
