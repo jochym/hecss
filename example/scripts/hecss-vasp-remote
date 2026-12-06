@@ -13,12 +13,12 @@ Environment variables:
   HECSS_VASP_REMOTE_BASE       staging directory on that host (required)
   HECSS_VASP_REMOTE_RUN        command executed in the staged directory
                                (required, used verbatim)
+  HECSS_VASP_REMOTE_RUN_ARGS   arguments appended to that command
+  HECSS_VASP_REMOTE_TIMEOUT    ssh/copy timeout and limit for waiting on results
   HECSS_VASP_REMOTE_POTCAR     local POTCAR copied into task directories
   HECSS_VASP_REMOTE_INPUT_DIR  local directory of extra inputs, e.g. KPOINTS
   HECSS_VASP_REMOTE_INPUTS     comma-separated input globs (default below)
   HECSS_VASP_REMOTE_TRANSFER   rsync (default) or scp
-  HECSS_VASP_REMOTE_TIMEOUT    ssh/copy/command timeout in seconds
-
 On failure the remote directory is kept and its path is printed; whatever was
 produced there is still synced back for diagnosis.
 """
@@ -35,6 +35,7 @@ TIMEOUT = int(os.environ.get("HECSS_VASP_REMOTE_TIMEOUT", "3600"))
 HOST = os.environ.get("HECSS_VASP_REMOTE_HOST")
 BASE = os.environ.get("HECSS_VASP_REMOTE_BASE")
 RUN = os.environ.get("HECSS_VASP_REMOTE_RUN")
+RUN_ARGS = os.environ.get("HECSS_VASP_REMOTE_RUN_ARGS", "")
 EXTRA_INPUTS = os.environ.get("HECSS_VASP_REMOTE_INPUT_DIR")
 TRANSFER = os.environ.get("HECSS_VASP_REMOTE_TRANSFER", "rsync")
 INPUTS = [p.strip() for p in os.environ.get(
@@ -58,6 +59,12 @@ def local(args):
 
 def remote(command):
     return local(SSH + [HOST, command])
+
+
+def remote_has(path):
+    check = subprocess.run(SSH + [HOST, f"test -f {shlex.quote(str(path))}"],
+                           timeout=TIMEOUT, capture_output=True)
+    return check.returncode == 0
 
 
 def upload(source, destination):
@@ -91,9 +98,10 @@ def add_extra_inputs(workdir, source):
     return copied
 
 
-def execute_command(remote_dir, run):
-    """The single remote command: run the prepared script in the staged dir."""
-    return f"cd {shlex.quote(str(remote_dir))} && {run}"
+def execute_command(remote_dir, run, args=""):
+    """Run the prepared command, with optional arguments, in the staged dir."""
+    command = f"cd {shlex.quote(str(remote_dir))} && {run}"
+    return f"{command} {args}".rstrip() if args else command
 
 
 def main():
@@ -130,9 +138,17 @@ def main():
         if "INCAR" not in uploaded or "POSCAR" not in uploaded:
             fail("INCAR and POSCAR must exist in the task directory")
 
-        remote(execute_command(Path(remote_dir), RUN))
+        remote(execute_command(Path(remote_dir), RUN, RUN_ARGS))
+        deadline = time.monotonic() + TIMEOUT
+        while not remote_has(Path(remote_dir) / "vasprun.xml"):
+            if time.monotonic() >= deadline:
+                raise TimeoutError(
+                    f"vasprun.xml did not appear in {remote_dir} within {TIMEOUT}s"
+                )
+            time.sleep(5)
         succeeded = True
-    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired,
+            TimeoutError) as exc:
         print(f"hecss-vasp-remote: remote step failed: {exc}", file=sys.stderr)
         if exc.stderr:
             print(exc.stderr, file=sys.stderr)

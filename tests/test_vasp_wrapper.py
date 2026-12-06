@@ -25,6 +25,16 @@ def test_prepared_command_runs_in_the_staged_directory():
     assert command == "cd '/scratch/a b' && /scratch/me/bin/run-vasp"
 
 
+def test_prepared_command_accepts_arguments_and_sbatcher_wait():
+    module = load_wrapper()
+    command = module.execute_command(
+        Path("/scratch/job"), "/usr/local/bin/run-vasp6",
+        "-q blade2,blade1 -- -W",
+    )
+    assert command == ("cd /scratch/job && /usr/local/bin/run-vasp6 "
+                       "-q blade2,blade1 -- -W")
+
+
 def test_rsync_is_the_default_transfer(monkeypatch):
     monkeypatch.delenv("HECSS_VASP_REMOTE_TRANSFER", raising=False)
     module = load_wrapper()

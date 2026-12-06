@@ -35,6 +35,8 @@ SSH and the copy tool are invoked non-interactively (`BatchMode=yes`,
 | `HECSS_VASP_REMOTE_HOST` | ssh alias of the submission host | required |
 | `HECSS_VASP_REMOTE_BASE` | existing staging directory on that host | required |
 | `HECSS_VASP_REMOTE_RUN` | command to execute in the staged directory | required |
+| `HECSS_VASP_REMOTE_RUN_ARGS` | arguments appended to that command | none |
+| `HECSS_VASP_REMOTE_TIMEOUT` | timeout for ssh, copy and waiting for results | `3600` |
 | `HECSS_VASP_REMOTE_POTCAR` | local POTCAR copied into each task directory | none |
 | `HECSS_VASP_REMOTE_INPUT_DIR` | local directory of extra inputs, e.g. KPOINTS | none |
 | `HECSS_VASP_REMOTE_INPUTS` | comma-separated input globs to upload | `INCAR,POSCAR,KPOINTS,POTCAR,WAVECAR,CHGCAR` |
@@ -45,13 +47,18 @@ SSH and the copy tool are invoked non-interactively (`BatchMode=yes`,
 Use an absolute path if the prepared script is not on `PATH`:
 
 ```bash
-export HECSS_VASP_REMOTE_HOST=cluster
-export HECSS_VASP_REMOTE_BASE=/scratch/me/hecss
-export HECSS_VASP_REMOTE_RUN=/scratch/me/bin/run-vasp
+export HECSS_VASP_REMOTE_HOST=sci
+export HECSS_VASP_REMOTE_BASE=/scratch/jochym/hecss
+export HECSS_VASP_REMOTE_RUN=/usr/local/bin/run-vasp6
+export HECSS_VASP_REMOTE_RUN_ARGS="-q blade2,blade1 -- -W"
 ```
 
-The command must block until VASP finishes. The wrapper checks its exit status
-and requires a resulting `vasprun.xml` before reporting success.
+`HECSS_VASP_REMOTE_RUN_ARGS` is appended verbatim, so options such as
+`-n`, `-N` or `-q` can be passed without editing the remote script. The
+trailing `-- -W` passes `-W` to `sbatch`, making the submission block until
+the job ends. The wrapper also polls the staged directory for `vasprun.xml`
+until it appears or `HECSS_VASP_REMOTE_TIMEOUT` seconds elapse, so an
+asynchronous submit command still works.
 
 The canonical sampler creates a fresh directory for every DFT task, so set
 `HECSS_VASP_REMOTE_POTCAR` to a local POTCAR. ASE writes KPOINTS only when the
