@@ -51,8 +51,8 @@ work is done. Items marked "on request" are deliberately deferred.
 
 - [x] Keep the `v0.6.0` tag at `ec2d520`, before the review fixes. Retagging is
       a release action for a later decision.
-- [x] Keep docs deployment on `devel` only; no auto-publishing from branches
-      or tags.
+- [x] Publish stable docs from `master` at the site root and development docs
+      from `devel` under `/devel/`; no other branch or tag publishes docs.
 - [x] Keep the current ASAP CI skip behaviour.
 - [x] Python metadata aligned: `requires-python = ">=3.11"` and classifiers
       3.11-3.13 (CI runs 3.11).

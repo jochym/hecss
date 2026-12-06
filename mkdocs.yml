@@ -21,6 +21,9 @@ plugins:
 
 nav:
   - Home: index.md
+  - Documentation versions:
+      - Stable (master): https://jochym.github.io/hecss/
+      - Development (devel): https://jochym.github.io/hecss/devel/
   - Background: background.md
   - Tutorials:
       - LAMMPS: tutorials/lammps.md
