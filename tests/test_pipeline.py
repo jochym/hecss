@@ -185,6 +185,49 @@ def test_adaptive_blocks_use_unique_ids(tmp_path):
     assert counts == {0: 2, 1: 2, 2: 2, 3: 2, 4: 2}
 
 
+def test_dft_budget_stops_adaptive_blocks(tmp_path):
+    from ase.build import bulk
+    from ase.calculators.emt import EMT
+
+    cryst = bulk('Cu', 'fcc', a=3.6, cubic=True).repeat((2, 2, 2))
+    result = run(cryst, EMT, 300.0, cutoff=3.0, n_train=1, n_eval=2,
+                 seed=1, dft_budget=5, max_blocks=3,
+                 ess_threshold=1e9, force_threshold=-1.0,
+                 output=str(tmp_path / 'Budget.dat'), verbose=False)
+    assert result['evaluations'] == 5
+    blocks = np.load(result['checkpoint_output'], allow_pickle=True)['dataset_block']
+    assert set(np.unique(blocks)) == {0, 1}
+
+
+def test_nwork_does_not_change_results(tmp_path):
+    from ase.build import bulk
+    from ase.calculators.emt import EMT
+
+    cryst = bulk('Cu', 'fcc', a=3.6, cubic=True).repeat((2, 2, 2))
+    outputs = []
+    for nwork, name in ((1, 'serial.dat'), (2, 'parallel.dat')):
+        result = run(cryst, EMT, 300.0, cutoff=3.0, n_train=1, n_eval=3,
+                     seed=7, nwork=nwork, max_blocks=0,
+                     output=str(tmp_path / name), verbose=False)
+        outputs.append((result['weights'], np.loadtxt(tmp_path / name)))
+    assert np.allclose(outputs[0][0], outputs[1][0])
+    assert np.array_equal(outputs[0][1], outputs[1][1])
+
+
+def test_provided_energy0_is_counted_once(tmp_path):
+    from ase.build import bulk
+    from ase.calculators.emt import EMT
+
+    cryst = bulk('Cu', 'fcc', a=3.6, cubic=True).repeat((2, 2, 2))
+    result = run(cryst, EMT, 300.0, cutoff=3.0, n_train=1, n_eval=2,
+                 seed=1, energy0=-100.0, max_blocks=0,
+                 output=str(tmp_path / 'E0.dat'), verbose=False)
+    assert result['energy0'] == -100.0
+    assert result['evaluations'] == 1 + 1 + 1 + 2  # E0, bootstrap, train, production
+    configs = load_dfset(result['raw_output'])
+    assert [c[1] for c in configs] == list(range(1, 1 + len(configs)))
+
+
 def test_resume_advances_rng_stream(resume_case):
     from hecss.pipeline import resume_from_checkpoint
 

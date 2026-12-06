@@ -317,6 +317,25 @@ def test_canonical_restart_uses_existing_energy_as_e0(monkeypatch, tmp_path):
     assert captured["energy0"] == -10.0
 
 
+def test_canonical_cutoff_parses_shells_and_angstrom(monkeypatch, tmp_path):
+    captured = []
+
+    def fake_run(cryst, calculator, temperature, **kwargs):
+        captured.append(kwargs['cutoff'])
+        return {"ess": 1.0, "force_residual": 0.0,
+                "evaluations": 1, "output": "DFSET.dat"}
+
+    monkeypatch.setattr("hecss.pipeline.run", fake_run)
+    structure = tmp_path / "CONTCAR"
+    write(structure, bulk("Cu"))
+    runner = CliRunner()
+    for value in ("3", "2.5"):
+        result = runner.invoke(hecss_canonical, [str(structure), "-C", "EMT",
+                                                 "--cutoff", value])
+        assert result.exit_code == 0, result.output
+    assert captured == [3, 2.5]
+
+
 def test_canonical_resume_keeps_checkpoint_batch_size(monkeypatch, tmp_path):
     captured = {}
 
