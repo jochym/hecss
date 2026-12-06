@@ -30,7 +30,7 @@ result = run(
     ase.io.read("sc/CONTCAR"), calculator, 300.0,  # ASE calculator or factory
     cutoff=3.0, n_train=2, n_eval=10, n_out=None,
     seed=666, weight_policy="canonical", tau=1.0,
-    dft_budget=None, max_blocks=10, ess_threshold=0.5, force_threshold=0.3,
+    dft_budget=None, max_blocks=0, ess_threshold=0.5, force_threshold=0.3,
     directory="WORK", output="WORK/DFSET.dat", verbose=True,
     energy0=None, nwork=1,
 )
@@ -57,15 +57,15 @@ The result dict contains `phi`, `force_constants`, `dataset`, `weights`, `ess`,
 | `--tersoff-file`, `--kim-model` | empty | required by the corresponding calculator |
 | `-d/--dfset` | `DFSET.dat` | output name inside `WORK` |
 | `--cutoff` | `2` | integer shells or float Å (see above) |
-| `--n-train` | `2` | temperature-scaled bootstrap batch |
-| `-N/--nsamples` | unset | DFT-evaluated batch (10 for a fresh run; checkpoint value on resume) |
-| `--n-out` | all candidates | output ensemble size |
+| `--n-train` | `2` | training samples in block 0 (`1 + n_train` records) |
+| `-N/--nsamples/--n-eval` | unset | target total production samples; on resume, adds missing samples up to this target |
+| `--n-out/--ensemble-size` | all candidates | entries in `DFSET.dat`; does not change `DFSET_raw.dat` |
 | `-s/--seed` | `None` | random seed |
 | `-k/--nwork` | `1` | parallel DFT workers |
 | `--weight-policy` | `canonical` | `canonical`, `coverage`, `canonical-last` |
 | `--tau` | `1.0` | tempering factor for `coverage` (must be finite and > 0) |
 | `--dft-budget` | unlimited | maximum number of DFT evaluations |
-| `--max-blocks` | `10` | additional adaptive blocks |
+| `-A/--max-ablocks` | `0` | additional adaptive blocks only; aliases: `--max-blocks`, `--max-adaptive-blocks` |
 | `--ess-threshold` | `0.5` | stop when ESS is at least this fraction |
 | `--force-threshold` | `0.3` | stop when the relative force residual is below this |
 | `--energy0` | E₀ from `sc` | reference cell energy in eV; overrides E₀ read from `sc`; skips the E₀ calculation |
@@ -125,9 +125,15 @@ fixed seed for reproducible weights.
 
 - `WORK/DFSET.dat` — `n_out` entries with integer multiplicities; energies
   are `(E_DFT − E₀)/nat` in eV/atom.
-- `WORK/DFSET_raw.dat` — every unique DFT evaluation once.
+- `WORK/DFSET_raw.dat` — every accumulated sample once. It includes
+  bootstrap, training, production and adaptive samples, so its length is
+  not equal to `n_eval` or `n_out`. Each completed DFT batch is appended
+  immediately, so a later failure does not discard expensive results. The file
+  is never truncated or overwritten; appending to an existing file is warned
+  about because reruns can duplicate samples.
 - `WORK/DFSET.npz` — checkpoint with Φ, the accumulated dataset, all run
-  settings, the DFT task counter and the generator state.
+  settings, the DFT task counter and the generator state. `n_eval` records
+  the actual production-block count after the call.
 - `WORK/NNNN/` — one calculator directory per DFT task; `-k` uses a thread
   pool and a fresh calculator copy for each task, so results do not depend on
   `nwork` at fixed seed (VASP itself may still vary run to run).
@@ -144,8 +150,10 @@ hecss_canonical FNAME -W WORK -C VASP -c ./run-calc \
 ```
 
 `FNAME` is still required because the checkpoint stores only the atom count,
-not the structure. `--max-blocks` here means **additional** adaptive blocks.
-`-N` is optional: without it the checkpoint's `n_eval` is used. `--energy0`
+not the structure. `-A/--max-ablocks` here means **additional** adaptive blocks; `0` disables them by default.
+`-N/--n-eval` is the target total production-block count: without it the
+checkpoint's actual `n_eval` is used; with a larger value, the missing
+production samples are added before adaptive refinement. `--energy0`
 on this call replaces the stored E₀; `--recompute-e0`/`-R` has no effect on
 resume. The generator state is
 restored, so a fixed-seed resume continues the random stream; checkpoints

@@ -8,7 +8,7 @@ from ase.calculators.calculator import Calculator, all_changes
 
 from hecss.alm import fit
 from hecss.pipeline import _force_residual, run
-from hecss.util import get_dfset_len, load_dfset
+from hecss.util import get_dfset_len, load_dfset, write_dfset
 
 EXAMPLE = "example/VASP_3C-SiC_calculated/2x2x2"
 
@@ -129,6 +129,41 @@ def test_resume_continues_block_numbering(resume_case):
     assert new == old + 3
 
 
+def test_raw_dfset_is_append_only_and_survives_failed_run(monkeypatch, tmp_path, capsys):
+    from ase.build import bulk
+
+    from hecss import pipeline
+
+    cryst = bulk("Cu", "fcc", a=3.6, cubic=True)
+    calls = []
+
+    def fake_evaluate(cryst, displacements, calculator, **kwargs):
+        calls.append(1)
+        if len(calls) == 3:
+            raise RuntimeError("stop")
+        n = len(displacements)
+        return np.zeros(n), np.zeros((n, len(cryst), 3))
+
+    def fake_fit(*args, **kwargs):
+        matrix = np.eye(3 * len(cryst))
+        return matrix, matrix
+
+    monkeypatch.setattr(pipeline, "evaluate", fake_evaluate)
+    monkeypatch.setattr(pipeline, "fit", fake_fit)
+    output = tmp_path / "CRASH.dat"
+    raw = output.with_stem("CRASH_raw")
+    zeros = np.zeros((len(cryst), 3))
+    write_dfset(raw, (0, 0, zeros, zeros, 0.0), comment="existing")
+
+    with pytest.raises(RuntimeError, match="stop"):
+        pipeline.run(cryst, lambda: None, 300.0, n_train=1, n_eval=1,
+                     max_blocks=0, output=str(output), verbose=True)
+
+    assert get_dfset_len(str(raw)) == 2
+    assert "existing" in raw.read_text()
+    assert "Appending to existing DFSET_raw" in capsys.readouterr().out
+
+
 def test_resume_honours_budget_override(resume_case):
     from hecss.pipeline import resume_from_checkpoint
 
@@ -137,6 +172,22 @@ def test_resume_honours_budget_override(resume_case):
                                      max_blocks=0, output=str(path / 'BD.dat'), verbose=False)
     data = np.load(resumed['checkpoint_output'], allow_pickle=True)
     assert int(data['dft_budget']) == 100
+
+
+def test_resume_tops_up_production_to_target(resume_case):
+    from hecss.pipeline import resume_from_checkpoint
+
+    cryst, calculator, _, checkpoint, path = resume_case
+    old = np.load(checkpoint, allow_pickle=True)
+    old_count = len(old['dataset_e'])
+    old_task_counter = int(old['task_counter'])
+    old_production = int(np.sum(old['dataset_block'] == 1))
+    resumed = resume_from_checkpoint(checkpoint, calculator, cryst=cryst, n_eval=old_production + 2,
+                                     max_blocks=0, output=str(path / 'TOP.dat'), verbose=False)
+    assert len(load_dfset(resumed['raw_output'])) == old_count + 2
+    new = np.load(resumed['checkpoint_output'], allow_pickle=True)
+    assert int(new['task_counter']) == old_task_counter + 2
+    assert int(new['n_eval']) == old_production + 2
 
 
 def test_resume_default_output_path(resume_case, monkeypatch):

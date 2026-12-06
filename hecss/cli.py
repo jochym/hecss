@@ -446,10 +446,12 @@ def plot_bands( bands, output, x, sixel, width, height, label, nodecor):
               help='Calculator: VASP, EMT, Tersoff, or KIM (OpenKIM).')
 @click.option('-d', '--dfset', default='DFSET.dat', help='Output DFSET file name.')
 @click.option('--cutoff', default='2', help='Interaction cutoff: integer = coordination shells, float = Angstrom. Default: 2 (first two shells).')
-@click.option('--n-train', default=2, type=int, help='Temperature-scaled bootstrap batch size.')
-@click.option('-N', '--nsamples', default=None, type=int,
-              help='DFT-evaluated ensemble batch size (default: 10, or checkpoint value on resume).')
-@click.option('--n-out', default=None, type=int, help='Output ensemble size (default: evaluate all).')
+@click.option('--n-train', default=2, type=int,
+              help='Training samples in block 0; production samples are controlled by -N/--n-eval.')
+@click.option('-N', '--nsamples', '--n-eval', 'nsamples', default=None, type=int,
+              help='Target total production samples; on resume, adds missing samples up to this target.')
+@click.option('--n-out', '--ensemble-size', 'n_out', default=None, type=int,
+              help='Number of reweighted entries in DFSET.dat; does not change DFSET_raw.dat.')
 @click.option('-k', '--nwork', default=1, type=int, help='Number of parallel workers for DFT evaluations (default: 1).')
 @click.option('-s', '--seed', default=None, type=int, help='Random seed.')
 @click.option('--weight-policy', default='canonical',
@@ -457,8 +459,9 @@ def plot_bands( bands, output, x, sixel, width, height, label, nodecor):
               help='Ensemble weighting policy.')
 @click.option('--tau', default=1.0, type=float, help='Tempering factor for the coverage policy.')
 @click.option('--dft-budget', default=None, type=int, help='Maximum number of DFT evaluations.')
-@click.option('--max-blocks', default=None, type=int,
-              help='Max adaptive blocks (default: 10 / checkpoint; on resume, additional blocks for this call).')
+@click.option('-A', '--max-ablocks', '--max-blocks', '--max-adaptive-blocks', 'max_blocks',
+              default=0, type=int,
+              help='Additional adaptive blocks only; default 0. Production top-up is controlled by -N.')
 @click.option('--ess-threshold', default=None, type=float, help='ESS stopping threshold (default: 0.5 / checkpoint).')
 @click.option('--force-threshold', default=None, type=float, help='Force-residual stopping threshold (default: 0.3 / checkpoint).')
 @click.option('-c', '--command', default='./run-calc', help='Command to run VASP.')
@@ -480,7 +483,12 @@ def hecss_canonical(fname, workdir, temp, calc, dfset, cutoff, n_train, nsamples
                     n_out, seed, weight_policy, tau, dft_budget, max_blocks,
                     ess_threshold, force_threshold, command,
                     tersoff_file, kim_model, quiet, energy0, recompute_e0, resume, nwork):
-    """Run the fit → generate → reweight canonical sampler on FNAME."""
+    """Run the fit → generate → reweight canonical sampler on FNAME.
+
+    DFSET_raw.dat is append-only: completed DFT batches are written
+    immediately, and an existing file is never truncated. Appending warns
+    because reruns can duplicate samples.
+    """
     if not math.isfinite(temp) or temp <= 0:
         print(f'Invalid temperature {temp}. Use a finite value above 0 K.')
         return
@@ -563,7 +571,7 @@ def hecss_canonical(fname, workdir, temp, calc, dfset, cutoff, n_train, nsamples
             cutoff=cutoff_val, n_train=n_train,
             n_eval=nsamples if nsamples is not None else 10, n_out=n_out,
             seed=seed, weight_policy=weight_policy, tau=tau, dft_budget=dft_budget,
-            max_blocks=max_blocks if max_blocks is not None else 10,
+            max_blocks=0 if max_blocks is None else max_blocks,
             ess_threshold=ess_threshold if ess_threshold is not None else 0.5,
             force_threshold=force_threshold if force_threshold is not None else 0.3,
             directory=str(workdir), output=str(workdir / dfset),

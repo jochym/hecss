@@ -365,6 +365,35 @@ def test_canonical_vasp_restarts_from_structure_directory(monkeypatch, tmp_path)
     assert captured["energy0"] is None
 
 
+def test_canonical_help_uses_clear_option_names():
+    result = CliRunner().invoke(hecss_canonical, ["--help"])
+    assert result.exit_code == 0
+    for name in ("--n-eval", "--ensemble-size", "-A", "--max-ablocks"):
+        assert name in result.output
+    assert "Target total production samples" in result.output
+
+
+def test_canonical_defaults_to_no_adaptive_blocks(monkeypatch, tmp_path):
+    from hecss import cli
+
+    captured = {}
+
+    def fake_run(cryst, calculator, temperature, **kwargs):
+        captured.update(kwargs)
+        return {"ess": 1.0, "force_residual": 0.0,
+                "evaluations": 1, "output": "DFSET.dat"}
+
+    monkeypatch.setattr("hecss.pipeline.run", fake_run)
+    structure = tmp_path / "CONTCAR"
+    write(structure, bulk("Cu"))
+
+    result = CliRunner().invoke(
+        hecss_canonical, [str(structure), "-C", "EMT", "-N", "1"]
+    )
+    assert result.exit_code == 0, result.output
+    assert captured["max_blocks"] == 0
+
+
 def test_canonical_cutoff_parses_shells_and_angstrom(monkeypatch, tmp_path):
     captured = []
 

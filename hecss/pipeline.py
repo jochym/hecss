@@ -10,7 +10,7 @@ from hecss.alm import fit
 from hecss.evaluate import evaluate
 from hecss.generator import clipped_count, log_proposal_density, sample
 from hecss.reweight import accumulate, systematic_resample, weights
-from hecss.util import write_dfset
+from hecss.util import get_dfset_len, write_dfset
 
 __all__ = ["run", "resume_from_checkpoint"]
 
@@ -30,6 +30,21 @@ def _force_residual(dataset, phi):
         denominator, np.finfo(float).tiny
     )
     return float(np.mean(relative))
+
+
+def _append_raw_dataset(path, dataset, energy0, nat, comment, start=0):
+    number = start
+    for record in dataset:
+        for u, f, e, task_id in zip(record["u"], record["f"], record["energy"],
+                                    record["task_ids"]):
+            write_dfset(
+                path,
+                (number, int(task_id), u.reshape(nat, 3), f.reshape(nat, 3),
+                 (e - energy0) / nat),
+                comment=comment,
+            )
+            number += 1
+    return number
 
 
 class ProgressReporter:
@@ -91,7 +106,7 @@ def run(
     weight_policy="canonical",
     tau=1.0,
     dft_budget=None,
-    max_blocks=10,
+    max_blocks=0,
     ess_threshold=0.5,
     force_threshold=0.3,
     directory=None,
@@ -119,8 +134,19 @@ def run(
         f"T={temperature}K, N={len(cryst)} atoms, cutoff={cutoff}, "
         f"n_train={n_train}, n_eval={n_eval}, policy={weight_policy}")
 
+    output_path = Path(output)
+    raw_output = output_path.with_stem(output_path.stem + "_raw")
+    workdir_str = str(directory) if directory else "unknown"
+    raw_comment = f"workdir: {workdir_str}"
+    raw_number = get_dfset_len(raw_output)
+    if raw_number:
+        reporter.warn(
+            f"Appending to existing DFSET_raw ({raw_output}, {raw_number} entries); "
+            "reruns can duplicate samples"
+        )
+
     def evaluate_batch(u, block, energy_model=None, log_q=None):
-        nonlocal used, task_counter
+        nonlocal used, task_counter, raw_number
         n_configs = len(u)
         task_ids = np.arange(task_counter, task_counter + n_configs)
         reporter.info(f"Evaluating {n_configs} configurations (block {block})...")
@@ -129,6 +155,8 @@ def run(
         task_counter += n_configs
         used += n_configs
         accumulate(dataset, u, forces, energies, log_q, energy_model, block=block, task_ids=task_ids)
+        raw_number = _append_raw_dataset(raw_output, dataset[-1:], energy0, nat,
+                                         raw_comment, start=raw_number)
         return energies, forces
 
     reporter.info(f"Work directory: {directory}")
@@ -223,13 +251,11 @@ def run(
     energy_model_ens = np.concatenate([record["energy_model"] for record in dataset])
     block_ens = np.concatenate([np.full(len(record["u"]), record["block"]) for record in dataset])
     task_ids_ens = np.concatenate([record.get("task_ids", np.arange(len(record["u"]))) for record in dataset])
+    production_count = int(np.sum(block_ens == 1))
     selected = np.repeat(np.arange(len(u_ens)), multiplicities)
     
     # Save reweighted DFSET (with multiplicities) - main output
-    output_path = Path(output)
     output_path.write_text("")
-    # Include work directory in comment for traceability
-    workdir_str = str(directory) if directory else "unknown"
     for number, index in enumerate(selected):
         write_dfset(
             output,
@@ -244,22 +270,7 @@ def run(
         )
     reporter.info(f"Reweighted DFSET saved: {output} ({len(selected)} entries)")
 
-    # Save raw DFSET (all unique samples, each once) - for post-processing
-    raw_output = output_path.with_stem(output_path.stem + "_raw")
-    raw_output.write_text("")
-    for number, index in enumerate(range(len(u_ens))):
-        write_dfset(
-            raw_output,
-            (
-                number,
-                int(task_ids_ens[index]),
-                u_ens[index].reshape(nat, 3),
-                f_ens[index].reshape(nat, 3),
-                (e_ens[index] - energy0) / nat,
-            ),
-            comment=f"workdir: {workdir_str}",
-        )
-    reporter.info(f"Raw DFSET saved: {raw_output} ({len(u_ens)} unique entries)")
+    reporter.info(f"Raw DFSET saved incrementally: {raw_output} ({len(u_ens)} unique entries)")
 
     # Save model checkpoint for resuming calculations
     checkpoint_output = output_path.with_suffix(".npz")
@@ -282,7 +293,7 @@ def run(
         dataset_task_ids=task_ids_ens,
         seed=seed,
         n_train=n_train,
-        n_eval=n_eval,
+        n_eval=production_count,
         ess_threshold=ess_threshold,
         force_threshold=force_threshold,
         max_blocks=max_blocks,
@@ -377,7 +388,17 @@ def resume_from_checkpoint(
         Same as :func:`run`.
     """
     output = str(output or "DFSET.dat")
+    output_path = Path(output)
+    raw_output = output_path.with_stem(output_path.stem + "_raw")
+    workdir_str = str(directory) if directory else "unknown"
+    raw_comment = f"workdir: {workdir_str} (resumed)"
     reporter = ProgressReporter(verbose=verbose)
+    raw_number = get_dfset_len(raw_output)
+    if raw_number:
+        reporter.warn(
+            f"Appending to existing DFSET_raw ({raw_output}, {raw_number} entries); "
+            "reruns can duplicate samples"
+        )
 
     data = np.load(checkpoint_path, allow_pickle=True)
 
@@ -395,7 +416,8 @@ def resume_from_checkpoint(
         saved_seed = saved_seed.item() if isinstance(saved_seed, np.ndarray) and saved_seed.ndim == 0 else saved_seed
         seed = int(saved_seed) if saved_seed is not None else None
     n_train = int(data["n_train"])
-    n_eval = int(data["n_eval"]) if n_eval is None else n_eval
+    saved_n_eval = int(data["n_eval"])
+    n_eval = saved_n_eval if n_eval is None else n_eval
     ess_threshold = float(data["ess_threshold"]) if ess_threshold is None else ess_threshold
     force_threshold = float(data["force_threshold"]) if force_threshold is None else force_threshold
     max_blocks = int(data["max_blocks"]) if max_blocks is None else max_blocks
@@ -427,6 +449,11 @@ def resume_from_checkpoint(
             "task_ids": task_ids_ens[i:i+1],
         })
 
+    # Never truncate DFSET_raw. If it is missing, seed it from the checkpoint;
+    # otherwise keep existing entries and append new results as they arrive.
+    if not raw_number:
+        raw_number = _append_raw_dataset(raw_output, dataset, energy0, nat, raw_comment)
+
     # Compute current state
     if cryst is None:
         raise ValueError(
@@ -449,7 +476,7 @@ def resume_from_checkpoint(
     task_counter = int(data["task_counter"]) if "task_counter" in data.files else (int(np.max(block_ens)) + 1 if len(block_ens) > 0 else 0)
 
     def evaluate_batch(u, block, energy_model=None, log_q=None):
-        nonlocal used, task_counter
+        nonlocal used, task_counter, raw_number
         n_configs = len(u)
         task_ids = np.arange(task_counter, task_counter + n_configs)
         energies, forces = evaluate(cryst, u, calculator, directory=directory,
@@ -457,6 +484,8 @@ def resume_from_checkpoint(
         task_counter += n_configs
         used += n_configs
         accumulate(dataset, u, forces, energies, log_q, energy_model, block=block, task_ids=task_ids)
+        raw_number = _append_raw_dataset(raw_output, dataset[-1:], energy0, nat,
+                                         raw_comment, start=raw_number)
         return energies, forces
 
     # Recompute weights and state
@@ -474,6 +503,19 @@ def resume_from_checkpoint(
     # Continue Stage 4: Adaptive refinement (same as run() but starting from Stage 4)
     block = int(np.max(block_ens)) + 1 if len(block_ens) > 0 else 0
     adaptive_blocks = 0
+
+    # -N is the target total for the production block, not a per-call batch.
+    saved_production = int(np.sum(block_ens == 1))
+    n_extra = max(0, n_eval - saved_production)
+    if dft_budget is not None:
+        n_extra = min(n_extra, max(0, dft_budget - used))
+    if n_extra:
+        reporter.info(f"Adding {n_extra} missing production samples ({saved_production}/{n_eval})")
+        u_extra, model_extra, log_q_extra, _ = sample(phi, temperature, n_extra, rng=rng)
+        evaluate_batch(u_extra.reshape(-1, nat, 3), block=1, energy_model=model_extra, log_q=log_q_extra)
+        w, ess = weights(dataset, temperature, weight_policy, tau, energy0)
+        residual = _force_residual(dataset, phi)
+
     while (ess < ess_threshold or residual > force_threshold) and adaptive_blocks < max_blocks:
         if dft_budget is not None and used + n_eval > dft_budget:
             reporter.warn(f"DFT budget ({dft_budget}) reached, stopping")
@@ -502,10 +544,10 @@ def resume_from_checkpoint(
     energy_model_ens = np.concatenate([record["energy_model"] for record in dataset])
     block_ens = np.concatenate([np.full(len(record["u"]), record["block"]) for record in dataset])
     task_ids_ens = np.concatenate([record.get("task_ids", np.arange(len(record["u"]))) for record in dataset])
+    production_count = int(np.sum(block_ens == 1))
     selected = np.repeat(np.arange(len(u_ens)), multiplicities)
 
     # Save reweighted DFSET (with multiplicities) - main output
-    output_path = Path(output)
     output_path.write_text("")
     for number, index in enumerate(selected):
         write_dfset(
@@ -517,26 +559,10 @@ def resume_from_checkpoint(
                 f_ens[index].reshape(nat, 3),
                 (e_ens[index] - energy0) / nat,
             ),
-            comment=f"workdir: {directory or 'unknown'} (resumed)",
+            comment=raw_comment,
         )
     reporter.info(f"Reweighted DFSET saved: {output} ({len(selected)} entries)")
-
-    # Save raw DFSET (all unique samples, each once) - for post-processing
-    raw_output = output_path.with_stem(output_path.stem + "_raw")
-    raw_output.write_text("")
-    for number, index in enumerate(range(len(u_ens))):
-        write_dfset(
-            raw_output,
-            (
-                number,
-                int(task_ids_ens[index]),
-                u_ens[index].reshape(nat, 3),
-                f_ens[index].reshape(nat, 3),
-                (e_ens[index] - energy0) / nat,
-            ),
-            comment=f"workdir: {directory or 'unknown'} (resumed)",
-        )
-    reporter.info(f"Raw DFSET saved: {raw_output} ({len(u_ens)} unique entries)")
+    reporter.info(f"Raw DFSET saved incrementally: {raw_output} ({len(u_ens)} unique entries)")
 
     # Save model checkpoint for resuming calculations
     checkpoint_output = output_path.with_suffix(".npz")
@@ -559,7 +585,7 @@ def resume_from_checkpoint(
         dataset_task_ids=task_ids_ens,
         seed=seed,
         n_train=n_train,
-        n_eval=n_eval,
+        n_eval=production_count,
         ess_threshold=ess_threshold,
         force_threshold=force_threshold,
         max_blocks=max_blocks,

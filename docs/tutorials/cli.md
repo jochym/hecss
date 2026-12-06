@@ -172,9 +172,12 @@ hecss_canonical FNAME -T 300 -W WORK -N 10 --cutoff 3 -C VASP -c ./run-calc -s 6
 - `FNAME` — converged/optimized **supercell** structure (e.g. `sc/CONTCAR`).
   Use a **≥2×2×2** cell; 1×1×1 is too small (underdetermined Φ, periodic
   aliasing, only Γ phonons → low ESS / high residual).
-- `-W/--workdir`, `-T/--temp`, `-N/--nsamples` (`n_eval`, default 10),
-  `--n-train` (2), `--n-out`, `--cutoff` (int shells / float Å, default 2),
-  `-d/--dfset`, `-q/--quiet`, `-V`.
+- `-W/--workdir`, `-T/--temp`, `-N/--nsamples/--n-eval` (target total
+  production samples, default 10), `--n-train` (2),
+  `--n-out/--ensemble-size`, `--cutoff` (int shells / float Å, default 2),
+  `-d/--dfset`, `-q/--quiet`, `-V`. `-N` does not set the raw DFSET length;
+  `DFSET_raw.dat` includes bootstrap, training, production and adaptive
+  samples.
 - `-C/--calc` `VASP`(default)/`EMT`/`Tersoff`/`KIM`; `-c/--command` points to
   the VASP wrapper; `--tersoff-file` (Tersoff); `--kim-model` (KIM). VASP
   input details (setups, smearing, convergence) belong in that wrapper.
@@ -189,16 +192,22 @@ hecss_canonical FNAME -T 300 -W WORK -N 10 --cutoff 3 -C VASP -c ./run-calc -s 6
   `--tau`; `--dft-budget`; `--energy0 E0` (override E₀; no E₀ DFT);
   `--recompute-e0`/`-R` (recompute E₀ step 0 instead of taking E₀ from `sc`).
   VASP reads the complete `sc` calculation and takes E₀ from it by default.
-- Adaptive-refinement knobs: `--max-blocks` (10), `--ess-threshold` (0.5),
-  `--force-threshold` (0.3). `max_blocks` counts **additional adaptive
-  blocks** — a fresh run also takes one production batch, and a resume adds
-  up to that many new batches. Defaults are restored from the checkpoint on
-  resume; Stage 4 is skipped if already converged or the DFT budget is spent.
+- Adaptive-refinement knobs: `-A/--max-ablocks` (default 0; aliases
+  `--max-blocks`, `--max-adaptive-blocks`), `--ess-threshold` (0.5),
+  `--force-threshold` (0.3). `max_blocks` counts
+  **additional adaptive blocks** — a fresh run also takes one production
+  batch, and a resume adds up to that many new adaptive batches. Production
+  top-up is controlled by `-N/--n-eval`, independently of `max_blocks`.
+  Most defaults are restored from the checkpoint on resume, but
+  `-A/--max-ablocks` defaults to 0 in the CLI. Stage 4 is skipped if already
+  converged, `max_blocks` is 0, or the DFT budget is spent.
 
 ### Outputs
 
 `WORK/DFSET.dat` (reweighted + multiplicities; `n_out`; per-atom `E/nat`;
-`## workdir:`), `WORK/DFSET_raw.dat` (every unique sample once),
+`## workdir:`), `WORK/DFSET_raw.dat` (append-only: each sample is written as
+soon as its DFT batch finishes; existing files are never truncated and a
+rerun emits a warning about possible duplicate samples),
 `WORK/DFSET.npz` (**checkpoint**), `WORK/NNNN/`, progress
 `[STAGE]/[BLOCK]/[DECIDE]/[INFO]`. Final `ESS`, `force residual`,
 `DFT evaluations`. Legacy `hecss_sampler` unaffected.
@@ -226,19 +235,22 @@ resume_from_checkpoint(
 
 - Checkpoint auto-saved as `DFSET.npz`. Restores `phi`, `fc`, accumulated
   dataset, `temperature`, `cutoff`, `nat`, `energy0`, `weight_policy`,
-  `tau`, `n_eval`, `n_train`, `seed`, `ess_threshold`, `force_threshold`,
-  `max_blocks`, `dft_budget`, `task_counter` and the generator state, so a
+  `tau`, `n_eval` (actual production-block count), `n_train`, `seed`,
+  `ess_threshold`, `force_threshold`, `max_blocks`, `dft_budget`,
+  `task_counter` and the generator state, so a
   fixed-seed resume continues the proposal stream rather than replaying it.
   **Only `nat`, not the structure**; `cryst`/FNAME is required. Omitted
   options are restored; `n_out` is not stored, so it defaults to all
   candidates. Checkpoints written before the RNG state was saved warn and
   fall back to re-seeding.
-- `--max-blocks` on resume is the number of **additional** adaptive blocks
-  for this call. `nwork` is supported; outputs are `DFSET.dat`,
-  `DFSET_raw.dat` and a **new `.npz`** for chaining.
-- `-N/--nsamples` is unset by default: without it the checkpoint's `n_eval`
-  is used. Passing `-s` explicitly overrides the stored seed; if the
-  original run had no seed, exact reproduction is impossible.
+- `-A/--max-ablocks` on resume is the number of **additional** adaptive
+  blocks for this call (default 0). `nwork` is supported;
+  outputs are `DFSET.dat`, `DFSET_raw.dat` and a **new `.npz`** for chaining.
+- `-N/--nsamples/--n-eval` is the target total production-block count. On
+  resume it adds the missing production samples first; without it the
+  checkpoint's actual `n_eval` is the target. Passing `-s` explicitly
+  overrides the stored seed; if the original run had no seed, exact
+  reproduction is impossible.
 - `--energy0` is honoured on resume: an E0 supplied here replaces the stored
   one and shifts the energies written to the DFSET; an explicit `--energy0`
   wins. On `--resume`, E₀ is taken from the checkpoint; `--recompute-e0`/`-R`
