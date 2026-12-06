@@ -26,6 +26,12 @@ def test_direct_run_command_is_shell_safe():
     assert command == "cd '/scratch/a b' && vasp_std -j 'job 1'"
 
 
+def test_rsync_is_the_default_transfer(monkeypatch):
+    monkeypatch.delenv("HECSS_VASP_REMOTE_TRANSFER", raising=False)
+    module = load_wrapper()
+    assert module.TRANSFER == "rsync"
+
+
 def test_rsync_transfer_builds_both_directions(monkeypatch):
     module = load_wrapper()
     module.TRANSFER = "rsync"

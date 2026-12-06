@@ -32,10 +32,11 @@ SSH and the selected copy tool are invoked non-interactively
 (`BatchMode=yes`, `ConnectTimeout=10`) with explicit timeouts. Key-based
 authentication is assumed.
 
-Set `HECSS_VASP_REMOTE_TRANSFER=rsync` to use rsync for both upload and
-copy-back. rsync skips unchanged files and resumes interrupted transfers,
-which matters for large WAVECAR files; the semantics are otherwise identical
-to scp. rsync must be installed on both machines.
+rsync is used by default for both upload and copy-back: it skips unchanged
+files and resumes interrupted transfers, which matters for large WAVECAR
+files. Set `HECSS_VASP_REMOTE_TRANSFER=scp` to use scp instead, for example on
+a host without rsync. The copy semantics are otherwise identical; rsync must
+be installed on both machines for the default to work.
 
 ### Configuration
 
@@ -53,7 +54,7 @@ to scp. rsync must be installed on both machines.
 | `HECSS_VASP_REMOTE_TIME` | wall time | `00:30:00` |
 | `HECSS_VASP_REMOTE_VASP` | VASP executable in the job script | `vasp` |
 | `HECSS_VASP_REMOTE_INPUTS` | comma-separated input globs to upload | `INCAR,POSCAR,KPOINTS,POTCAR,WAVECAR,CHGCAR` |
-| `HECSS_VASP_REMOTE_TRANSFER` | `scp` or `rsync` for both directions | `scp` |
+| `HECSS_VASP_REMOTE_TRANSFER` | `rsync` or `scp` for both directions | `rsync` |
 | `HECSS_VASP_REMOTE_TIMEOUT` | ssh/copy/submission timeout in seconds | `3600` |
 
 The submit command must block until the job finishes. The job template uses

@@ -29,7 +29,7 @@ Configuration is entirely through environment variables:
   HECSS_VASP_REMOTE_TIME        wall time (default: 00:30:00)
   HECSS_VASP_REMOTE_VASP        VASP executable (default: vasp)
   HECSS_VASP_REMOTE_INPUTS      comma-separated input globs to upload
-  HECSS_VASP_REMOTE_TRANSFER    scp (default) or rsync for both directions
+  HECSS_VASP_REMOTE_TRANSFER    rsync (default) or scp for both directions
   HECSS_VASP_REMOTE_TIMEOUT     ssh/copy/command timeout in seconds
 
 The run or submit command must block until VASP finishes. On failure the
@@ -64,7 +64,7 @@ TEMPLATE = Path(os.environ.get(
     str(Path(__file__).resolve().with_name("vasp-remote.job.example")),
 ))
 
-TRANSFER = os.environ.get("HECSS_VASP_REMOTE_TRANSFER", "scp")
+TRANSFER = os.environ.get("HECSS_VASP_REMOTE_TRANSFER", "rsync")
 SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10"]
 SCP = ["scp", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10"]
 RSYNC = ["rsync", "-a", "-e", shlex.join(SSH)]
