@@ -28,8 +28,14 @@ know about the remote host. Each calculation is handled in five steps:
 5. the remote directory is removed on success. On failure it is kept, its path
    is printed, and whatever was produced is still copied back for diagnosis.
 
-SSH and SCP are invoked non-interactively (`BatchMode=yes`, `ConnectTimeout=10`)
-with explicit timeouts. Key-based authentication is assumed.
+SSH and the selected copy tool are invoked non-interactively
+(`BatchMode=yes`, `ConnectTimeout=10`) with explicit timeouts. Key-based
+authentication is assumed.
+
+Set `HECSS_VASP_REMOTE_TRANSFER=rsync` to use rsync for both upload and
+copy-back. rsync skips unchanged files and resumes interrupted transfers,
+which matters for large WAVECAR files; the semantics are otherwise identical
+to scp. rsync must be installed on both machines.
 
 ### Configuration
 
@@ -47,7 +53,8 @@ with explicit timeouts. Key-based authentication is assumed.
 | `HECSS_VASP_REMOTE_TIME` | wall time | `00:30:00` |
 | `HECSS_VASP_REMOTE_VASP` | VASP executable in the job script | `vasp` |
 | `HECSS_VASP_REMOTE_INPUTS` | comma-separated input globs to upload | `INCAR,POSCAR,KPOINTS,POTCAR,WAVECAR,CHGCAR` |
-| `HECSS_VASP_REMOTE_TIMEOUT` | ssh/scp/submission timeout in seconds | `3600` |
+| `HECSS_VASP_REMOTE_TRANSFER` | `scp` or `rsync` for both directions | `scp` |
+| `HECSS_VASP_REMOTE_TIMEOUT` | ssh/copy/submission timeout in seconds | `3600` |
 
 The submit command must block until the job finishes. The job template uses
 the placeholders `@JOB_NAME@`, `@PARTITION@`, `@NTASKS@`, `@TIME@`, `@WORKDIR@`

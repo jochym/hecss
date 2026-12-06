@@ -160,7 +160,8 @@ bypasses SLURM), `HECSS_VASP_REMOTE_JOB_TEMPLATE` (default is
 `example/scripts/vasp-remote.job.example`), `HECSS_VASP_REMOTE_SUBMIT`
 (default `sbatch -W {script}`, must block), `HECSS_VASP_REMOTE_PARTITION`,
 `HECSS_VASP_REMOTE_NTASKS`, `HECSS_VASP_REMOTE_TIME`,
-`HECSS_VASP_REMOTE_VASP`, `HECSS_VASP_REMOTE_INPUTS` and
+`HECSS_VASP_REMOTE_VASP`, `HECSS_VASP_REMOTE_INPUTS`,
+`HECSS_VASP_REMOTE_TRANSFER` (`scp` or `rsync`) and
 `HECSS_VASP_REMOTE_TIMEOUT`. The job template uses the placeholders
 `@JOB_NAME@`, `@PARTITION@`, `@NTASKS@`, `@TIME@`, `@WORKDIR@` and `@VASP@`.
 Key-based, non-interactive ssh is assumed (`BatchMode=yes`).

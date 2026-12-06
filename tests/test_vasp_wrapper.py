@@ -26,6 +26,23 @@ def test_direct_run_command_is_shell_safe():
     assert command == "cd '/scratch/a b' && vasp_std -j 'job 1'"
 
 
+def test_rsync_transfer_builds_both_directions(monkeypatch):
+    module = load_wrapper()
+    module.TRANSFER = "rsync"
+    module.HOST = "cluster"
+    calls = []
+    monkeypatch.setattr(module, "local", lambda args: calls.append(args))
+
+    module.upload(Path("/tmp/INCAR"), "/scratch/me/hecss/job/INCAR")
+    module.download(Path("/scratch/me/hecss/job"), Path("/tmp/job"))
+
+    assert calls[0][0] == "rsync"
+    assert "-a" in calls[0] and "-e" in calls[0]
+    assert calls[0][-1] == "cluster:/scratch/me/hecss/job/INCAR"
+    assert calls[1][-2] == "cluster:/scratch/me/hecss/job/"
+    assert calls[1][-1] == "/tmp/job"
+
+
 def test_extra_inputs_are_copied_into_task_directory(tmp_path):
     module = load_wrapper()
     source = tmp_path / "inputs"

@@ -29,7 +29,8 @@ Configuration is entirely through environment variables:
   HECSS_VASP_REMOTE_TIME        wall time (default: 00:30:00)
   HECSS_VASP_REMOTE_VASP        VASP executable (default: vasp)
   HECSS_VASP_REMOTE_INPUTS      comma-separated input globs to upload
-  HECSS_VASP_REMOTE_TIMEOUT     ssh/scp/command timeout in seconds
+  HECSS_VASP_REMOTE_TRANSFER    scp (default) or rsync for both directions
+  HECSS_VASP_REMOTE_TIMEOUT     ssh/copy/command timeout in seconds
 
 The run or submit command must block until VASP finishes. On failure the
 remote directory is kept and its path is printed; results found there are
@@ -63,8 +64,10 @@ TEMPLATE = Path(os.environ.get(
     str(Path(__file__).resolve().with_name("vasp-remote.job.example")),
 ))
 
+TRANSFER = os.environ.get("HECSS_VASP_REMOTE_TRANSFER", "scp")
 SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10"]
 SCP = ["scp", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10"]
+RSYNC = ["rsync", "-a", "-e", shlex.join(SSH)]
 
 
 def fail(message):
@@ -82,7 +85,19 @@ def remote(command):
 
 
 def upload(source, destination):
-    local(SCP + [str(source), f"{HOST}:{destination}"])
+    target = f"{HOST}:{destination}"
+    if TRANSFER == "rsync":
+        local(RSYNC + [str(source), target])
+    else:
+        local(SCP + [str(source), target])
+
+
+def download(remote_dir, workdir):
+    if TRANSFER == "rsync":
+        local(RSYNC + [f"{HOST}:{shlex.quote(str(remote_dir))}/", f"{workdir}/"])
+    else:
+        local(SCP + ["-r", f"{HOST}:{shlex.quote(str(remote_dir))}/.",
+                     f"{workdir}/"])
 
 
 def add_extra_inputs(workdir, source):
@@ -112,8 +127,10 @@ def run_command(template, remote_dir, job_name, vasp):
 def main():
     if not HOST or not BASE:
         fail("set HECSS_VASP_REMOTE_HOST and HECSS_VASP_REMOTE_BASE")
-    if shutil.which("ssh") is None or shutil.which("scp") is None:
-        fail("ssh and scp are required")
+    if TRANSFER not in ("scp", "rsync"):
+        fail("HECSS_VASP_REMOTE_TRANSFER must be scp or rsync")
+    if shutil.which("ssh") is None or shutil.which(TRANSFER) is None:
+        fail(f"ssh and {TRANSFER} are required")
     if not RUN and not TEMPLATE.is_file():
         fail(f"job template not found: {TEMPLATE}")
 
@@ -177,8 +194,7 @@ def main():
             job_file.unlink(missing_ok=True)
         if remote_dir is not None:
             try:
-                local(SCP + ["-r", f"{HOST}:{shlex.quote(str(remote_dir))}/.",
-                             f"{workdir}/"])
+                download(remote_dir, workdir)
             except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
                 print(f"hecss-vasp-remote: result copy failed: {exc}", file=sys.stderr)
         if succeeded and remote_dir is not None:
