@@ -12,7 +12,8 @@ Environment variables:
   HECSS_VASP_REMOTE_HOST       ssh alias of the submission host (required)
   HECSS_VASP_REMOTE_BASE       staging directory on that host (required)
   HECSS_VASP_REMOTE_RUN        full command line executed in the staged
-                               directory (required, used verbatim)
+                               directory (required). The token {job_name}
+                               is replaced by the task directory name.
   HECSS_VASP_REMOTE_TIMEOUT    ssh/copy timeout and limit for waiting on results
   HECSS_VASP_REMOTE_POTCAR     local POTCAR copied into task directories
   HECSS_VASP_REMOTE_INPUT_DIR  local directory of extra inputs, e.g. KPOINTS
@@ -96,9 +97,13 @@ def add_extra_inputs(workdir, source):
     return copied
 
 
-def execute_command(remote_dir, run):
-    """Run the prepared command line in the staged directory."""
-    return f"cd {shlex.quote(str(remote_dir))} && {run}"
+def execute_command(remote_dir, run, job_name):
+    """Run the prepared command in the staged directory.
+
+    Only ``{job_name}`` is substituted; the rest of the command is verbatim.
+    """
+    command = run.replace("{job_name}", shlex.quote(job_name))
+    return f"cd {shlex.quote(str(remote_dir))} && {command}"
 
 
 def main():
@@ -135,7 +140,7 @@ def main():
         if "INCAR" not in uploaded or "POSCAR" not in uploaded:
             fail("INCAR and POSCAR must exist in the task directory")
 
-        remote(execute_command(Path(remote_dir), RUN))
+        remote(execute_command(Path(remote_dir), RUN, job_name))
         deadline = time.monotonic() + TIMEOUT
         while not remote_has(Path(remote_dir) / "vasprun.xml"):
             if time.monotonic() >= deadline:

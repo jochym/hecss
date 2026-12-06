@@ -20,19 +20,20 @@ def load_wrapper():
 def test_prepared_command_runs_in_the_staged_directory():
     module = load_wrapper()
     command = module.execute_command(
-        Path("/scratch/a b"), "/scratch/me/bin/run-vasp"
+        Path("/scratch/a b"), "/scratch/me/bin/run-vasp", "job1"
     )
     assert command == "cd '/scratch/a b' && /scratch/me/bin/run-vasp"
 
 
-def test_prepared_command_line_is_used_verbatim():
+def test_prepared_command_line_uses_task_name_for_job_name():
     module = load_wrapper()
     command = module.execute_command(
         Path("/scratch/job"),
-        "/usr/local/bin/run-vasp6 -q blade2,blade1 -N 1 -p 64 -- -W",
+        "/usr/local/bin/run-vasp6 -J {job_name} -q blade2,blade1 -N 1 -p 64 -- -W",
+        "0003",
     )
     assert command == ("cd /scratch/job && /usr/local/bin/run-vasp6 "
-                       "-q blade2,blade1 -N 1 -p 64 -- -W")
+                       "-J 0003 -q blade2,blade1 -N 1 -p 64 -- -W")
 
 
 def test_rsync_is_the_default_transfer(monkeypatch):

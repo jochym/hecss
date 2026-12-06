@@ -137,8 +137,9 @@ directory from which it is called; the wrapper:
 4. syncs the results back and removes the remote directory on success.
 
 Set `HECSS_VASP_REMOTE_HOST` (ssh alias), `HECSS_VASP_REMOTE_BASE` (existing
-staging directory) and `HECSS_VASP_REMOTE_RUN` (the full host command line, used verbatim; add
-`-- -W` to block on submission if your script forwards sbatch options). For
+staging directory) and `HECSS_VASP_REMOTE_RUN` (the full host command line; `{job_name}` is replaced
+by the task directory name, useful with `-J`; add `-- -W` to block on
+submission if your script forwards sbatch options). For
 the canonical sampler also set `HECSS_VASP_REMOTE_POTCAR`
 and `HECSS_VASP_REMOTE_INPUT_DIR` containing KPOINTS, since every DFT task
 gets a fresh directory. Transfers use rsync by default; set
@@ -148,7 +149,7 @@ gets a fresh directory. Transfers use rsync by default; set
 ```bash
 export HECSS_VASP_REMOTE_HOST=cluster
 export HECSS_VASP_REMOTE_BASE=/scratch/me/hecss
-export HECSS_VASP_REMOTE_RUN="/usr/local/bin/run-vasp6 -q blade2,blade1 -N 1 -p 64"
+export HECSS_VASP_REMOTE_RUN="/usr/local/bin/run-vasp6 -J {job_name} -q blade2,blade1 -N 1 -p 64"
 export HECSS_VASP_REMOTE_POTCAR=$PWD/POTCAR
 export HECSS_VASP_REMOTE_INPUT_DIR=$PWD/vasp-inputs  # contains KPOINTS
 

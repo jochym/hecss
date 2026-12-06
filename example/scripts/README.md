@@ -48,11 +48,14 @@ Use an absolute path if the prepared script is not on `PATH`:
 ```bash
 export HECSS_VASP_REMOTE_HOST=sci
 export HECSS_VASP_REMOTE_BASE=/scratch/jochym/hecss
-export HECSS_VASP_REMOTE_RUN="/usr/local/bin/run-vasp6 -q blade2,blade1 -N 1 -p 64"
+export HECSS_VASP_REMOTE_RUN="/usr/local/bin/run-vasp6 -J {job_name} -q blade2,blade1 -N 1 -p 64"
 ```
 
-`HECSS_VASP_REMOTE_RUN` is the whole command line, used verbatim. Add `-- -W`
-at the end if your script forwards extra options to `sbatch` and you want the
+`HECSS_VASP_REMOTE_RUN` is the whole command line. The token `{job_name}` is
+replaced with the local task directory name, so `-J {job_name}` gives a
+different SLURM job name for each calculation. Everything else is used
+verbatim. Add `-- -W` at the end if your script forwards options to `sbatch`
+and you want the
 submission to block. The wrapper also polls the staged directory for
 `vasprun.xml` until it appears or `HECSS_VASP_REMOTE_TIMEOUT` seconds elapse,
 so an asynchronous submit command still works.
