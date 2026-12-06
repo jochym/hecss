@@ -133,10 +133,15 @@ When VASP is available only on a submission host, use the wrapper at
 1. copies INCAR, POSCAR, KPOINTS, POTCAR and optional restart files from the
    local per-task directory to a unique directory on the remote host with
    `scp`;
-2. submits a SLURM job with `sbatch -W`, which blocks until the job ends;
-3. copies all result files back (including `vasprun.xml` and the SLURM logs);
+2. submits a SLURM job with `sbatch -W`, which blocks until the job ends — or
+   runs a ready-made host command via `HECSS_VASP_REMOTE_RUN` instead;
+3. copies all result files back (including `vasprun.xml` and the job logs);
 4. removes the remote directory on success, or keeps it and prints its path
    on failure.
+
+`HECSS_VASP_REMOTE_RUN` accepts the shell-safe placeholders `{workdir}`,
+`{job_name}` and `{vasp}`, bypasses the job template and `sbatch`, and must
+block until VASP finishes. See `example/scripts/README.md` for an example.
 
 Nothing in `hecss/` is changed: the wrapper is just the calculator command,
 so per-task directories and `nwork` keep working as before.
@@ -148,7 +153,8 @@ Required environment variables:
 - `HECSS_VASP_REMOTE_POTCAR` — local POTCAR, copied into each task directory
   (the canonical pipeline creates new directories for every DFT task).
 
-Optional variables: `HECSS_VASP_REMOTE_JOB_TEMPLATE` (default is
+Optional variables: `HECSS_VASP_REMOTE_RUN` (ready-made host command,
+bypasses SLURM), `HECSS_VASP_REMOTE_JOB_TEMPLATE` (default is
 `example/scripts/vasp-remote.job.example`), `HECSS_VASP_REMOTE_SUBMIT`
 (default `sbatch -W {script}`, must block), `HECSS_VASP_REMOTE_PARTITION`,
 `HECSS_VASP_REMOTE_NTASKS`, `HECSS_VASP_REMOTE_TIME`,

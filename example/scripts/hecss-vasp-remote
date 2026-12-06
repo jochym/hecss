@@ -1,30 +1,37 @@
 #!/usr/bin/env python3
-"""Run one VASP calculation on a remote SLURM host from the current directory.
+"""Run one VASP calculation on a remote host from the current directory.
 
 This script is meant to be used as the ASE Vasp ``command`` (or through
 ``HECSS_VASP_COMMAND``). The calculator writes INCAR/POSCAR/KPOINTS/POTCAR in
 the local task directory; this wrapper copies them to a unique staging
-directory on the submission host, submits a SLURM job that blocks until it
-finishes, copies the results back, and removes the staging directory.
+directory on the submission host, runs a blocking command there, copies the
+results back, and removes the staging directory.
+
+By default the command is a SLURM job submitted with ``sbatch -W``. If
+``HECSS_VASP_REMOTE_RUN`` is set, that command is executed directly over ssh
+instead: no job template is rendered and no ``sbatch`` is used. This is for
+sites that already provide a run command on the submission host.
 
 Configuration is entirely through environment variables:
 
   HECSS_VASP_REMOTE_HOST        ssh alias of the submission host (required)
   HECSS_VASP_REMOTE_BASE        staging directory on that host (required)
   HECSS_VASP_REMOTE_POTCAR      local POTCAR to copy into task directories
+  HECSS_VASP_REMOTE_RUN         command run over ssh, {workdir}, {job_name}
+                                and {vasp} placeholders; bypasses SLURM
   HECSS_VASP_REMOTE_JOB_TEMPLATE  job template (default: next to this script)
   HECSS_VASP_REMOTE_SUBMIT      submit command, {script} placeholder
                                 (default: "sbatch -W {script}")
   HECSS_VASP_REMOTE_PARTITION   SLURM partition (default: small)
   HECSS_VASP_REMOTE_NTASKS      MPI tasks (default: 64)
   HECSS_VASP_REMOTE_TIME        wall time (default: 00:30:00)
-  HECSS_VASP_REMOTE_VASP        VASP executable in the job (default: vasp)
+  HECSS_VASP_REMOTE_VASP        VASP executable (default: vasp)
   HECSS_VASP_REMOTE_INPUTS      comma-separated input globs to upload
-  HECSS_VASP_REMOTE_TIMEOUT     ssh/scp/submission timeout in seconds
+  HECSS_VASP_REMOTE_TIMEOUT     ssh/scp/command timeout in seconds
 
-The submit command must block until the job ends (``sbatch -W`` does). On
-failure the remote directory is kept and its path is printed; results found
-there are still copied back for diagnosis.
+The run or submit command must block until VASP finishes. On failure the
+remote directory is kept and its path is printed; results found there are
+still copied back for diagnosis.
 """
 
 import os
@@ -39,6 +46,7 @@ from pathlib import Path
 TIMEOUT = int(os.environ.get("HECSS_VASP_REMOTE_TIMEOUT", "3600"))
 HOST = os.environ.get("HECSS_VASP_REMOTE_HOST")
 BASE = os.environ.get("HECSS_VASP_REMOTE_BASE")
+RUN = os.environ.get("HECSS_VASP_REMOTE_RUN")
 SUBMIT = os.environ.get("HECSS_VASP_REMOTE_SUBMIT", "sbatch -W {script}")
 PARTITION = os.environ.get("HECSS_VASP_REMOTE_PARTITION", "small")
 NTASKS = os.environ.get("HECSS_VASP_REMOTE_NTASKS", "64")
@@ -74,12 +82,21 @@ def upload(source, destination):
     local(SCP + [str(source), f"{HOST}:{destination}"])
 
 
+def run_command(template, remote_dir, job_name, vasp):
+    """Render a direct remote command with shell-safe placeholders."""
+    return template.format(
+        workdir=shlex.quote(str(remote_dir)),
+        job_name=shlex.quote(job_name),
+        vasp=shlex.quote(vasp),
+    )
+
+
 def main():
     if not HOST or not BASE:
         fail("set HECSS_VASP_REMOTE_HOST and HECSS_VASP_REMOTE_BASE")
     if shutil.which("ssh") is None or shutil.which("scp") is None:
         fail("ssh and scp are required")
-    if not TEMPLATE.is_file():
+    if not RUN and not TEMPLATE.is_file():
         fail(f"job template not found: {TEMPLATE}")
 
     workdir = Path.cwd().resolve()
@@ -108,26 +125,29 @@ def main():
         if "INCAR" not in uploaded or "POSCAR" not in uploaded:
             fail("INCAR and POSCAR must exist in the task directory")
 
-        script = TEMPLATE.read_text()
-        for token, value in (
-            ("@JOB_NAME@", job_name),
-            ("@PARTITION@", PARTITION),
-            ("@NTASKS@", NTASKS),
-            ("@TIME@", WALLTIME),
-            ("@WORKDIR@", shlex.quote(str(remote_dir))),
-            ("@VASP@", VASP),
-        ):
-            script = script.replace(token, value)
-        fd, name = tempfile.mkstemp(prefix=".hecss-job-", suffix=".sh",
-                                    dir=workdir)
-        os.close(fd)
-        job_file = Path(name)
-        job_file.write_text(script)
-        upload(job_file, shlex.quote(str(Path(remote_dir) / ".hecss-job.sh")))
+        if RUN:
+            remote(run_command(RUN, Path(remote_dir), job_name, VASP))
+        else:
+            script = TEMPLATE.read_text()
+            for token, value in (
+                ("@JOB_NAME@", job_name),
+                ("@PARTITION@", PARTITION),
+                ("@NTASKS@", NTASKS),
+                ("@TIME@", WALLTIME),
+                ("@WORKDIR@", shlex.quote(str(remote_dir))),
+                ("@VASP@", VASP),
+            ):
+                script = script.replace(token, value)
+            fd, name = tempfile.mkstemp(prefix=".hecss-job-", suffix=".sh",
+                                        dir=workdir)
+            os.close(fd)
+            job_file = Path(name)
+            job_file.write_text(script)
+            upload(job_file, shlex.quote(str(Path(remote_dir) / ".hecss-job.sh")))
 
-        remote_script = shlex.quote(str(Path(remote_dir) / ".hecss-job.sh"))
-        submit = SUBMIT.format(script=remote_script)
-        remote(f"cd {shlex.quote(str(remote_dir))} && {submit}")
+            remote_script = shlex.quote(str(Path(remote_dir) / ".hecss-job.sh"))
+            submit = SUBMIT.format(script=remote_script)
+            remote(f"cd {shlex.quote(str(remote_dir))} && {submit}")
         succeeded = True
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
         print(f"hecss-vasp-remote: remote step failed: {exc}", file=sys.stderr)
@@ -153,7 +173,7 @@ def main():
                   file=sys.stderr)
 
     if not succeeded or not (workdir / "vasprun.xml").exists():
-        fail(f"no vasprun.xml in {workdir}; check the copied slurm logs")
+        fail(f"no vasprun.xml in {workdir}; check the copied logs")
     print(f"hecss-vasp-remote: {workdir.name} finished in "
           f"{time.monotonic() - started:.1f}s")
 

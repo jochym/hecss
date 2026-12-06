@@ -20,7 +20,9 @@ know about the remote host. Each calculation is handled in five steps:
 2. inputs are copied with `scp` to a unique directory created with
    `mktemp -d -p <base> hecss-<task>-XXXXXXXX` on the host;
 3. a job script is rendered from `vasp-remote.job.example` and submitted with
-   `sbatch -W`, which blocks until the job ends;
+   `sbatch -W`, which blocks until the job ends — or, if
+   `HECSS_VASP_REMOTE_RUN` is set, that ready-made command is run over ssh
+   instead, with no job template and no `sbatch`;
 4. all result files, including `vasprun.xml` and the SLURM logs, are copied
    back into the local task directory;
 5. the remote directory is removed on success. On failure it is kept, its path
@@ -36,6 +38,7 @@ with explicit timeouts. Key-based authentication is assumed.
 | `HECSS_VASP_REMOTE_HOST` | ssh alias of the submission host | required |
 | `HECSS_VASP_REMOTE_BASE` | existing staging directory on that host | required |
 | `HECSS_VASP_REMOTE_POTCAR` | local POTCAR copied into each task directory | none |
+| `HECSS_VASP_REMOTE_RUN` | ready-made host command, bypasses SLURM (see below) | none |
 | `HECSS_VASP_REMOTE_JOB_TEMPLATE` | job template path | `vasp-remote.job.example` beside the script |
 | `HECSS_VASP_REMOTE_SUBMIT` | submit command with `{script}` placeholder | `sbatch -W {script}` |
 | `HECSS_VASP_REMOTE_PARTITION` | SLURM partition | `small` |
@@ -49,6 +52,28 @@ The submit command must block until the job finishes. The job template uses
 the placeholders `@JOB_NAME@`, `@PARTITION@`, `@NTASKS@`, `@TIME@`, `@WORKDIR@`
 and `@VASP@`; edit it to load modules or change the `srun` invocation for your
 cluster.
+
+### Using an existing command on the submission host
+
+If your site already provides a run command (a wrapper script, a queue
+command other than `sbatch`, or a plain `mpirun` invocation), set
+`HECSS_VASP_REMOTE_RUN` and the wrapper will execute it over ssh in the staged
+directory. No job template is rendered and `HECSS_VASP_REMOTE_SUBMIT` is
+ignored. Three shell-safe placeholders are available:
+
+- `{workdir}` — the quoted remote staging directory;
+- `{job_name}` — the quoted task directory name;
+- `{vasp}` — the quoted value of `HECSS_VASP_REMOTE_VASP`.
+
+```bash
+export HECSS_VASP_REMOTE_HOST=cluster
+export HECSS_VASP_REMOTE_BASE=/scratch/me/hecss
+export HECSS_VASP_REMOTE_RUN='cd {workdir} && /usr/local/bin/run-vasp {vasp} -j {job_name}'
+```
+
+The command must wait for VASP to finish; the wrapper relies on its exit
+status and on a resulting `vasprun.xml` before copying results back. The same
+staging, copy-back and cleanup rules apply.
 
 `HECSS_VASP_REMOTE_POTCAR` matters for the canonical sampler: every DFT task
 gets a fresh directory, so the wrapper copies the POTCAR into each one before
