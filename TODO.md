@@ -139,8 +139,9 @@ work is done. Items marked "on request" are deliberately deferred.
       explicit approval.
 - [x] Released 0.6.4: version bump, annotated tag `v0.6.4`, GitHub release notes,
       package upload and documentation deployment after explicit approval.
-- [ ] Before each release tag: regenerate the CLI tutorial transcripts with
-      `python docs/gen_cli_examples.py` so version and option help stay current.
+- [ ] Before each release tag: regenerate all CLI tutorial transcripts
+      (including `hecss_canonical`) with `python docs/gen_cli_examples.py`
+      so version and option help stay current.
 
 ## Standing decisions
 

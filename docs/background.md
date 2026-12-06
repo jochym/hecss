@@ -351,9 +351,10 @@ $\langle A\rangle = \mathbb{E}_q[A\,w]/\mathbb{E}_q[w]$ with
 $w(\mathbf{u}) = p(\mathbf{u})/q(\mathbf{u})$. With
 $q=p_0\propto e^{-\beta U_0}$ and $p\propto e^{-\beta U_\text{DFT}}$,
 $$
-w(\mathbf{u}) \propto \exp\!\big[-\beta\,(U_\text{DFT}(\mathbf{u}) - U_0(\mathbf{u}))\big],
+w(\mathbf{u}) \propto \exp\!\big[-\beta\,((U_\text{DFT}(\mathbf{u}) - E_0) - U_0(\mathbf{u}))\big],
 $$
-i.e. reweight harmonic proposals by $\exp[-\beta(U_\text{DFT}-U_0)]$.
+i.e. reweight harmonic proposals by $\exp[-\beta(\Delta U - U_0)]$ with
+$\Delta U = U_\text{DFT} - E_0$.
 **Reweighting identity:** proposals from $p_0$ reweighted this way are
 distributed as $e^{-\beta U_\text{DFT}}$ — exact canonical sampling up to
 Monte Carlo error. The canonical log-weight is

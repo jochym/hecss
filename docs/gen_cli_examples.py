@@ -20,6 +20,7 @@ from click.testing import CliRunner
 
 from hecss.cli import (
     calculate_xscale,
+    hecss_canonical,
     hecss_sampler,
     plot_bands,
     plot_stats,
@@ -42,6 +43,8 @@ FIGURE_NAMES = ("cli-stats.png", "cli-bands.png")
 
 # (fragment name, installed script name, click command, canonical arguments).
 CASES = [
+    ("canonical_version", "hecss_canonical", hecss_canonical, ["-V"]),
+    ("canonical_help", "hecss_canonical", hecss_canonical, ["--help"]),
     ("sampler_version", "hecss_sampler", hecss_sampler, ["-V"]),
     ("sampler_help", "hecss_sampler", hecss_sampler, ["--help"]),
     ("xscale_help", "calculate_xscale", calculate_xscale, ["--help"]),

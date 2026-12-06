@@ -55,7 +55,7 @@ cryst = calc.atoms.repeat(1)
 # The details will change here from case to case
 # We are using run-vasp from the current directory!
 calc.set(directory=f'{calc_dir.name}/sc')
-calc.set(command=f'{os.getcwd()}/run-calc.sh "vasp_test"')
+calc.set(command=f'{os.getcwd()}/run-calc "vasp_test"')
 calc.set(nsw=0)
 cryst.calc = calc
 ```

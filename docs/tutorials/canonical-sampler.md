@@ -1,213 +1,184 @@
 # Canonical configuration sampler
 
-Technical / user manual for the **fit → generate → reweight** canonical
-sampler (`hecss.pipeline`, CLI `hecss_canonical`). The underlying theory
-is on [Background](../background.md#canonical-configuration-sampler-fit-generate-reweight);
-this page is the manual. The legacy amplitude-feedback `hecss_sampler`
-(`hecss.core.HECSS`) is **deprecated** but still available.
+User manual for the **fit → generate → reweight** canonical sampler
+(`hecss.pipeline`, CLI `hecss_canonical`). The theory is on the
+[Background](../background.md#canonical-configuration-sampler-fit-generate-reweight)
+page. The older amplitude-feedback sampler (`hecss.core.HECSS`, CLI
+`hecss_sampler`) is deprecated but still available; its documentation stays in
+the [CLI tutorial](cli.md).
 
-## CLI: `hecss_canonical`
+## Quick start
 
 ```bash
-hecss_canonical FNAME -T 300 -W WORK -N 10 --cutoff 3 -C VASP -c ./runcalc.sh -s 666
+hecss_canonical FNAME -T 300 -W WORK -N 10 --cutoff 3 -C VASP -c ./run-calc -s 666
 ```
 
-`FNAME` — converged/optimized **supercell** structure. **Use ≥2×2×2**;
-1×1×1 is too small (underdetermined Φ, periodic-image aliasing, only Γ
-phonons → low ESS / high residual; see below).
+`FNAME` is a converged **supercell** structure. Use at least a 2×2×2 cell: a
+1×1×1 cell leaves the harmonic fit underdetermined, aliases interactions
+through periodic images and gives poor importance weights. `./run-calc` is
+your VASP wrapper (copy `example/scripts/run-calc.example` from a source
+checkout); the same command works with `-C EMT` for a dependency-light test
+run.
 
-### Options
-
-- `-W/--workdir`, `-T/--temp`, `-N/--nsamples` (`n_eval`, default 10),
-  `--n-train` (`n_train`, 2), `--n-out` (`n_out`, default all),
-  `--cutoff` (integer = coordination shells, float = Å, default `2`),
-  `-d/--dfset`, `-q/--quiet`, `-V`, `-h`.
-- `-C/--calc` `VASP`(default) / `EMT` / `Tersoff` / `KIM`;
-  `-c/--command`; `--tersoff-file` (Tersoff); `--kim-model` (KIM);
-  VASP setups via `runcalc.sh`.
-- `-k/--nwork N` — parallel DFT workers (`nwork`); default 1.
-- `-s/--seed N` — random seed; default `None`. **Required for
-  reproducibility.**
-- `--weight-policy` `canonical`(default)/`coverage`/`canonical-last`;
-  `--tau` (1.0); `--dft-budget`.
-- `--energy0 E0` (skip E₀ DFT; `energy0=`); `--restart` (use converged
-  VASP energy from the supercell directory as E0; skips E₀ DFT);
-  `--resume PATH.npz` (continue; see below). Explicit `--energy0` wins
-  over `--restart`.
-- `max_blocks=10`, `ess_threshold=0.5`, `force_threshold=0.3`. CLI
-  exposes **`--max-blocks`, `--ess-threshold`, `--force-threshold`**
-  (default `None` → `run()` default / restored checkpoint); `--resume`;
-  on resume `max_blocks` is total *for this call* and Stage 4 is skipped
-  if already converged.
-
-Final printed: `ESS`, `force residual`, `DFT evaluations`, `output`.
-
-## Python API
+Python API:
 
 ```python
 from hecss.pipeline import run
 import ase.io
 
 result = run(
-    cryst, calculator, temperature,           # cryst: ASE Atoms; calc or factory
-    cutoff=2.0, n_train=2, n_eval=10, n_out=None,
-    seed=None, weight_policy="canonical", tau=1.0,
+    ase.io.read("sc/CONTCAR"), calculator, 300.0,  # ASE calculator or factory
+    cutoff=3.0, n_train=2, n_eval=10, n_out=None,
+    seed=666, weight_policy="canonical", tau=1.0,
     dft_budget=None, max_blocks=10, ess_threshold=0.5, force_threshold=0.3,
-    directory=None, output="DFSET.dat", verbose=True,
+    directory="WORK", output="WORK/DFSET.dat", verbose=True,
     energy0=None, nwork=1,
 )
 ```
 
-`calculator`: ASE calculator **or callable/factory** returning a fresh
-calculator. Returns dict: `phi`, `force_constants`, `dataset`, `weights`,
-`ess`, `force_residual`, `multiplicities`, `energy0`, `evaluations`,
-`output`, `raw_output`, `checkpoint_output`. Harmonic helpers:
-`hecss.alm.fit`, `hecss.alm.model_energy`; `hecss.generator.sample`,
-`prepare`, `log_proposal_density`; `hecss.reweight.accumulate`, `weights`,
-`systematic_resample`; `hecss.evaluate.evaluate`, `_fresh_calculator`.
+`cutoff` is either a float in Å (a fixed radius) or a positive integer
+(number of coordination shells). The CLI default `2` means two shells; the
+Python default `2.0` means 2 Å. A cutoff shorter than the nearest-neighbour
+distance produces no force constants and is rejected with an error.
 
-## Calculators and `nwork`
+The result dict contains `phi`, `force_constants`, `dataset`, `weights`, `ess`,
+`force_residual`, `multiplicities`, `energy0`, `evaluations`, `output`,
+`raw_output` and `checkpoint_output`.
 
-Supported: **VASP**, **EMT**, **Tersoff**, **KIM** (OpenKIM). `nwork`
-(CLI `-k`): `nwork<=1` serial; else `ThreadPoolExecutor`. Each task gets a
-unique `directory/NNNN`, `base_task_id`, fresh clone. VASP CLI builds a
-**factory `make_vasp()`**; `nsw=0`; `command`; `restart`.
+## CLI options
 
-**Parallel-safe calculator cloning — `_fresh_calculator`:**
-`if callable(calculator): return calculator()`; else proven **legacy
-(master) recipe**: `fresh = cls(); fresh.fromdict(calc.asdict())`;
-**restore `command`** (not in `asdict()`; `set(command=...)` + attribute);
-**do NOT restore `directory`** (per-task set); do NOT restore `label`.
-`asdict()`/`fromdict()` drops `command`, `label`, `restart`, `directory`,
-`nsw`, …; VASP settings live in `asdict()['inputs']`. **No shared-object
-fallback** (`except → copy.deepcopy`, *not* `return calculator`); shared
-original is not thread-safe at `nwork>1`. This is what makes k=1 ≡ k=N.
+| Option | Default | Meaning |
+|---|---|---|
+| `FNAME` | required | supercell structure file |
+| `-W/--workdir` | `WORK` | per-task calculator directories |
+| `-T/--temp` | `300` | temperature in K (must be finite and > 0) |
+| `-C/--calc` | `VASP` | `VASP`, `EMT`, `Tersoff`, `KIM` |
+| `-c/--command` | `./run-calc` | VASP wrapper command |
+| `--tersoff-file`, `--kim-model` | empty | required by the corresponding calculator |
+| `-d/--dfset` | `DFSET.dat` | output name inside `WORK` |
+| `--cutoff` | `2` | integer shells or float Å (see above) |
+| `--n-train` | `2` | temperature-scaled bootstrap batch |
+| `-N/--nsamples` | unset | DFT-evaluated batch (10 for a fresh run; checkpoint value on resume) |
+| `--n-out` | all candidates | output ensemble size |
+| `-s/--seed` | `None` | random seed |
+| `-k/--nwork` | `1` | parallel DFT workers |
+| `--weight-policy` | `canonical` | `canonical`, `coverage`, `canonical-last` |
+| `--tau` | `1.0` | tempering factor for `coverage` (must be finite and > 0) |
+| `--dft-budget` | unlimited | maximum number of DFT evaluations |
+| `--max-blocks` | `10` | additional adaptive blocks |
+| `--ess-threshold` | `0.5` | stop when ESS is at least this fraction |
+| `--force-threshold` | `0.3` | stop when the relative force residual is below this |
+| `--energy0` | computed | reference cell energy in eV; skips the E₀ calculation |
+| `--restart` | off | take E₀ from an existing VASP calculation in the structure directory |
+| `--resume` | none | continue from a `.npz` checkpoint |
+| `-q/--quiet` | off | suppress progress output |
+| `-V`, `-h` | | version, help |
+
+An explicit `--energy0` takes precedence over `--restart`. VASP settings
+(setups, smearing, convergence) belong in the wrapper script.
+
+## How the pipeline works
+
+1. **Reference energy**: one single-point calculation of the undistorted cell,
+   unless `energy0` is supplied.
+2. **On-site bootstrap**: one configuration drawn with a fixed width
+   (`BOOTSTRAP_SIGMA = 0.015` Å) is evaluated and fitted without the acoustic
+   sum rule. It only sets displacement amplitudes.
+3. **Training batch**: `n_train` configurations are drawn from that model at
+   temperature `T` with amplitudes inflated 1.5×, evaluated, and used for a
+   short-range harmonic fit of Φ with the acoustic sum rule.
+4. **Production batch**: exactly `n_eval` configurations are drawn from
+   `p(u) ∝ exp(-U₀/kBT)` in normal mode space; translations are removed and
+   negative eigenvalues are clipped to a positive floor (the number clipped
+   is reported). All of them are evaluated by DFT.
+5. **Adaptive blocks**: if ESS or the force residual is unsatisfactory, Φ is
+   refitted from **all** accumulated data and another batch is generated and
+   evaluated. This repeats up to `max_blocks` times or until `dft_budget` is
+   reached; exhausting the budget warns and still writes the ensemble.
+6. **Ensemble selection**: weights are converted to integer multiplicities
+   by stratified systematic resampling and written as a DFSET. No DFT result
+   is discarded — every evaluation stays in `DFSET_raw.dat` and the fit
+   dataset.
+
+## Weighting policies
+
+- `canonical` (default): exact importance weights
+  `w ∝ exp(-β(E_DFT − E₀)) / q(u)` using each configuration's own proposal
+  density. Use it for ensemble averages at the target temperature. `tau` is
+  ignored by this policy.
+- `coverage`: weights from the harmonic model error,
+  `exp(-β((E_DFT − E₀) − U₀)/τ)`. With `τ > 1` the wings are up-weighted,
+  which is useful for anharmonic or machine-learning training data.
+  Bootstrap configurations have no model energy and get weight 1.
+- `canonical-last`: importance weights for the most recent block only, using
+  its generating harmonic model (`τ = 1`); earlier entries are zero while
+  their DFT results remain in the fit dataset and the raw DFSET.
+
+The full weight vector is normalised to mean 1 and ESS is `(Σw)²/Σw²`. Set a
+fixed seed for reproducible weights.
 
 ## Outputs
 
-`DFSET.dat` — reweighted ALAMODE DFSET + integer multiplicities, `n_out`
-entries, per-atom `E/nat`, `nat` rows/config, `## workdir:`.
-`DFSET_raw.dat` — every unique sample once. `DFSET.npz` — checkpoint.
-`NNNN/` — per-task calculator dirs. Legacy `hecss_sampler`
-also writes `DFSET.dat.raw`, `xscale`, etc. Per-task `task_id`;
-`base_task_id`. Progress `ProgressReporter(verbose)`
-`[STAGE]/[DETAIL]/[BLOCK]/[DECIDE]/[INFO]/[WARN]/[DONE]`, timestamps;
-`-q`. `block += 1`.
+- `WORK/DFSET.dat` — `n_out` entries with integer multiplicities; energies
+  are `(E_DFT − E₀)/nat` in eV/atom.
+- `WORK/DFSET_raw.dat` — every unique DFT evaluation once.
+- `WORK/DFSET.npz` — checkpoint with Φ, the accumulated dataset, all run
+  settings, the DFT task counter and the generator state.
+- `WORK/NNNN/` — one calculator directory per DFT task; `-k` uses a thread
+  pool and a fresh calculator copy for each task, so results do not depend on
+  `nwork` at fixed seed (VASP itself may still vary run to run).
 
-## Checkpointing & resuming (`.npz`, `resume_from_checkpoint`)
+Progress lines are tagged `[STAGE]`, `[DETAIL]`, `[BLOCK]`, `[DECIDE]`,
+`[INFO]`, `[WARN]` and `[DONE]`; `-q` suppresses them. The final line reports
+ESS, force residual, DFT evaluations and output path.
 
-Auto checkpoint `output.with_suffix(".npz")` (`DFSET.dat`→`DFSET.npz`).
-
-**Stored:** `phi`, `fc`, `temperature`, `cutoff`, `nat`, `energy0`,
-`weight_policy`, `tau`, `n_eval`, `n_train`, `seed`, `ess_threshold`,
-`force_threshold`, `max_blocks`, `dft_budget`, `dataset_u/f/e/log_q/
-energy_model/block`. **Only `nat`, not** cell/positions/elements;
-`n_out` **not** stored; `seed` may be `None`.
-
-```python
-from hecss.pipeline import resume_from_checkpoint
-
-resume_from_checkpoint(
-    checkpoint_path, calculator, cryst=None, n_eval=None, n_out=None,
-    seed=None, weight_policy=None, tau=None, dft_budget=None,
-    max_blocks=None, ess_threshold=None, force_threshold=None,
-    directory=None, output=None, verbose=True, nwork=1,
-)
-```
-
-CLI `--resume PATH.npz` (still need `FNAME` + `-C` + calculator args;
-`-k`; `-d`; `-s`).
-
-**`cryst` REQUIRED** (not in checkpoint); clear `ValueError`; CLI passes
-`cryst` from `FNAME`. `None` → restored checkpoint value for
-`weight_policy`, `tau`, `n_eval`, `seed`, `ess_threshold`,
-`force_threshold`, `max_blocks`, `dft_budget`, `nat`, `cutoff`,
-`temperature`, `energy0`. Restores accumulated dataset; recomputes
-weights + `_force_residual`; **continues Stage 4** (refit Φ, `sample`,
-`evaluate`, `accumulate`, `nwork`, local `evaluate_batch`, `nonlocal
-used/task_counter`, `task_counter`), then **Stage 5**; writes
-`DFSET.dat`, `DFSET_raw.dat`, **new `.npz`** (`output.with_suffix(
-'.npz')`) for chaining. `max_blocks` = total *for this resume call*;
-internal `block` resets. **CLI `-N/--nsamples` default `10`**: on
-`--resume` without `-N`, `n_eval=10` *overrides* checkpoint; pass `-N`.
-`-s` omitted → restored `seed`; **no-seed original can't reproduce.**
-**`--restart` (VASP energy used as E0) vs `--resume` (hecss `.npz`)**:
-independent; `--energy0` also skips E₀ and wins over `--restart`.
-`nwork` supported.
-
-Fixed resume bugs: `w,ess=weights(...)[0]`; `_force_residual` shape;
-`reporter`; `cryst`; local `evaluate_batch`; `nwork`; `energy_model=None`;
-`seed=None`; `nat3`. (No test previously; now exercised.)
-
-## Reproducibility & determinism
-
-- `seed` (`-s`, default `None`): `rng=np.random.default_rng(seed)`.
-  **`seed=None` → not reproducible.** Same seed + code + structure +
-  `nwork` + inputs → identical `DFSET.dat`. **`nwork` does not change
-  results at fixed seed.**
-- **k=1 ≡ k=3 (any `nwork`)**: fixed seed → bit-identical output
-  (verified `run` + CLI; VASP at fixed seed; Tersoff). Only wall-time
-  differs. `## workdir` comment differs if `-W` differs. **`nwork` does
-  not rescue `seed=None`.** Earlier k>1 differences = no seed + shared
-  calculator fallback + stale `log_q`, not `ThreadPoolExecutor`.
-- **VASP not bit-reproducible run-to-run** even identical code+inputs:
-  `EDIFF`, `ISMEAR`/smearing, `NPAR`/`NCORE`, kpts, `PREC`, `ISTART`/
-  `ICHARG`, `LREAL`, convergence, `runcalc.sh`, machine. **ESS sensitive**;
-  residual may match while ESS shifts. Tighten VASP for reproducibility.
-  Fresh empty `-W`. **No real VASP in this doc env** — confirm on yours.
-- Across-time reproducibility ≠ k equivalence; original no-seed runs
-  can't be reproduced on resume.
-- `nat3`/shape: `_flatten`/`_force_residual` need `(n,3N)`.
-  `energy_model` array/NaN not `None`. `cryst`. `seed=None`. `n_eval`.
-
-## Cell size & tuning
-
-**1×1×1 too small**: `N=8`, `(3N-3)²=441` Φ unknowns vs few equations →
-**underdetermined Φ**; periodic-image aliasing at `cutoff=3`; only Γ
-phonons; poor harmonic model → **low ESS / high residual**. Reducing
-`cutoff` won't fix. **≥2×2×2**; raise `n_train`, `n_eval`, `max_blocks`;
-fixed `-s`. Changing cell ≠ same system (`E₀`, `nat`, `dof`, `E₀` factor).
-`cutoff` int shells/float Å. `n_out`, `n_train`, `n_eval`, `nwork`,
-`max_blocks`, `ess_threshold`, `force_threshold`, `dft_budget`, `n_out`.
-`max_blocks=0`/thresholds met → Stage 4 skipped; `dft_budget` caps DFT.
-`max_blocks=10`. Use 2×2×2; cutoff 3 good for SiC 2×2×2; `force_threshold
-=0.3`, `ess_threshold=0.5`.
-
-## Correctness notes / known pitfalls
-
-- `block += 1` required; `weights` returns `(w,ess)` (don't index `[0]`);
-  `_force_residual` `(n,3N)`; `ProgressReporter` constructed; `cryst`
-  passed on resume; `energy_model` array; `seed=None`; `n_eval` CLI
-  default on resume; `nat3`. `weights` `canonical-last` restricts last
-  block; `coverage` `None`→exponent 0. `nothing discarded`.
-- Legacy `HECSS` deprecated; `hecss_sampler` `nwork` parallel *width
-  estimation only*, serial sampling.
-- Empirical (not guarantees; cell/cutoff/model/VASP-dependent). Real
-  VASP not runnable in all environments; verify E₀, reproducibility,
-  `EDIFF` on your setup.
-
-## Energy and force verification
-
-These are recorded example values, not guarantees: they depend on the cell,
-cutoff, model and VASP setup and have not been re-measured in every environment.
-
-SiC 2×2×2 @300 K, short-range fit, `--cutoff 3` VASP: energy residual
-$\sigma(E_\text{DFT}-E_0-U_0)\approx0.018\,k_BT$/atom; force residual
-~0.24 (1st shell) / ~0.16 (2nd); ~0.186 typical; `ESS=3.94`, residual
-0.186 seen; independent of which DFT config fit; `E₀=-528.18` (2×2×2,
-N=64) example. Uses full forces, minimal DFT, parallel DFT, reuses all
-results — no calculation discarded. (See theory on
-[Background](../background.md#canonical-configuration-sampler-fit-generate-reweight).)
-
-## Simplest reproducible workflow
+## Resuming
 
 ```bash
-# fresh dir, fixed seed
-hecss_canonical sc/CONTCAR -T 300 -W calc -N 10 --cutoff 3 -C VASP -c ./runcalc.sh -s 666
-# parallel (identical output)
-hecss_canonical sc/CONTCAR -T 300 -W calc3 -N 10 -k 3 -C VASP -c ./runcalc.sh -s 666
-# resume
-hecss_canonical sc/CONTCAR -W calc -C VASP -c ./runcalc.sh --resume calc/DFSET.npz -N 10 -k 3 -s 666
+hecss_canonical FNAME -W WORK -C VASP -c ./run-calc \
+  --resume WORK/DFSET.npz -k 3 -s 666
 ```
 
-See [CLI tutorial](cli.md#canonical-configuration-sampler-hecss_canonical).
+`FNAME` is still required because the checkpoint stores only the atom count,
+not the structure. `--max-blocks` here means **additional** adaptive blocks.
+`-N` is optional: without it the checkpoint's `n_eval` is used. `--energy0`
+or `--restart` on this call replaces the stored E₀. The generator state is
+restored, so a fixed-seed resume continues the random stream; checkpoints
+written before that state was saved warn and fall back to re-seeding, which
+can repeat already evaluated proposals. Outputs are rewritten and a new
+checkpoint is saved for further chaining.
+
+## Units and guards
+
+| Quantity | Unit |
+|---|---|
+| displacements `u` | Å |
+| forces `f` | eV/Å |
+| force constants Φ | eV/Å² |
+| energies, `E₀`, `U₀` | eV per cell |
+| temperature | K (`k_B` from `ase.units`) |
+| DFSET energies | eV/atom, relative to `E₀` |
+
+| Condition | Behaviour |
+|---|---|
+| non-finite or non-positive `T`, non-positive `tau` | `ValueError` |
+| fit with no force constants | `ValueError` suggesting a larger cutoff |
+| fit that poorly reproduces its own forces | `RuntimeWarning` |
+| non-finite force residual | `ValueError` |
+| low ESS / high residual | additional adaptive blocks |
+| negative eigenvalues | clipped to a positive floor; count reported |
+| DFT budget exhausted | warning, then the current ensemble is written |
+
+These are diagnostics, not scientific guarantees. Real VASP results depend on
+the wrapper, `EDIFF`, k-points and smearing; check E₀ and convergence on your
+system. With a 2×2×2 SiC cell and a short-range fit, an ESS of a few and a
+force residual around 0.2 have been observed, but these numbers are
+environment-dependent.
+
+## Reference
+
+The adapter, generator, reweighting and orchestration helpers are documented
+under API reference: `hecss.alm.fit`, `hecss.alm.model_energy`,
+`hecss.generator.prepare`, `sample`, `log_proposal_density`,
+`hecss.reweight.accumulate`, `weights`, `systematic_resample` and
+`hecss.evaluate.evaluate`.

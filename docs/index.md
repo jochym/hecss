@@ -61,9 +61,13 @@ result = run(
 ```
 
 ```bash
-hecss_canonical sc/CONTCAR -T 300 -W WORK -N 10 --cutoff 3 -C VASP -c ./runcalc.sh -s 666
-hecss_canonical sc/CONTCAR -W WORK -C VASP -c ./runcalc.sh --resume WORK/DFSET.npz -N 10
+hecss_canonical sc/CONTCAR -T 300 -W WORK -N 10 --cutoff 3 -C VASP -c ./run-calc -s 666
+hecss_canonical sc/CONTCAR -W WORK -C VASP -c ./run-calc --resume WORK/DFSET.npz
 ```
+
+`sc/CONTCAR` and `./run-calc` are paths in your own project (see the
+[CLI tutorial](tutorials/cli.md)); the example structures live under
+`example/` in a source checkout and are not shipped in the wheel.
 
 Exact canonical `p(u) ∝ exp(-U_DFT/k_BT)` via harmonic Φ fit (ALM),
 exact normal-mode Gaussian proposal, rigorous importance reweighting

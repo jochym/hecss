@@ -1,0 +1,51 @@
+```text
+$ hecss_canonical --help
+
+Usage: hecss-canonical [OPTIONS] FNAME
+
+  Run the fit → generate → reweight canonical sampler on FNAME.
+
+Options:
+  -W, --workdir PATH              Work directory for calculator files.
+  -T, --temp FLOAT                Target temperature in Kelvin.
+  -C, --calc [VASP|EMT|Tersoff|KIM]
+                                  Calculator: VASP, EMT, Tersoff, or KIM
+                                  (OpenKIM).
+  -d, --dfset TEXT                Output DFSET file name.
+  --cutoff TEXT                   Interaction cutoff: integer = coordination
+                                  shells, float = Angstrom. Default: 2 (first
+                                  two shells).
+  --n-train INTEGER               Temperature-scaled bootstrap batch size.
+  -N, --nsamples INTEGER          DFT-evaluated ensemble batch size (default:
+                                  10, or checkpoint value on resume).
+  --n-out INTEGER                 Output ensemble size (default: evaluate all).
+  -k, --nwork INTEGER             Number of parallel workers for DFT evaluations
+                                  (default: 1).
+  -s, --seed INTEGER              Random seed.
+  --weight-policy [canonical|coverage|canonical-last]
+                                  Ensemble weighting policy.
+  --tau FLOAT                     Tempering factor for the coverage policy.
+  --dft-budget INTEGER            Maximum number of DFT evaluations.
+  --max-blocks INTEGER            Max adaptive blocks (default: 10 / checkpoint;
+                                  on resume, additional blocks for this call).
+  --ess-threshold FLOAT           ESS stopping threshold (default: 0.5 /
+                                  checkpoint).
+  --force-threshold FLOAT         Force-residual stopping threshold (default:
+                                  0.3 / checkpoint).
+  -c, --command TEXT              Command to run VASP.
+  --tersoff-file PATH             Path to Tersoff potential file (required for
+                                  Tersoff calculator).
+  --kim-model TEXT                OpenKIM model ID (required for KIM
+                                  calculator).
+  -q, --quiet                     Suppress progress output.
+  --energy0 FLOAT                 Reference energy E0 (eV/cell) to skip E0
+                                  calculation. If not provided, computed via
+                                  single-point DFT.
+  --restart                       Use the converged energy of an existing VASP
+                                  calculation in the supercell directory as E0,
+                                  skipping the reference DFT run.
+  --resume PATH                   Resume from checkpoint file (.npz) to continue
+                                  adaptive refinement.
+  -V, --version                   Show the version and exit.
+  -h, --help                      Show this message and exit.
+```

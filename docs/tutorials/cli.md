@@ -7,7 +7,7 @@
 Install the package and activate your virtual environment:
 
 ```bash
-$ pip install hecss
+$ pip install "hecss[ifc]"
 ```
 
 Every transcript below is generated from a real command by `python docs/gen_cli_examples.py`;
@@ -16,8 +16,10 @@ transcripts and figures are current with
 `python docs/gen_cli_examples.py --check`.
 
 The sampling commands need VASP and a `./run-calc` wrapper (described below).
-The post-processing commands run on the data shipped in `example/` without
-VASP, so their output and plots are reproduced here.
+The post-processing commands run on the data in `example/` without VASP, so
+their output and plots are reproduced here. `example/` is part of a source
+checkout, not of the installed wheel; use your own structure and DFSET files
+when running from an installation.
 
 ## Command line hecss sampler
 
@@ -98,7 +100,7 @@ The above command will put the generated samples inside the `T_100` directory, t
 Calling the sampler with N=0 runs only width scale (eta) estimation procedure for the temperature range 0-T Kelvin. The calculated value may be used as the -w parameter in subsequent calculations. Possibly even for temperatures outside of this range. Passing `-w` explicitly disables this estimation.
 
 ```bash
-~$ hecss_sampler -W TMP/cli -T 1000 -N 0 -e 10 -k 0 -c ./run-calc.sh example/VASP_3C-SiC/1x1x1/sc_1x1x1/CONTCAR
+~$ hecss_sampler -W TMP/cli -T 1000 -N 0 -e 10 -k 0 -c ./run-calc example/VASP_3C-SiC/1x1x1/sc_1x1x1/CONTCAR
 ```
 
 ## Calculating amplitude correction data
@@ -106,7 +108,7 @@ Calling the sampler with N=0 runs only width scale (eta) estimation procedure fo
 The amplitude correction data can be saved into the file (-s parameter) and used in subsequent calculations (see below). This will speed up the initial equilibration of the degrees of freedom. This will be merged with eta estimation in future versions.
 
 ```bash
-~$ hecss_sampler -W TMP/cli -T 300 -N 10 -w 1.85 -c ./run-calc.sh -s scale.dat example/VASP_3C-SiC/1x1x1/sc_1x1x1/CONTCAR
+~$ hecss_sampler -W TMP/cli -T 300 -N 10 -w 1.85 -c ./run-calc -s scale.dat example/VASP_3C-SiC/1x1x1/sc_1x1x1/CONTCAR
 ```
 
 ## Calculate initial amplitude correction
@@ -122,7 +124,7 @@ A short scale history is included with the docs, so the conversion itself can be
 ## Continue the calculation
 
 ```bash
-~$ hecss_sampler -W TMP/cli -T 300 -N 10 -w 1.85 -c ./run-calc.sh -s scale.dat -a TMP/cli/iscale.dat example/VASP_3C-SiC/1x1x1/sc_1x1x1/CONTCAR
+~$ hecss_sampler -W TMP/cli -T 300 -N 10 -w 1.85 -c ./run-calc -s scale.dat -a TMP/cli/iscale.dat example/VASP_3C-SiC/1x1x1/sc_1x1x1/CONTCAR
 ```
 
 ## Sampling re-shaping
@@ -159,8 +161,12 @@ The recommended interface is the **fit → generate → reweight** canonical
 sampler (`hecss.pipeline`). It replaces the legacy `hecss_sampler`
 amplitude-feedback loop (`hecss.core.HECSS`, deprecated).
 
+--8<-- "docs/_generated/cli/canonical_version.txt"
+
+--8<-- "docs/_generated/cli/canonical_help.txt"
+
 ```bash
-hecss_canonical FNAME -T 300 -W WORK -N 10 --cutoff 3 -C VASP -c ./runcalc.sh -s 666
+hecss_canonical FNAME -T 300 -W WORK -N 10 --cutoff 3 -C VASP -c ./run-calc -s 666
 ```
 
 - `FNAME` — converged/optimized **supercell** structure (e.g. `sc/CONTCAR`).
@@ -169,24 +175,24 @@ hecss_canonical FNAME -T 300 -W WORK -N 10 --cutoff 3 -C VASP -c ./runcalc.sh -s
 - `-W/--workdir`, `-T/--temp`, `-N/--nsamples` (`n_eval`, default 10),
   `--n-train` (2), `--n-out`, `--cutoff` (int shells / float Å, default 2),
   `-d/--dfset`, `-q/--quiet`, `-V`.
-- `-C/--calc` `VASP`(default)/`EMT`/`Tersoff`/`KIM`; `-c/--command`;
-  `--tersoff-file` (Tersoff); `--kim-model` (KIM); `--setups`-style VASP
-  via `runcalc.sh`.
+- `-C/--calc` `VASP`(default)/`EMT`/`Tersoff`/`KIM`; `-c/--command` points to
+  the VASP wrapper; `--tersoff-file` (Tersoff); `--kim-model` (KIM). VASP
+  input details (setups, smearing, convergence) belong in that wrapper.
 - `-k/--nwork N` — **parallel DFT workers** (`nwork`); each worker gets a
   fresh calculator clone + unique `WORK/NNNN`. **Does not change results**
   at fixed `-s` seed.
 - `-s/--seed N` — **required for reproducibility**. `seed=None` → not
-  reproducible. Same seed+code+structure+`nwork`+inputs → identical
-  `DFSET.dat`. k=1 ≡ k=N at fixed seed. VASP itself may still vary
-  (`EDIFF`/`NPAR`/kpts/`runcalc.sh`); tighten for bit-reproducibility.
+  reproducible. With local calculators, the same seed, code, structure and
+  inputs give identical `DFSET.dat` for any `nwork`. VASP runs may still vary
+  (`EDIFF`, `NPAR`, k-points, wrapper); tighten those for reproducibility.
 - `--weight-policy` `canonical`(default)/`coverage`/`canonical-last`;
   `--tau`; `--dft-budget`; `--energy0 E0` (skip E₀ DFT);
   `--restart` (use converged energy of existing VASP calculation as E0).
-- Adaptive-refinement knobs `max_blocks=10`, `ess_threshold=0.5`,
-  `force_threshold=0.3`. CLI exposes **`--max-blocks`, `--ess-threshold`,
-  `--force-threshold`** (default `None` → `run()` default / restored
-  checkpoint); on `--resume`, `max_blocks` is total *for this call*, and
-  Stage 4 is skipped if already converged.
+- Adaptive-refinement knobs: `--max-blocks` (10), `--ess-threshold` (0.5),
+  `--force-threshold` (0.3). `max_blocks` counts **additional adaptive
+  blocks** — a fresh run also takes one production batch, and a resume adds
+  up to that many new batches. Defaults are restored from the checkpoint on
+  resume; Stage 4 is skipped if already converged or the DFT budget is spent.
 
 ### Outputs
 
@@ -199,8 +205,8 @@ hecss_canonical FNAME -T 300 -W WORK -N 10 --cutoff 3 -C VASP -c ./runcalc.sh -s
 ### Continue a previous calculation (`.npz`, `--resume`)
 
 ```bash
-hecss_canonical FNAME -W WORK -C VASP -c ./runcalc.sh \
-  --resume WORK/DFSET.npz -N 10 -k 3 -s 666
+hecss_canonical FNAME -W WORK -C VASP -c ./run-calc \
+  --resume WORK/DFSET.npz -k 3 -s 666
 ```
 
 or Python:
@@ -220,14 +226,21 @@ resume_from_checkpoint(
 - Checkpoint auto-saved as `DFSET.npz`. Restores `phi`, `fc`, accumulated
   dataset, `temperature`, `cutoff`, `nat`, `energy0`, `weight_policy`,
   `tau`, `n_eval`, `n_train`, `seed`, `ess_threshold`, `force_threshold`,
-  `max_blocks`, `dft_budget`. **Only `nat`, not structure**; `cryst`/FNAME
-  required. `None` → restored. `n_out` not stored.
-- `max_blocks`=total for this resume; `nwork` supported; outputs
-  `DFSET.dat`, `DFSET_raw.dat`, **new `.npz`** for chaining.
-- **`-N` caveat:** CLI `-N` default 10 → on `--resume` without `-N`,
-  `n_eval=10` overrides checkpoint; pass `-N`. `-s` omitted → restored
-  seed; no-seed originals can't reproduce. `-k`.
-- `--restart` (converged VASP energy used as E0) vs `--resume`
-  (hecss `.npz`): independent; `--energy0` also skips E₀ and wins over
-  `--restart`. Continues **Stage 4→5**.
+  `max_blocks`, `dft_budget`, `task_counter` and the generator state, so a
+  fixed-seed resume continues the proposal stream rather than replaying it.
+  **Only `nat`, not the structure**; `cryst`/FNAME is required. Omitted
+  options are restored; `n_out` is not stored, so it defaults to all
+  candidates. Checkpoints written before the RNG state was saved warn and
+  fall back to re-seeding.
+- `--max-blocks` on resume is the number of **additional** adaptive blocks
+  for this call. `nwork` is supported; outputs are `DFSET.dat`,
+  `DFSET_raw.dat` and a **new `.npz`** for chaining.
+- `-N/--nsamples` is unset by default: without it the checkpoint's `n_eval`
+  is used. Passing `-s` explicitly overrides the stored seed; if the
+  original run had no seed, exact reproduction is impossible.
+- `--energy0` and `--restart` are honoured on resume: an E0 supplied here
+  replaces the stored one and shifts the energies written to the DFSET.
+  `--restart` (converged VASP energy) and `--resume` (checkpoint) are
+  independent; an explicit `--energy0` wins over `--restart`. Stage 4 then
+  Stage 5 are re-run.
 - Background notes: [Canonical configuration sampler](../background.md#canonical-configuration-sampler-fit-generate-reweight).
