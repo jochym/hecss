@@ -40,7 +40,7 @@ def test_rsync_transfer_builds_both_directions(monkeypatch):
     assert "-a" in calls[0] and "-e" in calls[0]
     assert calls[0][-1] == "cluster:/scratch/me/hecss/job/INCAR"
     assert calls[1][-2] == "cluster:/scratch/me/hecss/job/"
-    assert calls[1][-1] == "/tmp/job"
+    assert calls[1][-1] == "/tmp/job/"
 
 
 def test_extra_inputs_are_copied_into_task_directory(tmp_path):
