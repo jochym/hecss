@@ -1,21 +1,23 @@
-"""Remote VASP integration tests using ssh/scp and a SLURM submission host.
+"""Remote VASP integration tests using the wrapper on a remote host.
 
-The tests invoke the wrapper in ``example/scripts/hecss-vasp-remote`` through
-the normal ASE ``command`` hook, so no HECSS code path is specialised for the
-remote host. Configure the environment before running them:
+The tests run through the same command hook used by ASE, so no HECSS code
+path is specialised for the remote host. Configure the environment before
+running them; they are skipped when it is incomplete:
 
-    HECSS_VASP_REMOTE_HOST=cluster HECSS_VASP_REMOTE_BASE=/scratch/me/hecss \
-    HECSS_VASP_REMOTE_RUN=/scratch/me/bin/run-vasp \
+    HECSS_VASP_REMOTE_HOST=sci HECSS_VASP_REMOTE_BASE=/scratch/me/hecss \
+    HECSS_VASP_REMOTE_RUN="/usr/local/bin/run-vasp6 -q small -N 1 -p 16 -- -W" \
         pytest -m vasp -k remote
 
-``HECSS_VASP_REMOTE_BASE`` must exist on the host. The tests are skipped when
-it is not configured or ssh/scp are unavailable. Every calculation uses a
-2x2x2 k-point grid to keep the queue time short.
+``HECSS_VASP_REMOTE_BASE`` must exist on the host. The pipeline test also
+needs ASE pseudopotentials (``VASP_PP_PATH``) and a local POTCAR source; it is
+skipped without them. These tests are marked ``vasp`` and never run in the
+default suite.
 """
 
 import os
 import shlex
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -25,6 +27,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 WRAPPER = ROOT / "example/scripts/hecss-vasp-remote"
 STRUCTURE = ROOT / "example/VASP_3C-SiC/1x1x1/sc_1x1x1"
+INPUTS = ("INCAR", "KPOINTS", "POSCAR", "POTCAR")
 
 
 def configured():
@@ -33,14 +36,14 @@ def configured():
         and os.environ.get("HECSS_VASP_REMOTE_BASE")
         and os.environ.get("HECSS_VASP_REMOTE_RUN")
         and shutil.which("ssh")
-        and shutil.which("scp")
+        and (shutil.which("rsync") or shutil.which("scp"))
         and WRAPPER.is_file()
     )
 
 
 pytestmark = [
     pytest.mark.vasp,
-    pytest.mark.skipif(not configured(), reason="remote SLURM VASP is not configured"),
+    pytest.mark.skipif(not configured(), reason="remote VASP host is not configured"),
 ]
 
 
@@ -49,38 +52,40 @@ def remote_command():
 
 
 def test_remote_single_point(tmp_path):
-    from ase.calculators.vasp import Vasp
+    """One 1x1x1 calculation is staged, run and synced back by the wrapper."""
+    task = tmp_path / "sc"
+    task.mkdir()
+    for name in INPUTS:
+        shutil.copyfile(STRUCTURE / name, task / name)
+
+    subprocess.run([sys.executable, str(WRAPPER)], cwd=task, check=True,
+                   timeout=600)
+
+    assert (task / "vasprun.xml").exists()
     from ase.io import read
 
-    task = tmp_path / "single"
-    task.mkdir()
-    shutil.copyfile(STRUCTURE / "POTCAR", task / "POTCAR")
-    atoms = read(STRUCTURE / "POSCAR")
-    atoms.calc = Vasp(directory=str(task), command=remote_command(),
-                      nsw=0, kpts=(2, 2, 2))
-    energy = atoms.get_potential_energy()
-    assert np.isfinite(energy)
+    atoms = read(task / "vasprun.xml")
+    assert np.isfinite(atoms.get_potential_energy())
     assert atoms.get_forces().shape == (len(atoms), 3)
-    assert (task / "vasprun.xml").exists()
 
 
-def test_remote_canonical_pipeline(tmp_path, monkeypatch):
+@pytest.mark.skipif(not os.environ.get("VASP_PP_PATH"),
+                    reason="ASE pseudopotentials are required for the pipeline test")
+def test_remote_canonical_pipeline(tmp_path):
     from ase.calculators.vasp import Vasp
     from ase.io import read
 
     from hecss.pipeline import run
     from hecss.util import load_dfset
 
-    # The wrapper copies POTCAR into every per-task directory.
-    monkeypatch.setenv("HECSS_VASP_REMOTE_POTCAR", str(STRUCTURE / "POTCAR"))
     cryst = read(STRUCTURE / "POSCAR")
 
     def factory():
         return Vasp(command=remote_command(), nsw=0, kpts=(2, 2, 2))
 
     result = run(
-        cryst, factory, 300.0, cutoff=2.0, n_train=1, n_eval=2, n_out=2,
-        seed=1, max_blocks=0, energy0=-100.0,
+        cryst, factory, 300.0, cutoff=3.0, n_train=1, n_eval=2, n_out=2,
+        seed=1, max_blocks=0, energy0=None,
         directory=str(tmp_path / "WORK"), output=str(tmp_path / "DFSET.dat"),
         verbose=False,
     )
