@@ -64,8 +64,12 @@ uv pip install -e '.[dev]'
 .venv/bin/mkdocs build --strict          # documentation
 ```
 
-VASP tests require a VASP executable and a working setup in the dedicated
-environment; set `HECSS_VASP_COMMAND` if VASP is invoked through a wrapper.
+VASP tests require either a local VASP executable (set `HECSS_VASP_COMMAND`
+if it is invoked through a wrapper) or a remote SLURM host configured with
+`HECSS_VASP_REMOTE_HOST` and `HECSS_VASP_REMOTE_BASE`; run the latter with
+`pytest -m vasp -k remote`. See the
+[VASP workflow tutorial](https://jochym.github.io/hecss/tutorials/vasp-workflow/)
+for the remote wrapper and its configuration.
 
 ## Documentation and source
 

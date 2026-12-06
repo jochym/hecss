@@ -1,0 +1,11 @@
+#!/bin/bash
+#SBATCH --job-name=@JOB_NAME@
+#SBATCH --partition=@PARTITION@
+#SBATCH --nodes=1
+#SBATCH --ntasks=@NTASKS@
+#SBATCH --time=@TIME@
+#SBATCH --output=vasp.out
+#SBATCH --error=vasp.err
+
+cd @WORKDIR@ || exit 1
+srun @VASP@

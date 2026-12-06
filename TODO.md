@@ -32,6 +32,9 @@ work is done. Items marked "on request" are deliberately deferred.
 
 ## Infrastructure (open)
 
+- [ ] Add an sshfs transfer mode to `example/scripts/hecss-vasp-remote` if
+      mounted shared storage is preferred over scp; copy mode with SLURM is
+      implemented and covered by `tests/test_vasp_remote.py`.
 - [ ] The GitHub `asap` job passes only by skipping: the PyPI `asap3` there has
       no OpenKIM models. Decide whether to add a conda/OpenKIM setup step for
       real integration coverage; local `uv` runs do exercise these tests.

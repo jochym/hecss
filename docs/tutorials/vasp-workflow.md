@@ -124,3 +124,55 @@ for T in T_list:
 ![](../figures/05_vasp_workflow-3.png)
 
 ![](../figures/05_vasp_workflow-4.png)
+
+## Running VASP on a remote SLURM host
+
+When VASP is available only on a submission host, use the wrapper at
+`example/scripts/hecss-vasp-remote` as the ASE `Vasp` command. It:
+
+1. copies INCAR, POSCAR, KPOINTS, POTCAR and optional restart files from the
+   local per-task directory to a unique directory on the remote host with
+   `scp`;
+2. submits a SLURM job with `sbatch -W`, which blocks until the job ends;
+3. copies all result files back (including `vasprun.xml` and the SLURM logs);
+4. removes the remote directory on success, or keeps it and prints its path
+   on failure.
+
+Nothing in `hecss/` is changed: the wrapper is just the calculator command,
+so per-task directories and `nwork` keep working as before.
+
+Required environment variables:
+
+- `HECSS_VASP_REMOTE_HOST` — ssh alias of the submission host;
+- `HECSS_VASP_REMOTE_BASE` — existing staging directory on that host;
+- `HECSS_VASP_REMOTE_POTCAR` — local POTCAR, copied into each task directory
+  (the canonical pipeline creates new directories for every DFT task).
+
+Optional variables: `HECSS_VASP_REMOTE_JOB_TEMPLATE` (default is
+`example/scripts/vasp-remote.job.example`), `HECSS_VASP_REMOTE_SUBMIT`
+(default `sbatch -W {script}`, must block), `HECSS_VASP_REMOTE_PARTITION`,
+`HECSS_VASP_REMOTE_NTASKS`, `HECSS_VASP_REMOTE_TIME`,
+`HECSS_VASP_REMOTE_VASP`, `HECSS_VASP_REMOTE_INPUTS` and
+`HECSS_VASP_REMOTE_TIMEOUT`. The job template uses the placeholders
+`@JOB_NAME@`, `@PARTITION@`, `@NTASKS@`, `@TIME@`, `@WORKDIR@` and `@VASP@`.
+Key-based, non-interactive ssh is assumed (`BatchMode=yes`).
+
+```bash
+export HECSS_VASP_REMOTE_HOST=cluster
+export HECSS_VASP_REMOTE_BASE=/scratch/me/hecss
+export HECSS_VASP_REMOTE_POTCAR=$PWD/POTCAR
+hecss_canonical sc/CONTCAR -T 300 -C VASP \
+  -c "$PWD/example/scripts/hecss-vasp-remote" -N 2 --n-train 1 -s 1
+```
+
+The integration tests in `tests/test_vasp_remote.py` exercise a single
+single-point calculation and a small canonical run through this path:
+
+```bash
+HECSS_VASP_REMOTE_HOST=cluster HECSS_VASP_REMOTE_BASE=/scratch/me/hecss \
+  pytest -m vasp -k remote
+```
+
+They are skipped unless the host variables are set. The sshfs variant is not
+implemented yet; with a mounted filesystem the transfer steps would be
+dropped and only the submission/wait step would remain.
