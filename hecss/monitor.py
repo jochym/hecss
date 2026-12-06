@@ -223,8 +223,8 @@ def plot_omega(omega):
 `omega` is the dictionary returned by `build_omega`; one curve with the
 standard deviation of the frequencies is drawn for each k point."""
     for k, o in omega.items():
-        if len(o[0])<2 :
-            return
+        if len(o[0]) < 2:
+            continue
         l = k
         if k == 'G':
             l = '$\\Gamma$'
@@ -529,14 +529,17 @@ def plot_virial_stat(cryst, smpl, T, normal=False):
     xlabel('Virial/Temperature');
 
 def plot_acceptance_history(smpl):
-    """Plot the approximate acceptance ratio over sampling steps.
+    """Plot the running acceptance ratio over sampling steps.
 
-The ratio is inferred from repeated configuration indices in the sample
-list `smpl`."""
-    figure(figsize=(10,4))
-    na = array([n for i, n, x, f, e in smpl])
-    na = cumsum((na[1:]-na[:-1])%2)
-    plot(100*(na/arange(1,len(na)+1))[1:])
+    The sample tuples are ``(number, index, displacement, forces, energy)``;
+    ``index`` repeats when a configuration is repeated, so a step counts as
+    accepted when the index changes."""
+    figure(figsize=(10, 4))
+    index = array([n for i, n, x, f, e in smpl])
+    if len(index) < 2:
+        return
+    accepted = cumsum((index[1:] != index[:-1]).astype(float))
+    plot(100 * accepted / arange(1, len(accepted) + 1))
     xlabel('Step')
     ylabel('Acceptance ratio (approx., %)');
 

@@ -55,6 +55,12 @@ async def _arun(self: Vasp, command=None, out=None, directory=None):
             )
 
     stdout, stderr = await proc.communicate()
+    if out is not None:
+        if stdout:
+            out.write(stdout.decode(errors='replace'))
+        if stderr:
+            out.write(stderr.decode(errors='replace'))
+        out.flush()
 
     # DEBUG
     # print(f'[{command!r} exited with {proc.returncode}]')

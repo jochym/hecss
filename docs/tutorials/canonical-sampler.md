@@ -96,7 +96,8 @@ An explicit `--energy0` takes precedence over `--restart`. VASP settings
    evaluated. This repeats up to `max_blocks` times or until `dft_budget` is
    reached; exhausting the budget warns and still writes the ensemble.
 6. **Ensemble selection**: weights are converted to integer multiplicities
-   by stratified systematic resampling and written as a DFSET. No DFT result
+   by systematic resampling (equally spaced points on the weight CDF) and
+   written as a DFSET. No DFT result
    is discarded — every evaluation stays in `DFSET_raw.dat` and the fit
    dataset.
 

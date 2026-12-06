@@ -1,5 +1,7 @@
 """Accumulation, importance weights and systematic resampling."""
 
+import warnings
+
 import ase.units as un
 import numpy as np
 
@@ -74,6 +76,12 @@ def weights(dataset, temperature, policy="canonical", tau=1.0, energy0=0.0):
             if np.all(np.isfinite(model)):
                 exponent = -(delta - model) / (kT * tau)
             else:
+                warnings.warn(
+                    "Records without a model energy (bootstrap batch) get unit "
+                    "weight under this policy.",
+                    RuntimeWarning,
+                    stacklevel=2,
+                )
                 exponent = np.zeros_like(delta)
             log_weights.append(np.array(exponent))
     log_weights = np.concatenate(log_weights) if log_weights else np.zeros(0)
@@ -96,6 +104,8 @@ def systematic_resample(w, count, rng=None):
         return np.zeros(len(w), dtype=int)
     cdf = np.cumsum(w)
     if not np.isfinite(cdf[-1]) or cdf[-1] <= 0:
+        warnings.warn("Weights are invalid; falling back to uniform resampling.",
+                      RuntimeWarning, stacklevel=2)
         cdf = np.arange(1, len(w) + 1, dtype=float) / len(w)
     else:
         cdf /= cdf[-1]

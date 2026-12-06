@@ -426,6 +426,8 @@ def plot_bands( bands, output, x, sixel, width, height, label, nodecor):
 
     if output:
         plt.savefig(output)
+    if x:
+        plt.show()
     if sixel:
         try :
             import sixelplot

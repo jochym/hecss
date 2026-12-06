@@ -134,6 +134,34 @@ def test_coverage_weights_are_finite_with_bootstrap_batch():
     assert systematic_resample(w, 5).sum() == 5
 
 
+def test_systematic_resampling_uses_one_offset():
+    w = np.array([1.0, 2.0, 3.0])
+    rng = np.random.default_rng(4)
+    offset = np.random.default_rng(4).random()
+    cdf = np.cumsum(w) / w.sum()
+    positions = (np.arange(7) + offset) / 7
+    expected = np.bincount(np.searchsorted(cdf, positions), minlength=len(w))
+    assert np.array_equal(systematic_resample(w, 7, rng=rng), expected)
+
+
+def test_systematic_resampling_warns_for_degenerate_weights():
+    with pytest.warns(RuntimeWarning, match="uniform resampling"):
+        result = systematic_resample(np.zeros(3), 6, rng=np.random.default_rng(1))
+    assert result.sum() == 6
+
+
+def test_coverage_policy_warns_for_records_without_model():
+    dataset = []
+    accumulate(dataset, np.zeros((1, 2, 3)), np.zeros((1, 2, 3)),
+               np.array([1.0]), np.zeros(1), None, block=0)
+    accumulate(dataset, np.zeros((2, 2, 3)), np.zeros((2, 2, 3)),
+               np.array([1.1, 1.2]), np.zeros(2), np.zeros(2), block=1)
+    with pytest.warns(RuntimeWarning, match="bootstrap batch"):
+        w, ess = weights(dataset, 300.0, policy="coverage")
+    assert np.all(np.isfinite(w))
+    assert ess > 0
+
+
 def test_clipped_count_reports_unstable_non_translation_modes():
     phi = np.diag([-3.0, -2.0, -1.0, -0.5, 2.0, 3.0])
     assert clipped_count(phi) == 1

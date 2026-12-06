@@ -14,9 +14,7 @@ import ase
 import ase.units as un
 import numpy as np
 from ase.calculators import calculator
-from ase.data import chemical_symbols
 from fastcore.basics import patch
-from numpy import sqrt
 from scipy import stats
 from scipy.special import expit
 from spglib import get_symmetry_dataset
@@ -106,38 +104,6 @@ class HECSS:
             
         self.samplers = {}
         
-    def smpl_print(self):
-        return
-        max_r = 15
-        if pbar:
-            if i==0:
-                pbar.set_postfix(Sample='burn-in', n=k, w=w,
-                                 dE=f'{(e_star-E_goal)/Es:+6.2f} sigma', 
-                                 xs=f'{sqrt(xscale.std()):6.3f}')
-            else :
-                pbar.set_postfix(xs=f'{sqrt(xscale.std()):6.3f}', config=f'{i:04d}', 
-                                 w=w, w_bar=f'{np.mean([_[0] for _ in wl]) if wl else w:7.3f}')
-        elif pbar is None :
-            if i==0:
-                print(f'Burn-in sample {sqrt(xscale.std()):6.3f}:{k}'
-                      f'  w:{w:.4f}'
-                      f'  dE:{(e_star-E_goal)/Es:+6.2f} sigma', end='\n')
-            else :
-                print(f'Sample {sqrt(xscale.std()):6.3f}:{n:04d}'
-                      f'w:{w:.4f}  <w>:{np.mean([_[0] for _ in wl]) if wl else w:.4f}', end='\n')
-            sys.stdout.flush()
-        else :
-            pass
-
-        
-    def print_xs(self, c, s):
-        return
-        elmap = c.get_atomic_numbers()
-        for el in sorted(set(elmap)):
-            print(f'{chemical_symbols[el]:2}: {s[elmap==el,:].mean():8.4f}', end='  ')
-        print()
-        
-    
 
 @patch 
 def __get_calculator(self: HECSS):
@@ -459,38 +425,38 @@ def _sampler_ser(self: HECSS, T_goal, N=None, delta_sample=0.01, sigma=2,
 
     while True:
 
-        # print_xs(cryst, xscale)
+
         #x_star =  Q.rvs(size=dim, scale=w * w_scale * xscale)
         x_star = xscale * Q.rvs(size=dim, scale=w)
 
         assert x_star.shape == dim        
 
-        if verb and (n>0 or k>0):
-            self.smpl_print()
-        
         cr.set_positions(self.cryst.get_positions()+x_star)
         try :
             cr.calc.set(directory=f'{basedir}/smpl/{i:04d}')
         except AttributeError :
             pass
 
-        try :
+        try:
             if modify is not None:
                 e_star, f_star = modify(cr, self.cryst, 's', *(modify_args or ()))
             else:
                 e_star = cr.get_potential_energy()
                 f_star = cr.get_forces()
-                if not cr.calc.converged:
-                    print(f"Calculator in {cr.calc.directory} did not converge.\n", file=sys.stderr)
-                    print("Replacing with next displacement.", file=sys.stderr)
-                    continue
-        except AttributeError:
-            # convergence not supported in calculator
-            pass
         except calculator.CalculatorError:
             print(f"Calculator in {cr.calc.directory} faild.\n", file=sys.stderr)
             print("Replacing with next displacement.", file=sys.stderr)
             continue
+        if modify is None:
+            try:
+                converged = cr.calc.converged
+            except AttributeError:
+                converged = True  # calculator does not report convergence
+            if not converged:
+                print(f"Calculator in {cr.calc.directory} did not converge.\n",
+                      file=sys.stderr)
+                print("Replacing with next displacement.", file=sys.stderr)
+                continue
 
         e_star = (e_star-Ep0)/nat
         
@@ -564,7 +530,7 @@ def _sampler_ser(self: HECSS, T_goal, N=None, delta_sample=0.01, sigma=2,
         
         if self._pbar:
             self._pbar.set_postfix_str(f'sampling eta={eta:.3g}')
-        self.smpl_print()
+
         if self._pbar:
             self._pbar.update()
 
@@ -891,15 +857,12 @@ async def __sampler_aio(self: HECSS, T_goal, N=None, delta_sample=0.01, sigma=2,
 
     while True:
 
-        # print_xs(cryst, xscale)
+
         #x_star =  Q.rvs(size=dim, scale=w * w_scale * xscale)
         x_star = xscale * Q.rvs(size=dim, scale=w)
 
         assert x_star.shape == dim        
 
-        if verb and (n>0 or k>0):
-            self.smpl_print()
-        
         cr.set_positions(self.cryst.get_positions()+x_star)
         try :
             cr.calc.set(directory=f'{basedir}/smpl/{i:04d}')
@@ -989,7 +952,7 @@ async def __sampler_aio(self: HECSS, T_goal, N=None, delta_sample=0.01, sigma=2,
         
         if self._pbar:
             self._pbar.set_postfix_str(f'sampling eta={eta:.3g}')
-        self.smpl_print()
+
         if self._pbar:
             self._pbar.update()
 
@@ -998,28 +961,6 @@ async def __sampler_aio(self: HECSS, T_goal, N=None, delta_sample=0.01, sigma=2,
         if N is not None and n >= N:
             # print('Generator terminated')
             break
-
-@patch
-def _sampler_aio(self: HECSS, T_goal, N=None, delta_sample=0.01, sigma=2,
-             eqdelta=0.05, eqsigma=0.2, xi=1, chi=1,
-             modify=None, modify_args=(), symprec=1e-5,
-             width_list=None, dofmu_list=None, xscale_list=None,
-             verb=True, nwork=None):
-    '''
-    Runner for the parallel version of the sampler.
-    '''
-    
-    if nwork is None:
-        # Silent. This is parallel version. Use serial version instead.
-        raise NotImplementedError
-    
-    if self.calc.name in ('vasp',):
-        raise NotImplementedError
-    else :
-        # Warn if the call was for unsupported calculator. 
-        print('WARNING: Parallel execution supported only for some calculators.')
-        print('Using serial version')
-        raise NotImplementedError
 
 import asyncio
 import traceback
@@ -1057,7 +998,8 @@ async def __estimate_width_scale_aio(self: HECSS, n=1, Tmin=0, Tmax=600,
     nothing. Use `estimate_width_scale` for the public result.
     '''
     results = []
-    
+    failures = []
+
     async def worker(q, i):
         while not q.empty():
             (T, w, dx, clc) = await q.get()
@@ -1069,8 +1011,9 @@ async def __estimate_width_scale_aio(self: HECSS, n=1, Tmin=0, Tmax=600,
                 if pbar:
                     pbar.update()
             except Exception as e:
+                failures.append(e)
                 print(f"Error executing task: {e}")
-                traceback.print_exc() 
+                traceback.print_exc()
 
     
     # print('Parallel estimate_width_scale')
@@ -1123,7 +1066,12 @@ async def __estimate_width_scale_aio(self: HECSS, n=1, Tmin=0, Tmax=600,
 
     if nwork is None or nwork < 1:
         nwork = structs.qsize()
-    await asyncio.gather(*[worker(structs, _) for _ in range(nwork)]) 
+    await asyncio.gather(*[worker(structs, _) for _ in range(nwork)])
+    if failures:
+        raise RuntimeError(
+            f"{len(failures)} of {len(failures) + len(results)} width-estimation "
+            "calculations failed"
+        ) from failures[0]
 
     while results:
         T, w, dx, clc = results.pop()

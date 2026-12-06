@@ -20,6 +20,15 @@ def test_alamode_tool_defaults_are_portable():
         assert "/home/" not in str(params[name].default)
 
 
+def test_acceptance_history_counts_index_changes(monkeypatch):
+    captured = {}
+    monkeypatch.setattr(monitor, "plot", lambda y: captured.setdefault("y", y))
+    smpl = [(0, 0, None, None, None), (1, 1, None, None, None),
+            (2, 1, None, None, None), (3, 2, None, None, None)]
+    monitor.plot_acceptance_history(smpl)
+    assert np.allclose(captured["y"], [100.0, 50.0, 200.0 / 3.0])
+
+
 def test_moving_average():
     values = np.arange(10.0)
     result = moving_average(values, 3)

@@ -28,7 +28,6 @@ def _fresh_calculator(calculator):
             fresh.set(command=command)
         except AttributeError:
             fresh.command = command
-        fresh.command = command
     return fresh
 
 
@@ -43,13 +42,16 @@ def _run_one(cryst, calculator, index, displacement, directory, task_id=None):
     )
     atoms.set_positions(cryst.get_positions() + displacement)
     if directory is not None:
+        # Use task_id if provided for unique directory, otherwise fall back to index
+        task_dir = f"{directory}/{task_id:04d}" if task_id is not None else f"{directory}/{index:04d}"
+        os.makedirs(task_dir, exist_ok=True)
         try:
-            # Use task_id if provided for unique directory, otherwise fall back to index
-            task_dir = f"{directory}/{task_id:04d}" if task_id is not None else f"{directory}/{index:04d}"
-            os.makedirs(task_dir, exist_ok=True)
             atoms.calc.set(directory=task_dir)
-        except AttributeError:
-            pass
+        except AttributeError as exc:
+            raise ValueError(
+                "Calculator does not support per-task directories; "
+                "pass directory=None to evaluate() instead"
+            ) from exc
     return index, atoms.get_potential_energy(), atoms.get_forces()
 
 
