@@ -38,6 +38,7 @@ with explicit timeouts. Key-based authentication is assumed.
 | `HECSS_VASP_REMOTE_HOST` | ssh alias of the submission host | required |
 | `HECSS_VASP_REMOTE_BASE` | existing staging directory on that host | required |
 | `HECSS_VASP_REMOTE_POTCAR` | local POTCAR copied into each task directory | none |
+| `HECSS_VASP_REMOTE_INPUT_DIR` | local directory of extra inputs (e.g. KPOINTS) copied into each task directory | none |
 | `HECSS_VASP_REMOTE_RUN` | ready-made host command, bypasses SLURM (see below) | none |
 | `HECSS_VASP_REMOTE_JOB_TEMPLATE` | job template path | `vasp-remote.job.example` beside the script |
 | `HECSS_VASP_REMOTE_SUBMIT` | submit command with `{script}` placeholder | `sbatch -W {script}` |
@@ -77,7 +78,9 @@ staging, copy-back and cleanup rules apply.
 
 `HECSS_VASP_REMOTE_POTCAR` matters for the canonical sampler: every DFT task
 gets a fresh directory, so the wrapper copies the POTCAR into each one before
-uploading.
+uploading. ASE writes KPOINTS only when the calculator has a `kpts` setting;
+the canonical CLI does not set one, so point `HECSS_VASP_REMOTE_INPUT_DIR` at
+a directory containing KPOINTS when using the CLI.
 
 ### Usage from the CLI
 

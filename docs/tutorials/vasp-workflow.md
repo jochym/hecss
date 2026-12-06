@@ -151,7 +151,9 @@ Required environment variables:
 - `HECSS_VASP_REMOTE_HOST` — ssh alias of the submission host;
 - `HECSS_VASP_REMOTE_BASE` — existing staging directory on that host;
 - `HECSS_VASP_REMOTE_POTCAR` — local POTCAR, copied into each task directory
-  (the canonical pipeline creates new directories for every DFT task).
+  (the canonical pipeline creates new directories for every DFT task);
+- `HECSS_VASP_REMOTE_INPUT_DIR` — optional directory of extra inputs such as
+  KPOINTS, also copied into each task directory.
 
 Optional variables: `HECSS_VASP_REMOTE_RUN` (ready-made host command,
 bypasses SLURM), `HECSS_VASP_REMOTE_JOB_TEMPLATE` (default is

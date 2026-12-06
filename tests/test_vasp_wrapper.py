@@ -24,3 +24,14 @@ def test_direct_run_command_is_shell_safe():
         Path("/scratch/a b"), "job 1", "vasp_std",
     )
     assert command == "cd '/scratch/a b' && vasp_std -j 'job 1'"
+
+
+def test_extra_inputs_are_copied_into_task_directory(tmp_path):
+    module = load_wrapper()
+    source = tmp_path / "inputs"
+    source.mkdir()
+    (source / "KPOINTS").write_text("automatic\n0\ngamma\n4 4 4\n")
+    task = tmp_path / "0001"
+    task.mkdir()
+    assert module.add_extra_inputs(task, source) == ["KPOINTS"]
+    assert (task / "KPOINTS").read_text() == (source / "KPOINTS").read_text()

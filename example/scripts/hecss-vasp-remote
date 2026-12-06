@@ -17,6 +17,8 @@ Configuration is entirely through environment variables:
   HECSS_VASP_REMOTE_HOST        ssh alias of the submission host (required)
   HECSS_VASP_REMOTE_BASE        staging directory on that host (required)
   HECSS_VASP_REMOTE_POTCAR      local POTCAR to copy into task directories
+  HECSS_VASP_REMOTE_INPUT_DIR   directory of extra inputs (e.g. KPOINTS)
+                                copied into each task directory
   HECSS_VASP_REMOTE_RUN         command run over ssh, {workdir}, {job_name}
                                 and {vasp} placeholders; bypasses SLURM
   HECSS_VASP_REMOTE_JOB_TEMPLATE  job template (default: next to this script)
@@ -46,6 +48,7 @@ from pathlib import Path
 TIMEOUT = int(os.environ.get("HECSS_VASP_REMOTE_TIMEOUT", "3600"))
 HOST = os.environ.get("HECSS_VASP_REMOTE_HOST")
 BASE = os.environ.get("HECSS_VASP_REMOTE_BASE")
+EXTRA_INPUTS = os.environ.get("HECSS_VASP_REMOTE_INPUT_DIR")
 RUN = os.environ.get("HECSS_VASP_REMOTE_RUN")
 SUBMIT = os.environ.get("HECSS_VASP_REMOTE_SUBMIT", "sbatch -W {script}")
 PARTITION = os.environ.get("HECSS_VASP_REMOTE_PARTITION", "small")
@@ -82,6 +85,21 @@ def upload(source, destination):
     local(SCP + [str(source), f"{HOST}:{destination}"])
 
 
+def add_extra_inputs(workdir, source):
+    """Copy files from ``source`` into the task directory before upload."""
+    if not source:
+        return []
+    directory = Path(source)
+    if not directory.is_dir():
+        fail(f"extra input directory not found: {directory}")
+    copied = []
+    for path in sorted(directory.iterdir()):
+        if path.is_file():
+            shutil.copyfile(path, workdir / path.name)
+            copied.append(path.name)
+    return copied
+
+
 def run_command(template, remote_dir, job_name, vasp):
     """Render a direct remote command with shell-safe placeholders."""
     return template.format(
@@ -100,6 +118,7 @@ def main():
         fail(f"job template not found: {TEMPLATE}")
 
     workdir = Path.cwd().resolve()
+    add_extra_inputs(workdir, EXTRA_INPUTS)
     potcar = os.environ.get("HECSS_VASP_REMOTE_POTCAR")
     if potcar and not (workdir / "POTCAR").exists():
         shutil.copyfile(potcar, workdir / "POTCAR")
