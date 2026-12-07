@@ -19,8 +19,9 @@ work is done. Items marked "on request" are deliberately deferred.
       finite-mode covariance references, `n_out` persistence and the
       checkpoint-directory default output path.
 - [x] Protect completed DFT results on failure: write each successful raw
-      sample immediately, save checkpoints atomically after each batch and
-      resume missing production samples; report the failed task IDs.
+      sample immediately, save checkpoints atomically after each successful
+      production/adaptive result and resume missing production samples; report
+      the failed task IDs.
 
 ## 0.7 — API cleanup
 

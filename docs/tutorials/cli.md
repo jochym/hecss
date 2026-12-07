@@ -214,7 +214,8 @@ hecss_canonical FNAME -T 300 -W WORK -N 10 --cutoff 3 -C VASP -c ./run-calc -s 6
 evaluation is written as soon as it finishes; existing files are never
 truncated and a rerun emits a warning about possible duplicate samples),
 `WORK/DFSET.npz` (checkpoint; rewritten atomically after the short-range fit
-and after every production/adaptive batch), `WORK/NNNN/`, progress
+and after every successful production/adaptive evaluation), `WORK/NNNN/`,
+progress
 `[STAGE]/[BLOCK]/[DECIDE]/[INFO]`. Final `ESS`, `force residual`,
 `DFT evaluations`. Legacy `hecss_sampler` unaffected.
 

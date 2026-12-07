@@ -235,7 +235,11 @@ def run(
     def evaluate_batch(u, block, energy_model=None, log_q=None, save_state=True):
         nonlocal task_counter, raw_number
         n_configs = len(u)
-        task_ids = np.arange(task_counter, task_counter + n_configs)
+        batch_start = task_counter
+        task_ids = np.arange(batch_start, batch_start + n_configs)
+        # Reserve the whole batch up front so per-result checkpoints never
+        # reuse task IDs after a crash.
+        task_counter += n_configs
 
         def on_result(index, energy, forces):
             nonlocal raw_number
@@ -246,17 +250,25 @@ def run(
                 comment=raw_comment,
             )
             raw_number += 1
+            if save_state:
+                accumulate(
+                    dataset, u[index:index + 1],
+                    np.asarray(forces).reshape(1, -1), np.array([energy]),
+                    None if log_q is None else np.asarray(log_q)[index],
+                    None if energy_model is None else np.asarray(energy_model)[index],
+                    block=block, task_ids=task_ids[index:index + 1],
+                )
+                save_checkpoint()
 
         reporter.info(f"Evaluating {n_configs} configurations (block {block})...")
         energies, forces, failures = evaluate(
             cryst, u, calculator, directory=directory,
-            base_task_id=task_counter, verbose=verbose, nwork=nwork,
+            base_task_id=batch_start, verbose=verbose, nwork=nwork,
             on_result=on_result, return_failures=True,
         )
-        task_counter += n_configs
         failed = {index for index, _ in failures}
         success = np.array([index not in failed for index in range(n_configs)])
-        if success.any():
+        if success.any() and not save_state:
             accumulate(
                 dataset, u[success], forces[success], energies[success],
                 None if log_q is None else np.asarray(log_q)[success],
@@ -264,6 +276,8 @@ def run(
                 block=block, task_ids=task_ids[success],
             )
         if save_state:
+            # Per-result records arrive in completion order under nwork > 1.
+            dataset.sort(key=lambda record: int(record["task_ids"][0]))
             save_checkpoint()
         if failures:
             failed_ids = ", ".join(str(int(task_ids[index])) for index, _ in failures)
@@ -535,6 +549,8 @@ def resume_from_checkpoint(
             "block": int(block_ens[i]),
             "task_ids": task_ids_ens[i:i+1],
         })
+    # Per-result checkpoints may be in completion order; restore task-ID order.
+    dataset.sort(key=lambda record: int(record["task_ids"][0]))
 
     # Never truncate DFSET_raw. If it is missing, seed it from the checkpoint;
     # otherwise keep existing entries and append new results as they arrive.
@@ -588,7 +604,9 @@ def resume_from_checkpoint(
     def evaluate_batch(u, block, energy_model=None, log_q=None):
         nonlocal task_counter, raw_number
         n_configs = len(u)
-        task_ids = np.arange(task_counter, task_counter + n_configs)
+        batch_start = task_counter
+        task_ids = np.arange(batch_start, batch_start + n_configs)
+        task_counter += n_configs
 
         def on_result(index, energy, forces):
             nonlocal raw_number
@@ -599,22 +617,21 @@ def resume_from_checkpoint(
                 comment=raw_comment,
             )
             raw_number += 1
+            accumulate(
+                dataset, u[index:index + 1],
+                np.asarray(forces).reshape(1, -1), np.array([energy]),
+                None if log_q is None else np.asarray(log_q)[index],
+                None if energy_model is None else np.asarray(energy_model)[index],
+                block=block, task_ids=task_ids[index:index + 1],
+            )
+            save_checkpoint()
 
         energies, forces, failures = evaluate(
             cryst, u, calculator, directory=directory,
-            base_task_id=task_counter, verbose=verbose, nwork=nwork,
+            base_task_id=batch_start, verbose=verbose, nwork=nwork,
             on_result=on_result, return_failures=True,
         )
-        task_counter += n_configs
-        failed = {index for index, _ in failures}
-        success = np.array([index not in failed for index in range(n_configs)])
-        if success.any():
-            accumulate(
-                dataset, u[success], forces[success], energies[success],
-                None if log_q is None else np.asarray(log_q)[success],
-                None if energy_model is None else np.asarray(energy_model)[success],
-                block=block, task_ids=task_ids[success],
-            )
+        dataset.sort(key=lambda record: int(record["task_ids"][0]))
         save_checkpoint()
         if failures:
             failed_ids = ", ".join(str(int(task_ids[index])) for index, _ in failures)
