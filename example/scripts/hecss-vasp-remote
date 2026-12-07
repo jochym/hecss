@@ -173,6 +173,8 @@ def main():
             try:
                 download(remote_dir, workdir)
             except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+                # Keep the remote copy: it may be the only complete one.
+                succeeded = False
                 print(f"hecss-vasp-remote: result copy failed: {exc}", file=sys.stderr)
         if succeeded and remote_dir is not None:
             try:
