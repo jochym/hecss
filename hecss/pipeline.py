@@ -33,6 +33,11 @@ def _force_residual(dataset, phi):
     return float(np.mean(relative))
 
 
+def _needs_refinement(ess, count, ess_threshold, residual, force_threshold):
+    """ESS is compared as a fraction of the count; residual is absolute."""
+    return ess < ess_threshold * count or residual > force_threshold
+
+
 def _append_raw_dataset(path, dataset, energy0, nat, comment, start=0):
     number = start
     for record in dataset:
@@ -350,14 +355,15 @@ def run(
     # the production batch is block 1 and is not counted as adaptive.
     block = 1
     adaptive_blocks = 0
-    while (ess < ess_threshold or residual > force_threshold) and adaptive_blocks < max_blocks:
+    while (_needs_refinement(ess, len(w), ess_threshold, residual, force_threshold)
+           and adaptive_blocks < max_blocks):
         if dft_budget is not None and task_counter + n_eval > dft_budget:
             reporter.warn(f"DFT budget ({dft_budget}) reached, stopping")
             break
         block += 1
         adaptive_blocks += 1
         reporter.block_start("Adaptive refinement", 
-            f"ESS={ess:.2f}/{len(w)} (<{ess_threshold}), residual={residual:.3f} (> {force_threshold})")
+            f"ESS={ess:.2f}/{len(w)} (<{ess_threshold:.2f}×N), residual={residual:.3f} (> {force_threshold})")
         u_all, f_all = _flatten(dataset)
         phi, fc = fit(cryst, u_all.reshape(-1, nat, 3), f_all.reshape(-1, nat, 3), cutoff=cutoff)
         u_extra, model_extra, log_q_extra, _ = sample(phi, temperature, n_eval, rng=rng)
@@ -669,12 +675,13 @@ def resume_from_checkpoint(
         w, ess = weights(dataset, temperature, weight_policy, tau, energy0)
         residual = _force_residual(dataset, phi)
 
-    while (ess < ess_threshold or residual > force_threshold) and adaptive_blocks < max_blocks:
+    while (_needs_refinement(ess, len(w), ess_threshold, residual, force_threshold)
+           and adaptive_blocks < max_blocks):
         if dft_budget is not None and task_counter + n_eval > dft_budget:
             reporter.warn(f"DFT budget ({dft_budget}) reached, stopping")
             break
         reporter.block_start("Adaptive refinement (resumed)", 
-            f"ESS={ess:.2f}/{len(w)} (<{ess_threshold}), residual={residual:.3f} (> {force_threshold})")
+            f"ESS={ess:.2f}/{len(w)} (<{ess_threshold:.2f}×N), residual={residual:.3f} (> {force_threshold})")
         u_all, f_all = _flatten(dataset)
         phi, fc = fit(cryst, u_all.reshape(-1, nat, 3), f_all.reshape(-1, nat, 3), cutoff=cutoff)
         u_extra, model_extra, log_q_extra, _ = sample(phi, temperature, n_eval, rng=rng)

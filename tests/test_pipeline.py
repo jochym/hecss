@@ -41,6 +41,13 @@ def test_force_residual_measures_error_direction():
     assert _force_residual(dataset, -np.eye(2)) == pytest.approx(2.0)
 
 
+def test_ess_threshold_is_a_fraction_of_the_candidates():
+    from hecss.pipeline import _needs_refinement
+
+    assert _needs_refinement(6.0, 20, 0.5, 0.0, 0.3)
+    assert not _needs_refinement(11.0, 20, 0.5, 0.0, 0.3)
+
+
 def test_end_to_end_pipeline(tmp_path):
     cryst = ase.io.read(f"{EXAMPLE}/sc/CONTCAR")
     from hecss.util import load_dfset
@@ -63,6 +70,7 @@ def test_end_to_end_pipeline(tmp_path):
         seed=1,
         weight_policy="canonical",
         max_blocks=1,
+        ess_threshold=0.0,
         output=str(output),
     )
     assert get_dfset_len(str(output)) == 12
@@ -81,7 +89,8 @@ def resume_case(tmp_path_factory):
     path = tmp_path_factory.mktemp("resume")
     cryst = bulk('Cu', 'fcc', a=3.6, cubic=True).repeat((2, 2, 2))
     result = run(cryst, EMT, 300.0, cutoff=3.0, n_train=1, n_eval=2, n_out=2,
-                 seed=1, dft_budget=12, max_blocks=1, output=str(path / 'D.dat'), verbose=False)
+                 seed=1, dft_budget=12, max_blocks=1, ess_threshold=0.0,
+                 output=str(path / 'D.dat'), verbose=False)
     return cryst, EMT, result, result['checkpoint_output'], path
 
 
