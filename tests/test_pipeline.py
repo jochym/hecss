@@ -546,3 +546,44 @@ def test_crash_mid_batch_keeps_completed_results(tmp_path):
     assert len(load_dfset(resumed['output'])) == 3
     with np.load(resumed['checkpoint_output'], allow_pickle=True) as data:
         assert int(np.sum(data['dataset_block'] == 1)) == 3
+
+
+def test_crash_before_first_batch_result_reserves_ids(tmp_path):
+    from ase.build import bulk
+    from ase.calculators.emt import EMT
+
+    from hecss.pipeline import resume_from_checkpoint
+
+    class CrashingEMT(EMT):
+        calls = 0
+        crash_at = None
+
+        def calculate(self, atoms=None, properties=None,
+                      system_changes=all_changes):
+            type(self).calls += 1
+            if type(self).crash_at is not None and type(self).calls == type(self).crash_at:
+                raise KeyboardInterrupt
+            return super().calculate(atoms, properties, system_changes)
+
+    cryst = bulk('Cu', 'fcc', a=3.6, cubic=True).repeat((2, 2, 2))
+    output = tmp_path / 'RESERVE.dat'
+    CrashingEMT.calls = 0
+    CrashingEMT.crash_at = 1 + 1 + 1 + 1  # first production sample
+    with pytest.raises(KeyboardInterrupt):
+        run(cryst, CrashingEMT, 300.0, cutoff=3.0, n_train=1, n_eval=3, n_out=3,
+            seed=1, max_blocks=0, output=str(output), verbose=False)
+
+    checkpoint = output.with_suffix('.npz')
+    with np.load(checkpoint, allow_pickle=True) as data:
+        assert int(data['task_counter']) == 1 + 1 + 1 + 3
+        assert int(np.sum(data['dataset_block'] == 1)) == 0
+
+    CrashingEMT.calls = 0
+    CrashingEMT.crash_at = None
+    resumed = resume_from_checkpoint(
+        checkpoint, CrashingEMT, cryst=cryst, max_blocks=0,
+        output=str(tmp_path / 'RESERVE_resumed.dat'), verbose=False,
+    )
+    ids = {config[1] for config in load_dfset(resumed['raw_output'])}
+    assert {6, 7, 8} <= ids
+    assert not ({3, 4, 5} & ids)

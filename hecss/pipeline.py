@@ -245,6 +245,9 @@ def run(
         # Reserve the whole batch up front so per-result checkpoints never
         # reuse task IDs after a crash.
         task_counter += n_configs
+        if save_state:
+            # Persist the reservation even if the batch produces no result.
+            save_checkpoint()
 
         def on_result(index, energy, forces):
             nonlocal raw_number
@@ -624,6 +627,8 @@ def resume_from_checkpoint(
         batch_start = task_counter
         task_ids = np.arange(batch_start, batch_start + n_configs)
         task_counter += n_configs
+        # Persist the reservation even if the batch produces no result.
+        save_checkpoint()
 
         def on_result(index, energy, forces):
             nonlocal raw_number
