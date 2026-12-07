@@ -25,13 +25,14 @@ work is done. Items marked "on request" are deliberately deferred.
 
 ## 0.7 — API cleanup
 
-- [ ] Merge the two `plot_virial_stat` implementations. `hecss.monitor` plots
+- [x] Merge the two `plot_virial_stat` implementations. `hecss.monitor` plots
       the dimensional virial/T ratio and returns nothing; `hecss.xscale`
       normalises by the sample mean, plots `1/sqrt(virial)` and returns an
       amplitude correction matrix. Consolidate both into
       `hecss.monitor.plot_virial_stat` with a switch selecting the normalised
       variant, leave a `DeprecationWarning` alias in `hecss.xscale` for one
       release, then remove it and update `docs/api/{monitor,xscale}.md`.
+      Alias removal is deferred to 0.8.
 
 ## On request (deferred)
 
@@ -154,6 +155,10 @@ work is done. Items marked "on request" are deliberately deferred.
       explicit approval.
 - [x] Released 0.6.4: version bump, annotated tag `v0.6.4`, GitHub release notes,
       package upload and documentation deployment after explicit approval.
+- [x] Released 0.7.0: version bump, merged `devel` into `master`, annotated tag
+      `v0.7.0`, GitHub release notes, regenerated CLI transcripts and uploads
+      to Test PyPI and PyPI via the manual `release.yaml` workflow with
+      `target=test` and `target=production` after explicit approval.
 - [ ] Before each release tag: regenerate all CLI tutorial transcripts
       (including `hecss_canonical`) with `python docs/gen_cli_examples.py`
       so version and option help stay current.

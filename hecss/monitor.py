@@ -496,37 +496,46 @@ is used. Returns `(mean, standard deviation)` of `v`."""
         xlim(max(0, m-3*s), m+3*s)
     return m, s
 
-def plot_virial_stat(cryst, smpl, T, normal=False):
-    """Plot the virial-to-temperature ratio of width-estimation samples.
+def plot_virial_stat(cryst, smpl, T=None, normal=False, normalised=False):
+    """Plot the virial distribution of width-estimation samples.
 
-    For each element, the distribution of ``|displacement * force| / (kB*T)``
-    is fitted and plotted as a dimensionless virial/T ratio (equilibrium 1).
-    With
-    ``normal=True`` a normal distribution is fitted; otherwise chi-squared
-    with ``3 * natoms(element)`` degrees of freedom is used. Nothing is
-    returned.
-
-    Note: ``hecss.xscale.plot_virial_stat`` has the same name but implements
-    a different algorithm: it normalises the virial by the sample mean,
-    plots ``1/sqrt(virial)`` and returns an amplitude correction matrix.
-    The two functions will be merged into this one in 0.7, with a switch
-    selecting the normalised variant and a compatibility alias left in
-    ``hecss.xscale``.
+    By default ``|displacement * force| / (kB*T)`` is plotted per element as
+    a dimensionless virial/T ratio and nothing is returned. With
+    ``normalised=True`` the virial is divided by its sample mean,
+    ``1/sqrt(virial)`` is plotted and an amplitude correction matrix with the
+    shape of ``cryst.get_positions()`` is returned for use as ``xscale_init``.
+    ``normal`` selects a normal fit; otherwise chi-squared with
+    ``3 * natoms(element)`` degrees of freedom is used.
     """
     elems = cryst.get_chemical_symbols()
-    vir = array([abs(s[2]*s[3]) for s in smpl])/(un.kB*T)
-    nat = len(elems)
-    m, s = plot_hist(vir.mean(axis=(-1,-2)), 'Total', 0, normal=True)
-    for n, el in enumerate(set(elems)):
-        elmask = array(elems)==el
-        plot_hist(vir[:, elmask, :].mean(axis=(-1,-2)), 
-                  el, n+1, normal=normal, df=3*sum(elmask))
-    axvline(T/T, ls=':', color='C5', label=f'{T:.0f} K')
-    xlim(m - 5*s, m + 7*s)
+    vir = array([abs(s[2]*s[3]) for s in smpl])
+    if normalised:
+        vir /= vir.mean(axis=(-1,-2))[:,None,None]
+        data = lambda mask: 1/np.sqrt(vir[:, mask, :].mean(axis=(-1,-2)))
+        xscale = np.ones(cryst.get_positions().shape)
+        mi, ma = 1, 1
+        for n, el in enumerate(sorted(set(elems))):
+            elmask = array(elems)==el
+            m, s = plot_hist(data(elmask), el, n+1, normal=normal, df=3*sum(elmask))
+            mi, ma = min(mi, m-3*s), max(ma, m+3*s)
+            xscale[elmask] = m
+    else:
+        vir /= un.kB*T
+        data = lambda mask: vir[:, mask, :].mean(axis=(-1,-2))
+        m, s = plot_hist(data(slice(None)), 'Total', 0, normal=True)
+        for n, el in enumerate(set(elems)):
+            elmask = array(elems)==el
+            plot_hist(data(elmask), el, n+1, normal=normal, df=3*sum(elmask))
+        mi, ma = m - 5*s, m + 7*s
+    axvline(1 if normalised else T/T, ls=':', color='C5',
+            label='Equilibrium' if normalised else f'{T:.0f} K')
+    xlim(mi, ma)
     legend()
-    title('Virial distribution in the sample')
+    title('Normalized Virial distribution in the sample' if normalised else
+          'Virial distribution in the sample')
     ylabel('Probability density')
-    xlabel('Virial/Temperature');
+    xlabel('Normalized Virial' if normalised else 'Virial/Temperature')
+    return xscale if normalised else None
 
 def plot_acceptance_history(smpl):
     """Plot the running acceptance ratio over sampling steps.

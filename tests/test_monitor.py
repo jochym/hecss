@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from hecss import monitor
+from hecss import monitor, xscale
 from hecss.monitor import build_bnd_lst, ewma, moving_average
 
 
@@ -41,6 +41,34 @@ def test_ewma_long_run_tracks_a_step_change():
     assert result[0] == 0.0
     assert result[-1] > 0.9
     assert np.all(np.diff(result) >= -1e-12)
+
+
+class _Crystal:
+    def get_chemical_symbols(self):
+        return ['Si', 'C', 'Si', 'C']
+
+    def get_positions(self):
+        return np.zeros((4, 3))
+
+
+def _virial_samples():
+    rng = np.random.default_rng(7)
+    return [(n, n, rng.random((4, 3)), rng.random((4, 3)), 0.0)
+            for n in range(40)]
+
+
+def test_plot_virial_stat_variants():
+    cryst, smpl = _Crystal(), _virial_samples()
+    assert monitor.plot_virial_stat(cryst, smpl, 300) is None
+    result = monitor.plot_virial_stat(cryst, smpl, normalised=True)
+    assert result.shape == (4, 3)
+    assert np.all(result > 0)
+
+
+def test_xscale_alias_warns():
+    with pytest.warns(DeprecationWarning, match='hecss.xscale'):
+        result = xscale.plot_virial_stat(_Crystal(), _virial_samples())
+    assert result.shape == (4, 3)
 
 
 def test_build_bnd_lst_stops_on_failed_fit(monkeypatch, tmp_path):

@@ -1,7 +1,14 @@
-name: Release to test.pypi.org
+name: Release to PyPI
 
 on:
   workflow_dispatch:
+    inputs:
+      target:
+        description: Publish target
+        required: true
+        default: test
+        type: choice
+        options: [test, production]
 
 permissions:
   contents: read
@@ -19,4 +26,4 @@ jobs:
       - run: uv build
       - uses: pypa/gh-action-pypi-publish@release/v1
         with:
-          repository-url: https://test.pypi.org/legacy/
+          repository-url: ${{ inputs.target == 'test' && 'https://test.pypi.org/legacy/' || 'https://upload.pypi.org/legacy/' }}

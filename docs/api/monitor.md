@@ -1,11 +1,8 @@
 # hecss.monitor
 
-!!! note "Planned merge in 0.7"
-    `plot_virial_stat` also exists in `hecss.xscale` with a different
-    algorithm: it normalises the virial by the sample mean and returns an
-    amplitude correction matrix. Here it plots the dimensional virial/T
-    ratio and returns nothing. The two will be merged into this function in
-    0.7, with a switch selecting the normalised variant and a compatibility
-    alias left in `hecss.xscale`.
+`plot_virial_stat` plots the dimensional virial/T ratio by default, or the
+sample-normalised `1/sqrt(virial)` distribution with `normalised=True`, which
+also returns an amplitude correction matrix. `hecss.xscale.plot_virial_stat`
+is a deprecated alias for the latter and will be removed in 0.8.
 
 ::: hecss.monitor
