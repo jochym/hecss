@@ -177,8 +177,20 @@ def test_coverage_policy_warns_for_records_without_model():
 
 def test_clipped_count_reports_unstable_non_translation_modes():
     phi = np.diag([-3.0, -2.0, -1.0, -0.5, 2.0, 3.0])
-    assert clipped_count(phi) == 1
+    # Projected onto the non-translation subspace: one negative mode and one
+    # flat mode both need the PSD floor.
+    assert clipped_count(phi) == 2
     assert clipped_count(np.eye(6)) == 0
+
+
+def test_sample_stays_orthogonal_to_uniform_translations():
+    nat = 3
+    phi = np.diag(np.arange(1, 3 * nat + 1, dtype=float))
+    u, _, _, (eigenvalues, _, is_translation) = sample(
+        phi, 300.0, 50, rng=np.random.default_rng(0))
+    assert np.allclose(u.reshape(-1, nat, 3).sum(axis=1), 0.0, atol=1e-10)
+    assert np.all(eigenvalues[is_translation] == 0.0)
+    assert np.all(eigenvalues[~is_translation] > 0.0)
 
 
 def test_weights_reject_nonpositive_tau():

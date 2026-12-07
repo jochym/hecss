@@ -2,26 +2,47 @@
 
 import ase.units as un
 import numpy as np
+from scipy.linalg import null_space
 
 from hecss.alm import model_energy
 
 __all__ = ["prepare", "clipped_count", "sample", "log_proposal_density"]
 
 
+def _translation_basis(nat):
+    """Orthonormal uniform-translation vectors in the atom-major layout."""
+    basis = np.zeros((3 * nat, 3))
+    for axis in range(3):
+        basis[axis::3, axis] = 1.0
+    return np.linalg.qr(basis)[0]
+
+
 def _spectrum(phi):
-    """Raw eigenvalues, eigenvectors, translation mask and PSD floor."""
-    eigenvalues, eigenvectors = np.linalg.eigh(phi)
-    is_translation = np.zeros(len(eigenvalues), dtype=bool)
-    is_translation[np.argsort(eigenvalues)[:3]] = True
+    """Raw eigenvalues, eigenvectors, translation mask and PSD floor.
+
+    The three translations are returned first with zero eigenvalue and the
+    remaining modes are diagonalised in their orthogonal complement, so every
+    sample has zero net displacement and ``log_q`` matches the used space.
+    """
+    phi = np.asarray(phi, dtype=float)
+    nat = phi.shape[0] // 3
+    translations = _translation_basis(nat)
+    complement = null_space(translations.T)
+    eigenvalues, eigenvectors = np.linalg.eigh(complement.T @ phi @ complement)
+    is_translation = np.zeros(3 * nat, dtype=bool)
+    is_translation[:3] = True
+    vectors = np.column_stack([translations, complement @ eigenvectors])
+    eigenvalues = np.concatenate([np.zeros(3), eigenvalues])
     floor = max(np.max(np.abs(eigenvalues)) * 1e-8, 1e-8)
-    return eigenvalues, eigenvectors, is_translation, floor
+    return eigenvalues, vectors, is_translation, floor
 
 
 def prepare(phi):
     """Project Phi onto PSD, identify translations and return its spectral data.
 
     Returns ``(eigenvalues, eigenvectors, is_translation)`` in eV/Angstrom^2.
-    The three softest modes are taken as uniform translations and set to zero.
+    The three uniform translations are set to zero; all other modes are
+    diagonalised in the subspace orthogonal to them.
     """
     eigenvalues, eigenvectors, is_translation, floor = _spectrum(phi)
     eigenvalues = np.where(is_translation, 0.0, np.maximum(eigenvalues, floor))
@@ -49,7 +70,6 @@ def sample(phi, temperature, count, rng=None, amplitude=1.0):
     scale[finite] = np.sqrt(temperature * un.kB / eigenvalues[finite]) * amplitude
     z = rng.normal(size=(count, len(eigenvalues)))
     u = (z * scale) @ eigenvectors.T
-    u -= u.mean(axis=1, keepdims=True)
     energy = model_energy(u, phi)
     log_norm = 0.5 * np.sum(np.log(2 * np.pi * temperature * un.kB / eigenvalues[finite]))
     log_norm += np.count_nonzero(finite) * np.log(amplitude)
