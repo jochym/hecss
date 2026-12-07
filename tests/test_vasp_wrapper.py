@@ -99,4 +99,4 @@ def test_complete_result_requires_closed_xml(monkeypatch):
 
     monkeypatch.setattr(module.subprocess, "run", run)
     assert module.remote_complete(Path("/scratch/me/job/vasprun.xml"))
-    assert "</modelspace>" in calls[0][-1]
+    assert "</modeling>" in calls[0][-1]
