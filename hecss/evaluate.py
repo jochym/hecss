@@ -51,6 +51,8 @@ def _run_one(cryst, calculator, index, displacement, directory, task_id=None):
     forces = atoms.get_forces()
     if getattr(atoms.calc, "converged", None) is False:
         raise RuntimeError("calculator reported an unconverged result")
+    if not np.isfinite(energy) or not np.all(np.isfinite(forces)):
+        raise RuntimeError("calculator returned a non-finite energy or forces")
     return index, energy, forces
 
 def _attempt(cryst, calculator, index, displacement, directory, task_id):

@@ -57,3 +57,20 @@ def test_unconverged_result_is_reported_as_failure():
                               UnconvergedCalculator(), return_failures=True)
     assert len(failures) == 1
     assert "unconverged" in str(failures[0][1])
+
+
+class NonFiniteCalculator(Calculator):
+    implemented_properties: ClassVar[list[str]] = ["energy", "forces"]
+
+    def calculate(self, atoms=None, properties=None, system_changes=all_changes):
+        super().calculate(atoms, properties, system_changes)
+        self.results = {"energy": float("nan"),
+                        "forces": np.zeros((len(atoms), 3))}
+
+
+def test_non_finite_result_is_reported_as_failure():
+    cryst = bulk("Cu", "fcc", a=3.6)
+    _, _, failures = evaluate(cryst, np.zeros((1, len(cryst), 3)),
+                              NonFiniteCalculator(), return_failures=True)
+    assert len(failures) == 1
+    assert "non-finite" in str(failures[0][1])
