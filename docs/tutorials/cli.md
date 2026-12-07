@@ -192,6 +192,11 @@ hecss_canonical FNAME -T 300 -W WORK -N 10 --cutoff 3 -C VASP -c ./run-calc -s 6
   `--tau`; `--dft-budget`; `--energy0 E0` (override E₀; no E₀ DFT);
   `--recompute-e0`/`-R` (recompute E₀ step 0 instead of taking E₀ from `sc`).
   VASP reads the complete `sc` calculation and takes E₀ from it by default.
+  A complete `sc` is required even with `--energy0`, `-R` or `--resume`: the
+  calculator reads `sc` `INCAR`, `KPOINTS`, `POTCAR`, `CONTCAR`, `OUTCAR`
+  and `vasprun.xml` to reproduce the DFT setup and structure.
+  `--dft-budget` is a hard maximum; it must cover the E₀ reference, bootstrap,
+  training and production stages, otherwise the run fails at startup.
 - Adaptive-refinement knobs: `-A/--max-ablocks` (default 0; aliases
   `--max-blocks`, `--max-adaptive-blocks`), `--ess-threshold` (0.5),
   `--force-threshold` (0.3). `max_blocks` counts
@@ -205,12 +210,20 @@ hecss_canonical FNAME -T 300 -W WORK -N 10 --cutoff 3 -C VASP -c ./run-calc -s 6
 ### Outputs
 
 `WORK/DFSET.dat` (reweighted + multiplicities; `n_out`; per-atom `E/nat`;
-`## workdir:`), `WORK/DFSET_raw.dat` (append-only: each sample is written as
-soon as its DFT batch finishes; existing files are never truncated and a
-rerun emits a warning about possible duplicate samples),
-`WORK/DFSET.npz` (**checkpoint**), `WORK/NNNN/`, progress
+`## workdir:`), `WORK/DFSET_raw.dat` (append-only: each successful DFT
+evaluation is written as soon as it finishes; existing files are never
+truncated and a rerun emits a warning about possible duplicate samples),
+`WORK/DFSET.npz` (checkpoint; rewritten atomically after the short-range fit
+and after every production/adaptive batch), `WORK/NNNN/`, progress
 `[STAGE]/[BLOCK]/[DECIDE]/[INFO]`. Final `ESS`, `force residual`,
 `DFT evaluations`. Legacy `hecss_sampler` unaffected.
+
+If a DFT evaluation fails, successful samples from the same batch remain in
+`DFSET_raw.dat` and the checkpoint, and the run raises with the failed task
+IDs. A resume with a working calculator tops up the missing production
+samples and continues from the checkpoint. A failure during the
+bootstrap/training phase keeps the completed raw entries but has no resumable
+checkpoint for that phase; rerunning may duplicate those few samples.
 
 ### Continue a previous calculation (`.npz`, `--resume`)
 
@@ -235,14 +248,14 @@ resume_from_checkpoint(
 
 - Checkpoint auto-saved as `DFSET.npz`. Restores `phi`, `fc`, accumulated
   dataset, `temperature`, `cutoff`, `nat`, `energy0`, `weight_policy`,
-  `tau`, `n_eval` (actual production-block count), `n_train`, `seed`,
-  `ess_threshold`, `force_threshold`, `max_blocks`, `dft_budget`,
+  `tau`, `n_eval` (target production-block count), `n_out`, `n_train`,
+  `seed`, `ess_threshold`, `force_threshold`, `max_blocks`, `dft_budget`,
   `task_counter` and the generator state, so a
   fixed-seed resume continues the proposal stream rather than replaying it.
   **Only `nat`, not the structure**; `cryst`/FNAME is required. Omitted
-  options are restored; `n_out` is not stored, so it defaults to all
-  candidates. Checkpoints written before the RNG state was saved warn and
-  fall back to re-seeding.
+  options are restored; pass `--n-out` to override the stored ensemble size.
+  Checkpoints written before the RNG state was saved warn and fall back to
+  re-seeding.
 - `-A/--max-ablocks` on resume is the number of **additional** adaptive
   blocks for this call (default 0). `nwork` is supported;
   outputs are `DFSET.dat`, `DFSET_raw.dat` and a **new `.npz`** for chaining.

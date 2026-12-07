@@ -16,10 +16,10 @@ import numpy as np
 import pytest
 
 alm = pytest.importorskip("alm", reason="install alamode-python>=2.0.2")
-from alm import ALM  # noqa: E402
+from alm import ALM
 
-from hecss.alm import fit  # noqa: E402
-from hecss.util import load_dfset  # noqa: E402
+from hecss.alm import fit
+from hecss.util import load_dfset
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "example/VASP_3C-SiC_calculated/2x2x2"
 FC_CONV = un.Ry / un.Bohr**2
@@ -112,7 +112,8 @@ def test_canonical_generator_covariance(sic, dfset):
     u = (rng.normal(size=(20000, 3 * len(sic))) * scale) @ vectors.T
     u -= u.mean(axis=1, keepdims=True)
     covariance = np.cov(u, rowvar=False)
-    reference = 300 * un.kB * np.linalg.pinv(phi)
+    # pinv(phi) includes the translation modes, which are only numerically zero.
+    reference = (vectors[:, 3:] * scale[3:] ** 2) @ vectors[:, 3:].T
     assert np.linalg.norm(covariance - reference) / np.linalg.norm(reference) < 0.15
     virial = np.mean(u * (u @ phi)) / (300 * un.kB)
     assert virial == pytest.approx(1.0, rel=0.1)
@@ -235,7 +236,7 @@ def test_our_fit_fcsxml_reproduces_anphon_bands(tmp_path, sic, dfset):
     f = np.stack([s[3] for s in dfset])
     from hecss.alm import dispersion, fit, primitive_lattice
 
-    phi, fc = fit(sic, u, f)
+    _phi, fc = fit(sic, u, f)
     with ALM(
         sic.get_cell(),
         sic.get_scaled_positions(),
@@ -285,3 +286,27 @@ def test_fit_rejects_cutoff_without_force_constants():
     f = rng.normal(size=(1, len(cryst), 3)) * 0.01
     with pytest.raises(ValueError, match="no force constants"):
         fit(cryst, u, f, cutoff=1.0)
+
+
+def test_coordination_shells_follow_alm_kind_order():
+    """Shell radii use ALM's first-appearance species order, not Z order."""
+    from ase import Atoms
+
+    from hecss.alm import _coordination_shells
+
+    a = 3.905
+    base = Atoms(
+        "SrTiO3",
+        scaled_positions=[
+            (0, 0, 0), (0.5, 0.5, 0.5), (0.5, 0.5, 0),
+            (0.5, 0, 0.5), (0, 0.5, 0.5),
+        ],
+        cell=[(a, 0, 0), (0, a, 0), (0, 0, a)],
+        pbc=True,
+    )
+    sc = base.repeat((2, 2, 2))
+    # ALM orders species by first appearance: Sr (38), Ti (22), O (8).
+    assert list(dict.fromkeys(sc.get_atomic_numbers().tolist())) == [38, 22, 8]
+    radii = _coordination_shells(sc, n_shells=1)
+    assert radii[0, 0] == pytest.approx(3.905)       # Sr-Sr
+    assert radii[2, 2] == pytest.approx(2.761, abs=1e-3)  # O-O

@@ -1,5 +1,7 @@
 """Milestone 4 test: end-to-end canonical pipeline with a synthetic DFT stand-in."""
 
+from typing import ClassVar
+
 import ase
 import ase.io
 import numpy as np
@@ -16,7 +18,7 @@ EXAMPLE = "example/VASP_3C-SiC_calculated/2x2x2"
 class HarmonicCalculator(Calculator):
     """Deterministic stand-in for DFT: exact harmonic forces and energies."""
 
-    implemented_properties = ["energy", "forces"]
+    implemented_properties: ClassVar[list[str]] = ["energy", "forces"]
 
     def __init__(self, phi, reference):
         super().__init__()
@@ -137,12 +139,20 @@ def test_raw_dfset_is_append_only_and_survives_failed_run(monkeypatch, tmp_path,
     cryst = bulk("Cu", "fcc", a=3.6, cubic=True)
     calls = []
 
-    def fake_evaluate(cryst, displacements, calculator, **kwargs):
+    def fake_evaluate(cryst, displacements, calculator, on_result=None,
+                      return_failures=False, **kwargs):
         calls.append(1)
         if len(calls) == 3:
             raise RuntimeError("stop")
         n = len(displacements)
-        return np.zeros(n), np.zeros((n, len(cryst), 3))
+        energies = np.zeros(n)
+        forces = np.zeros((n, len(cryst), 3))
+        if on_result is not None:
+            for index in range(n):
+                on_result(index, energies[index], forces[index])
+        if return_failures:
+            return energies, forces, []
+        return energies, forces
 
     def fake_fit(*args, **kwargs):
         matrix = np.eye(3 * len(cryst))
@@ -190,13 +200,27 @@ def test_resume_tops_up_production_to_target(resume_case):
     assert int(new['n_eval']) == old_production + 2
 
 
-def test_resume_default_output_path(resume_case, monkeypatch):
+def test_resume_default_output_path(resume_case, tmp_path):
+    import shutil
+    from pathlib import Path
+
+    from hecss.pipeline import resume_from_checkpoint
+
+    cryst, calculator, _, checkpoint, _ = resume_case
+    default_checkpoint = tmp_path / 'default.npz'
+    shutil.copy(checkpoint, default_checkpoint)
+    resumed = resume_from_checkpoint(default_checkpoint, calculator, cryst=cryst,
+                                     max_blocks=0, verbose=False)
+    assert resumed['output'] == str(Path(default_checkpoint).with_suffix('.dat'))
+
+
+def test_resume_restores_n_out(resume_case):
     from hecss.pipeline import resume_from_checkpoint
 
     cryst, calculator, _, checkpoint, path = resume_case
-    monkeypatch.chdir(path)
-    resumed = resume_from_checkpoint(checkpoint, calculator, cryst=cryst, max_blocks=0, verbose=False)
-    assert resumed['output'] == 'DFSET.dat'
+    resumed = resume_from_checkpoint(checkpoint, calculator, cryst=cryst, max_blocks=0,
+                                     output=str(path / 'NOUT.dat'), verbose=False)
+    assert len(load_dfset(resumed['output'])) == 2
 
 
 def test_resume_preserves_config_ids(resume_case):
@@ -248,6 +272,16 @@ def test_dft_budget_stops_adaptive_blocks(tmp_path):
     assert result['evaluations'] == 5
     blocks = np.load(result['checkpoint_output'], allow_pickle=True)['dataset_block']
     assert set(np.unique(blocks)) == {0, 1}
+
+
+def test_dft_budget_too_small_raises(tmp_path):
+    from ase.build import bulk
+    from ase.calculators.emt import EMT
+
+    cryst = bulk('Cu', 'fcc', a=3.6, cubic=True)
+    with pytest.raises(ValueError, match="dft_budget=4 is too small"):
+        run(cryst, EMT, 300.0, cutoff=3.0, n_train=1, n_eval=2,
+            dft_budget=4, output=str(tmp_path / 'Budget.dat'), verbose=False)
 
 
 def test_nwork_does_not_change_results(tmp_path):
@@ -319,3 +353,79 @@ def test_run_rejects_nonpositive_temperature(tmp_path):
     for temperature in (0.0, -300.0, np.inf):
         with pytest.raises(ValueError, match="temperature must be finite and positive"):
             run(cryst, EMT, temperature, output=str(tmp_path / 'T.dat'))
+
+
+def test_run_accepts_max_blocks_none(tmp_path):
+    from ase.build import bulk
+    from ase.calculators.emt import EMT
+
+    cryst = bulk('Cu', 'fcc', a=3.6, cubic=True)
+    result = run(cryst, EMT, 300.0, cutoff=3.0, n_train=1, n_eval=1,
+                 max_blocks=None, output=str(tmp_path / 'MB.dat'), verbose=False)
+    assert result['evaluations'] == 1 + 1 + 1 + 1
+
+
+def test_resume_preserves_integer_cutoff(tmp_path):
+    from ase.build import bulk
+    from ase.calculators.emt import EMT
+
+    from hecss.pipeline import resume_from_checkpoint
+
+    cryst = bulk('Cu', 'fcc', a=3.6, cubic=True).repeat((2, 2, 2))
+    result = run(cryst, EMT, 300.0, cutoff=2, n_train=1, n_eval=2, n_out=2,
+                 seed=1, max_blocks=0, output=str(tmp_path / 'C.dat'), verbose=False)
+    resumed = resume_from_checkpoint(
+        result['checkpoint_output'], EMT, cryst=cryst, max_blocks=1,
+        ess_threshold=1e9, force_threshold=-1.0,
+        output=str(tmp_path / 'CR.dat'), verbose=False,
+    )
+    data = np.load(resumed['checkpoint_output'], allow_pickle=True)
+    assert int(data['cutoff']) == 2
+
+
+def test_failed_dft_evaluation_preserves_results_and_resume(tmp_path):
+    from ase.build import bulk
+    from ase.calculators.emt import EMT
+
+    from hecss.pipeline import resume_from_checkpoint
+
+    class FailingEMT(EMT):
+        calls = 0
+        fail_at = None
+
+        def calculate(self, atoms=None, properties=None,
+                      system_changes=all_changes):
+            type(self).calls += 1
+            if type(self).fail_at is not None and type(self).calls == type(self).fail_at:
+                raise RuntimeError("simulated DFT failure")
+            return super().calculate(atoms, properties, system_changes)
+
+    cryst = bulk('Cu', 'fcc', a=3.6, cubic=True).repeat((2, 2, 2))
+    output = tmp_path / 'FAIL.dat'
+    # E0, bootstrap, training, then production; fail the second production sample.
+    FailingEMT.calls = 0
+    FailingEMT.fail_at = 1 + 1 + 1 + 2
+    with pytest.raises(RuntimeError, match="DFT evaluation failed"):
+        run(cryst, FailingEMT, 300.0, cutoff=3.0, n_train=1, n_eval=3, n_out=3,
+            seed=1, max_blocks=0, output=str(output), verbose=False)
+
+    checkpoint = output.with_suffix('.npz')
+    raw = output.with_stem('FAIL_raw')
+    assert checkpoint.exists()
+    with np.load(checkpoint, allow_pickle=True) as data:
+        blocks = data['dataset_block']
+        assert int(np.sum(blocks == 1)) == 2
+        assert int(data['n_eval']) == 3
+        assert int(data['task_counter']) == 1 + 1 + 1 + 3
+    raw_before = get_dfset_len(str(raw))
+
+    FailingEMT.fail_at = None
+    FailingEMT.calls = 0
+    resumed = resume_from_checkpoint(
+        checkpoint, FailingEMT, cryst=cryst, max_blocks=0,
+        output=str(tmp_path / 'FAIL_resumed.dat'), verbose=False,
+    )
+    assert len(load_dfset(resumed['output'])) == 3
+    with np.load(resumed['checkpoint_output'], allow_pickle=True) as data:
+        assert int(np.sum(data['dataset_block'] == 1)) == 3
+    assert get_dfset_len(resumed['raw_output']) == raw_before + 1

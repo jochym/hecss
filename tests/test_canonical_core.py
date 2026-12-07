@@ -31,9 +31,15 @@ def test_sample_covariance_and_com(fitted):
     assert np.allclose(u.mean(axis=1), 0.0, atol=1e-10)
     assert np.allclose(energy, model_energy(u, phi))
     covariance = np.cov(u, rowvar=False)
-    reference = temperature * un.kB * np.linalg.pinv(phi)
+    eigenvalues, vectors, is_translation = spectral
+    finite = ~is_translation
+    # pinv(phi) includes the translation modes, which are only numerically zero.
+    reference = (
+        temperature * un.kB
+        * (vectors[:, finite] * (1 / eigenvalues[finite]))
+        @ vectors[:, finite].T
+    )
     assert np.linalg.norm(covariance - reference) / np.linalg.norm(reference) < 0.15
-    eigenvalues, _, is_translation = spectral
     assert np.count_nonzero(is_translation) == 3
     assert np.all(eigenvalues[is_translation] == 0.0)
     assert np.all(eigenvalues[~is_translation] > 0.0)

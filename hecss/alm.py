@@ -45,7 +45,8 @@ def _coordination_shells(cryst, n_shells=1):
     """
     from ase.neighborlist import neighbor_list
     nums = cryst.get_atomic_numbers()
-    species = np.sort(np.unique(nums))
+    # ALM's _kind_names follow the first appearance of each species.
+    species = list(dict.fromkeys(nums.tolist()))
     nkd = len(species)
     i, j, d = neighbor_list('ijd', cryst, 20.0)  # large enough to capture all shells
     radii = np.zeros((nkd, nkd))

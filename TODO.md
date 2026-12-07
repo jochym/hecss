@@ -14,6 +14,13 @@ work is done. Items marked "on request" are deliberately deferred.
       `-N` overriding the checkpoint batch size; accept `energy0` on resume.
 - [x] Version bumped past the published 0.7.0 and README rewritten for the
       canonical sampler and `hecss[ifc]`.
+- [x] Pre-beta audit fixes: ALM first-appearance species order for shell
+      cutoffs, integer cutoff on resume, hard `dft_budget` validation,
+      finite-mode covariance references, `n_out` persistence and the
+      checkpoint-directory default output path.
+- [x] Protect completed DFT results on failure: write each successful raw
+      sample immediately, save checkpoints atomically after each batch and
+      resume missing production samples; report the failed task IDs.
 
 ## 0.7 — API cleanup
 
@@ -27,6 +34,9 @@ work is done. Items marked "on request" are deliberately deferred.
 
 ## On request (deferred)
 
+- [ ] Make the bootstrap/training phase resumable. A failure there preserves
+      completed `DFSET_raw.dat` entries but has no resumable checkpoint, so a
+      rerun may duplicate those few samples.
 - [ ] Read the Docs support: `.readthedocs.yaml`, `mkdocs.configuration`, a
       version selector and tag triggers in `deploy.yaml`.
 

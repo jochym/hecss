@@ -55,11 +55,22 @@ def _run_one(cryst, calculator, index, displacement, directory, task_id=None):
     return index, atoms.get_potential_energy(), atoms.get_forces()
 
 
+def _attempt(cryst, calculator, index, displacement, directory, task_id):
+    """Run one configuration, returning either its result or its exception."""
+    try:
+        return *_run_one(cryst, calculator, index, displacement, directory, task_id), None
+    except Exception as exc:  # noqa: BLE001 - any calculator failure is a batch failure
+        return index, None, None, exc
+
+
 def evaluate(cryst, displacements, calculator, directory=None, nwork=1,
-             base_task_id=0, verbose=True):
+             base_task_id=0, verbose=True, on_result=None, return_failures=False):
     """Evaluate a batch of displacements, returning total energies and forces.
 
-    Every configuration is independent.
+    Every configuration is independent. A failing configuration does not stop
+    the rest of the batch: its exception is collected, successful results are
+    recorded, and ``on_result(index, energy, forces)`` is called for each
+    success as soon as it completes.
 
     Parameters
     ----------
@@ -67,15 +78,25 @@ def evaluate(cryst, displacements, calculator, directory=None, nwork=1,
         Starting task ID for unique directory names (e.g., 0, 10, 20...)
     verbose : bool
         If True, print progress information
+    on_result : callable, optional
+        Called in the main thread as ``on_result(index, energy, forces)`` for
+        every successful configuration.
+    return_failures : bool
+        If True, return ``(energies, forces, failures)`` where ``failures`` is
+        a list of ``(index, exception)`` sorted by index. If False, raise the
+        first failure (by index) after the batch finishes.
     """
     displacements = np.asarray(displacements)
     n_configs = len(displacements)
     energies = np.zeros(n_configs)
     forces = np.zeros((n_configs, len(cryst), 3))
+    failures = []
 
     def record(index, energy, force):
         energies[index] = energy
         forces[index] = force
+        if on_result is not None:
+            on_result(index, energy, force)
 
     if verbose:
         print(f"  Evaluating {n_configs} configurations...")
@@ -84,22 +105,39 @@ def evaluate(cryst, displacements, calculator, directory=None, nwork=1,
         for index, displacement in enumerate(displacements):
             if verbose:
                 print(f"  [{base_task_id + index + 1}/{base_task_id + n_configs}] Running...", end="\r")
-            record(*_run_one(cryst, calculator, index, displacement, directory, task_id=base_task_id + index))
+            result_index, energy, force, exc = _attempt(
+                cryst, calculator, index, displacement, directory,
+                base_task_id + index,
+            )
+            if exc is not None:
+                failures.append((result_index, exc))
+            else:
+                record(result_index, energy, force)
         if verbose:
             print(f"  Completed {n_configs} configurations.")
-        return energies, forces
-
-    with ThreadPoolExecutor(max_workers=nwork) as pool:
-        futures = [
-            pool.submit(_run_one, cryst, calculator, index, displacement, directory, base_task_id + index)
-            for index, displacement in enumerate(displacements)
-        ]
-        completed = 0
-        for future in as_completed(futures):
-            record(*future.result())
-            completed += 1
+    else:
+        with ThreadPoolExecutor(max_workers=nwork) as pool:
+            futures = [
+                pool.submit(
+                    _attempt, cryst, calculator, index, displacement,
+                    directory, base_task_id + index,
+                )
+                for index, displacement in enumerate(displacements)
+            ]
+            for completed, future in enumerate(as_completed(futures), start=1):
+                result_index, energy, force, exc = future.result()
+                if exc is not None:
+                    failures.append((result_index, exc))
+                else:
+                    record(result_index, energy, force)
+                if verbose:
+                    print(f"  [{completed}/{n_configs}] Completed...", end="\r")
             if verbose:
-                print(f"  [{completed}/{n_configs}] Completed...", end="\r")
-        if verbose:
-            print(f"  Completed {n_configs} configurations.")
+                print(f"  Completed {n_configs} configurations.")
+
+    failures.sort(key=lambda item: item[0])
+    if failures and not return_failures:
+        raise failures[0][1]
+    if return_failures:
+        return energies, forces, failures
     return energies, forces
