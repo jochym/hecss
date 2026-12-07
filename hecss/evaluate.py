@@ -47,8 +47,11 @@ def _run_one(cryst, calculator, index, displacement, directory, task_id=None):
                 "Calculator does not support per-task directories; "
                 "pass directory=None to evaluate() instead"
             ) from exc
-    return index, atoms.get_potential_energy(), atoms.get_forces()
-
+    energy = atoms.get_potential_energy()
+    forces = atoms.get_forces()
+    if getattr(atoms.calc, "converged", None) is False:
+        raise RuntimeError("calculator reported an unconverged result")
+    return index, energy, forces
 
 def _attempt(cryst, calculator, index, displacement, directory, task_id):
     """Run one configuration, returning either its result or its exception."""

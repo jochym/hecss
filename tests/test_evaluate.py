@@ -1,5 +1,7 @@
 """Tests for the batch evaluator."""
 
+from typing import ClassVar
+
 import numpy as np
 import pytest
 from ase.build import bulk
@@ -9,8 +11,8 @@ from hecss.evaluate import evaluate
 
 
 class RecordingCalculator(Calculator):
-    implemented_properties = ["energy", "forces"]
-    seen = []
+    implemented_properties: ClassVar[list[str]] = ["energy", "forces"]
+    seen: ClassVar[list] = []
 
     def calculate(self, atoms=None, properties=None, system_changes=all_changes):
         super().calculate(atoms, properties, system_changes)
@@ -38,3 +40,20 @@ def test_parallel_file_calculator_requires_directory(monkeypatch):
     cryst = bulk("Cu", "fcc", a=3.6)
     with pytest.raises(ValueError, match="nwork > 1 requires directory"):
         module.evaluate(cryst, np.zeros((2, len(cryst), 3)), object(), nwork=2)
+
+
+class UnconvergedCalculator(Calculator):
+    implemented_properties: ClassVar[list[str]] = ["energy", "forces"]
+
+    def calculate(self, atoms=None, properties=None, system_changes=all_changes):
+        super().calculate(atoms, properties, system_changes)
+        self.results = {"energy": 0.0, "forces": np.zeros((len(atoms), 3))}
+        self.converged = False
+
+
+def test_unconverged_result_is_reported_as_failure():
+    cryst = bulk("Cu", "fcc", a=3.6)
+    _, _, failures = evaluate(cryst, np.zeros((1, len(cryst), 3)),
+                              UnconvergedCalculator(), return_failures=True)
+    assert len(failures) == 1
+    assert "unconverged" in str(failures[0][1])
