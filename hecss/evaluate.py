@@ -126,24 +126,42 @@ def evaluate(cryst, displacements, calculator, directory=None, nwork=1,
         if verbose:
             print(f"  Completed {n_configs} configurations.")
     else:
-        with ThreadPoolExecutor(max_workers=nwork) as pool:
-            futures = [
-                pool.submit(
-                    _attempt, cryst, calculator, index, displacement,
-                    directory, base_task_id + index,
-                )
-                for index, displacement in enumerate(displacements)
-            ]
+        pool = ThreadPoolExecutor(max_workers=nwork)
+        futures = [
+            pool.submit(
+                _attempt, cryst, calculator, index, displacement,
+                directory, base_task_id + index,
+            )
+            for index, displacement in enumerate(displacements)
+        ]
+        recorded = set()
+        try:
             for completed, future in enumerate(as_completed(futures), start=1):
                 result_index, energy, force, exc = future.result()
                 if exc is not None:
                     failures.append((result_index, exc))
                 else:
+                    recorded.add(result_index)
                     record(result_index, energy, force)
                 if verbose:
                     print(f"  [{completed}/{n_configs}] Completed...", end="\r")
-            if verbose:
-                print(f"  Completed {n_configs} configurations.")
+        except BaseException:
+            # The executor context would wait for running tasks without
+            # persisting their results; cancel queued ones and drain the rest.
+            for future in futures:
+                future.cancel()
+            pool.shutdown(wait=True)
+            for future in futures:
+                if future.cancelled() or not future.done():
+                    continue
+                result_index, energy, force, exc = future.result()
+                if exc is None and result_index not in recorded:
+                    record(result_index, energy, force)
+            raise
+        else:
+            pool.shutdown(wait=True)
+        if verbose:
+            print(f"  Completed {n_configs} configurations.")
 
     failures.sort(key=lambda item: item[0])
     if failures and not return_failures:

@@ -74,3 +74,22 @@ def test_non_finite_result_is_reported_as_failure():
                               NonFiniteCalculator(), return_failures=True)
     assert len(failures) == 1
     assert "non-finite" in str(failures[0][1])
+
+
+def test_interrupt_drains_finished_results(monkeypatch):
+    from concurrent.futures import wait
+
+    from hecss import evaluate as module
+
+    def interrupted(futures, **kwargs):
+        wait(futures)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(module, "as_completed", interrupted)
+    cryst = bulk("Cu", "fcc", a=3.6)
+    seen = []
+    with pytest.raises(KeyboardInterrupt):
+        evaluate(cryst, np.zeros((2, len(cryst), 3)), RecordingCalculator(),
+                 nwork=2,
+                 on_result=lambda index, energy, forces: seen.append(index))
+    assert sorted(seen) == [0, 1]
