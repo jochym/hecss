@@ -31,13 +31,15 @@ Options:
                                   (default: 1).
   -s, --seed INTEGER              Random seed.
   --weight-policy [canonical|coverage|canonical-last]
-                                  Ensemble weighting policy.
-  --tau FLOAT                     Tempering factor for the coverage policy.
+                                  Ensemble weighting policy (default: canonical;
+                                  resume keeps checkpoint).
+  --tau FLOAT                     Tempering factor for the coverage policy
+                                  (default: 1.0; resume keeps checkpoint).
   --dft-budget INTEGER            Maximum number of DFT evaluations.
   -A, --max-ablocks, --max-blocks, --max-adaptive-blocks INTEGER
                                   Additional adaptive blocks only; default 0.
                                   Production top-up is controlled by -N.
-  --ess-threshold FLOAT           ESS stopping threshold (default: 0.5 /
+  --ess-threshold FLOAT           ESS stopping fraction (default: 0.5 /
                                   checkpoint).
   --force-threshold FLOAT         Force-residual stopping threshold (default:
                                   0.3 / checkpoint).

@@ -432,8 +432,28 @@ def test_canonical_resume_keeps_checkpoint_batch_size(monkeypatch, tmp_path):
                                              "--resume", str(checkpoint)])
     assert result.exit_code == 0, result.output
     assert captured["n_eval"] is None
+    assert captured["weight_policy"] is None
+    assert captured["tau"] is None
 
     result = runner.invoke(hecss_canonical, [str(structure), "-C", "EMT", "-W", workdir,
                                              "--resume", str(checkpoint), "-N", "5"])
     assert result.exit_code == 0, result.output
     assert captured["n_eval"] == 5
+
+
+def test_canonical_defaults_weight_policy_and_tau_on_fresh_run(monkeypatch, tmp_path):
+    captured = {}
+
+    def fake_run(cryst, calculator, temperature, **kwargs):
+        captured.update(kwargs)
+        return {"ess": 1.0, "force_residual": 0.0,
+                "evaluations": 1, "output": "DFSET.dat"}
+
+    monkeypatch.setattr("hecss.pipeline.run", fake_run)
+    structure = tmp_path / "CONTCAR"
+    write(structure, bulk("Cu"))
+    result = CliRunner().invoke(
+        hecss_canonical, [str(structure), "-C", "EMT", "-W", str(tmp_path / "WORK")])
+    assert result.exit_code == 0, result.output
+    assert captured["weight_policy"] == "canonical"
+    assert captured["tau"] == 1.0

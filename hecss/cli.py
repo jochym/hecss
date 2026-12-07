@@ -454,15 +454,16 @@ def plot_bands( bands, output, x, sixel, width, height, label, nodecor):
               help='Number of reweighted entries in DFSET.dat; does not change DFSET_raw.dat.')
 @click.option('-k', '--nwork', default=1, type=int, help='Number of parallel workers for DFT evaluations (default: 1).')
 @click.option('-s', '--seed', default=None, type=int, help='Random seed.')
-@click.option('--weight-policy', default='canonical',
+@click.option('--weight-policy', default=None,
               type=click.Choice(['canonical', 'coverage', 'canonical-last']),
-              help='Ensemble weighting policy.')
-@click.option('--tau', default=1.0, type=float, help='Tempering factor for the coverage policy.')
+              help='Ensemble weighting policy (default: canonical; resume keeps checkpoint).')
+@click.option('--tau', default=None, type=float,
+              help='Tempering factor for the coverage policy (default: 1.0; resume keeps checkpoint).')
 @click.option('--dft-budget', default=None, type=int, help='Maximum number of DFT evaluations.')
 @click.option('-A', '--max-ablocks', '--max-blocks', '--max-adaptive-blocks', 'max_blocks',
               default=0, type=int,
               help='Additional adaptive blocks only; default 0. Production top-up is controlled by -N.')
-@click.option('--ess-threshold', default=None, type=float, help='ESS stopping threshold (default: 0.5 / checkpoint).')
+@click.option('--ess-threshold', default=None, type=float, help='ESS stopping fraction (default: 0.5 / checkpoint).')
 @click.option('--force-threshold', default=None, type=float, help='Force-residual stopping threshold (default: 0.3 / checkpoint).')
 @click.option('-c', '--command', default='./run-calc', help='Command to run VASP.')
 @click.option('--tersoff-file', default='', type=click.Path(),
@@ -570,7 +571,8 @@ def hecss_canonical(fname, workdir, temp, calc, dfset, cutoff, n_train, nsamples
             cryst, calculator, temp,
             cutoff=cutoff_val, n_train=n_train,
             n_eval=nsamples if nsamples is not None else 10, n_out=n_out,
-            seed=seed, weight_policy=weight_policy, tau=tau, dft_budget=dft_budget,
+            seed=seed, weight_policy=weight_policy or 'canonical',
+            tau=1.0 if tau is None else tau, dft_budget=dft_budget,
             max_blocks=0 if max_blocks is None else max_blocks,
             ess_threshold=ess_threshold if ess_threshold is not None else 0.5,
             force_threshold=force_threshold if force_threshold is not None else 0.3,
