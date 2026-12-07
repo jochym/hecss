@@ -87,6 +87,16 @@ def evaluate(cryst, displacements, calculator, directory=None, nwork=1,
     forces = np.zeros((n_configs, len(cryst), 3))
     failures = []
 
+    if directory is None and (nwork or 1) > 1:
+        probe = _fresh_calculator(calculator)
+        # ASE's file-based calculators implement asdict; EMT and Tersoff do not.
+        if hasattr(probe, "asdict"):
+            raise ValueError(
+                "nwork > 1 requires directory=... for file-based calculators "
+                f"such as {type(probe).__name__}; concurrent tasks would share "
+                "one working directory"
+            )
+
     def record(index, energy, force):
         energies[index] = energy
         forces[index] = force

@@ -1,6 +1,7 @@
 """Tests for the batch evaluator."""
 
 import numpy as np
+import pytest
 from ase.build import bulk
 from ase.calculators.calculator import Calculator, all_changes
 
@@ -24,3 +25,16 @@ def test_evaluation_preserves_initial_magnetic_moments():
     evaluate(cryst, np.zeros((1, len(cryst), 3)), RecordingCalculator())
     assert np.allclose(RecordingCalculator.seen[0],
                        cryst.get_initial_magnetic_moments())
+
+
+def test_parallel_file_calculator_requires_directory(monkeypatch):
+    from hecss import evaluate as module
+
+    class FileCalculator:
+        def asdict(self):
+            return {}
+
+    monkeypatch.setattr(module, "_fresh_calculator", lambda calc: FileCalculator())
+    cryst = bulk("Cu", "fcc", a=3.6)
+    with pytest.raises(ValueError, match="nwork > 1 requires directory"):
+        module.evaluate(cryst, np.zeros((2, len(cryst), 3)), object(), nwork=2)
