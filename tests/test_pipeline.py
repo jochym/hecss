@@ -389,6 +389,18 @@ def test_resume_reserves_block_one_for_production(resume_case, tmp_path):
     assert 2 in {int(value) for value in blocks}
 
 
+def test_resume_unwraps_force_constants(resume_case):
+    from hecss.pipeline import resume_from_checkpoint
+
+    cryst, calculator, result, checkpoint, path = resume_case
+    assert isinstance(result["force_constants"], dict)
+    resumed = resume_from_checkpoint(
+        checkpoint, calculator, cryst=cryst, max_blocks=0,
+        output=str(path / "FC.dat"), verbose=False,
+    )
+    assert isinstance(resumed["force_constants"], dict)
+
+
 def test_run_rejects_nonpositive_temperature(tmp_path):
     from ase.build import bulk
     from ase.calculators.emt import EMT

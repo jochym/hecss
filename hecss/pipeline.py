@@ -509,6 +509,8 @@ def resume_from_checkpoint(
     # Load checkpoint data
     phi = data["phi"]
     fc = data["fc"]
+    if isinstance(fc, np.ndarray) and fc.shape == ():
+        fc = fc.item()
     temperature = float(data["temperature"])
     cutoff = data["cutoff"].item()
     nat = int(data["nat"])
