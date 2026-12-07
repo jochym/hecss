@@ -83,3 +83,20 @@ def test_extra_inputs_never_overwrite_ase_inputs(tmp_path):
     with pytest.raises(SystemExit):
         module.add_extra_inputs(task, source)
     assert (task / "POSCAR").read_text() == "displaced structure\n"
+
+
+def test_complete_result_requires_closed_xml(monkeypatch):
+    module = load_wrapper()
+    module.HOST = "cluster"
+    calls = []
+
+    class Result:
+        returncode = 0
+
+    def run(args, **kwargs):
+        calls.append(args)
+        return Result()
+
+    monkeypatch.setattr(module.subprocess, "run", run)
+    assert module.remote_complete(Path("/scratch/me/job/vasprun.xml"))
+    assert "</modelspace>" in calls[0][-1]
