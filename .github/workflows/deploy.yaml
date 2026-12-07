@@ -8,6 +8,12 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  # master and devel both push to gh-pages; serialize them so overlapping
+  # runs cannot race on the same commit. Never cancel a deployment midway.
+  group: documentation-deploy
+  cancel-in-progress: false
+
 jobs:
   deploy:
     # Manual dispatch from any other branch must not publish documentation.
