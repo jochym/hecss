@@ -2,7 +2,6 @@
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-import ase
 import numpy as np
 
 __all__ = ["evaluate"]
@@ -33,13 +32,9 @@ def _fresh_calculator(calculator):
 
 def _run_one(cryst, calculator, index, displacement, directory, task_id=None):
     import os
-    atoms = ase.Atoms(
-        cryst.get_atomic_numbers(),
-        cell=cryst.get_cell(),
-        scaled_positions=cryst.get_scaled_positions(),
-        pbc=True,
-        calculator=_fresh_calculator(calculator),
-    )
+    # Copy the input so per-atom data (e.g. initial magnetic moments) survives.
+    atoms = cryst.copy()
+    atoms.calc = _fresh_calculator(calculator)
     atoms.set_positions(cryst.get_positions() + displacement)
     if directory is not None:
         # Use task_id if provided for unique directory, otherwise fall back to index
