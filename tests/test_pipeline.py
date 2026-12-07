@@ -365,6 +365,14 @@ def test_resume_rejects_energy0_mix_in_existing_raw(resume_case, tmp_path):
     with pytest.raises(ValueError, match="different energy0"):
         resume_from_checkpoint(checkpoint, calculator, cryst=cryst, energy0=123.0,
                                max_blocks=0, output=str(output), verbose=False)
+    # np.isclose's relative tolerance would accept this near-equal value.
+    with np.load(checkpoint, allow_pickle=True) as data:
+        saved = float(data["energy0"])
+    near = saved * (1.0 + 5e-6)
+    assert np.isclose(near, saved)
+    with pytest.raises(ValueError, match="different energy0"):
+        resume_from_checkpoint(checkpoint, calculator, cryst=cryst, energy0=near,
+                               max_blocks=0, output=str(output), verbose=False)
 
 
 def test_resume_reserves_block_one_for_production(resume_case, tmp_path):

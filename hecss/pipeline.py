@@ -520,7 +520,7 @@ def resume_from_checkpoint(
     weight_policy = weight_policy or str(data["weight_policy"])
     tau = float(data["tau"]) if tau is None else tau
     saved_energy0 = float(data["energy0"])
-    if energy0 is not None and raw_number and not np.isclose(float(energy0), saved_energy0):
+    if energy0 is not None and raw_number and float(energy0) != saved_energy0:
         raise ValueError(
             "cannot resume into an existing DFSET_raw with a different energy0; "
             "use a fresh output path or omit energy0"
