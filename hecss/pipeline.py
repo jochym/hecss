@@ -24,7 +24,15 @@ def _flatten(dataset):
     return u, f
 
 
+def _production(dataset):
+    """Canonical samples only; block 0 is burn-in used for the fit alone."""
+    return [record for record in dataset if record["block"] >= 1]
+
+
 def _force_residual(dataset, phi):
+    if not dataset:
+        # A resume can recompute state before its first production result.
+        return 0.0
     u, f = _flatten(dataset)
     denominator = np.linalg.norm(f, axis=1)
     relative = np.linalg.norm(f + u @ phi, axis=1) / np.maximum(
@@ -176,8 +184,10 @@ def run(
 ):
     """Run the complete canonical sampling pipeline.
 
-    All DFT results are accumulated; the ensemble written to ``output`` is
-    selected by the requested weighting policy and systematic resampling.
+    Production DFT results are written to ``<output>_raw.dat``. Bootstrap and
+    training configurations (block 0) go to ``<output>_burnin.dat`` and are used
+    only to build the interaction model; they never enter sampling or the
+    ensembles written to ``output``.
     """
     if not np.isfinite(temperature) or temperature <= 0:
         raise ValueError(f"temperature must be finite and positive, got {temperature}")
@@ -203,14 +213,21 @@ def run(
 
     output_path = Path(output)
     raw_output = output_path.with_stem(output_path.stem + "_raw")
+    burnin_output = output_path.with_stem(output_path.stem + "_burnin")
     checkpoint_output = output_path.with_suffix(".npz")
     workdir_str = str(directory) if directory else "unknown"
     raw_comment = f"workdir: {workdir_str}"
     raw_number = get_dfset_len(raw_output)
+    burnin_number = get_dfset_len(burnin_output)
     if raw_number:
         reporter.warn(
             f"Appending to existing DFSET_raw ({raw_output}, {raw_number} entries); "
             "reruns can duplicate samples"
+        )
+    if burnin_number:
+        reporter.warn(
+            f"Appending to existing DFSET_burnin ({burnin_output}, "
+            f"{burnin_number} entries); reruns can duplicate samples"
         )
 
     def save_checkpoint():
@@ -238,7 +255,7 @@ def run(
         )
 
     def evaluate_batch(u, block, energy_model=None, log_q=None, save_state=True):
-        nonlocal task_counter, raw_number
+        nonlocal task_counter, raw_number, burnin_number
         n_configs = len(u)
         batch_start = task_counter
         task_ids = np.arange(batch_start, batch_start + n_configs)
@@ -250,14 +267,23 @@ def run(
             save_checkpoint()
 
         def on_result(index, energy, forces):
-            nonlocal raw_number
+            nonlocal raw_number, burnin_number
+            # Burn-in configurations build the interaction model only; they
+            # never enter the DFSET files used for sampling and statistics.
+            if block == 0:
+                target, number = burnin_output, burnin_number
+            else:
+                target, number = raw_output, raw_number
             write_dfset(
-                raw_output,
-                (raw_number, int(task_ids[index]), u[index].reshape(nat, 3),
+                target,
+                (number, int(task_ids[index]), u[index].reshape(nat, 3),
                  forces.reshape(nat, 3), (energy - energy0) / nat),
                 comment=raw_comment,
             )
-            raw_number += 1
+            if block == 0:
+                burnin_number += 1
+            else:
+                raw_number += 1
             if save_state:
                 accumulate(
                     dataset, u[index:index + 1],
@@ -343,8 +369,8 @@ def run(
     u_gen, model_gen, log_q_gen, _ = sample(phi, temperature, n_eval, rng=rng)
     evaluate_batch(u_gen.reshape(-1, nat, 3), block=1, energy_model=model_gen, log_q=log_q_gen)
 
-    w, ess = weights(dataset, temperature, weight_policy, tau, energy0)
-    residual = _force_residual(dataset, phi)
+    w, ess = weights(_production(dataset), temperature, weight_policy, tau, energy0)
+    residual = _force_residual(_production(dataset), phi)
     if not np.isfinite(residual):
         raise ValueError("Force residual is not finite; check the fitted model and DFT data")
     if residual > 1.0:
@@ -371,8 +397,8 @@ def run(
         phi, fc = fit(cryst, u_all.reshape(-1, nat, 3), f_all.reshape(-1, nat, 3), cutoff=cutoff)
         u_extra, model_extra, log_q_extra, _ = sample(phi, temperature, n_eval, rng=rng)
         evaluate_batch(u_extra.reshape(-1, nat, 3), block=block, energy_model=model_extra, log_q=log_q_extra)
-        w, ess = weights(dataset, temperature, weight_policy, tau, energy0)
-        residual = _force_residual(dataset, phi)
+        w, ess = weights(_production(dataset), temperature, weight_policy, tau, energy0)
+        residual = _force_residual(_production(dataset), phi)
         reporter.info(f"After block {block}: ESS={ess:.2f}/{len(w)}, residual={residual:.3f}")
 
     # Stage 5: systematic resampling
@@ -380,10 +406,11 @@ def run(
     multiplicities = systematic_resample(w, len(w) if n_out is None else n_out, rng=rng)
     reporter.info(f"Selected {multiplicities.sum()} configurations from {len(w)} candidates")
 
-    u_ens = np.concatenate([record["u"] for record in dataset])
-    f_ens = np.concatenate([record["f"] for record in dataset])
-    e_ens = np.concatenate([record["energy"] for record in dataset])
-    task_ids_ens = np.concatenate([record.get("task_ids", np.arange(len(record["u"]))) for record in dataset])
+    production = _production(dataset)
+    u_ens = np.concatenate([record["u"] for record in production])
+    f_ens = np.concatenate([record["f"] for record in production])
+    e_ens = np.concatenate([record["energy"] for record in production])
+    task_ids_ens = np.concatenate([record.get("task_ids", np.arange(len(record["u"]))) for record in production])
     selected = np.repeat(np.arange(len(u_ens)), multiplicities)
     
     # Save reweighted DFSET (with multiplicities) - main output
@@ -403,6 +430,7 @@ def run(
     reporter.info(f"Reweighted DFSET saved: {output} ({len(selected)} entries)")
 
     reporter.info(f"Raw DFSET saved incrementally: {raw_output} ({len(u_ens)} unique entries)")
+    reporter.info(f"Burn-in DFSET saved incrementally: {burnin_output} ({burnin_number} entries)")
 
     # Save model checkpoint for resuming calculations
     save_checkpoint()
@@ -426,6 +454,7 @@ def run(
         "evaluations": task_counter,
         "output": str(output),
         "raw_output": str(raw_output),
+        "burnin_output": str(burnin_output),
         "checkpoint_output": str(checkpoint_output),
     }
 
@@ -496,15 +525,22 @@ def resume_from_checkpoint(
     output = str(output or Path(checkpoint_path).with_suffix(".dat"))
     output_path = Path(output)
     raw_output = output_path.with_stem(output_path.stem + "_raw")
+    burnin_output = output_path.with_stem(output_path.stem + "_burnin")
     checkpoint_output = output_path.with_suffix(".npz")
     workdir_str = str(directory) if directory else "unknown"
     raw_comment = f"workdir: {workdir_str} (resumed)"
     reporter = ProgressReporter(verbose=verbose)
     raw_number = get_dfset_len(raw_output)
+    burnin_number = get_dfset_len(burnin_output)
     if raw_number:
         reporter.warn(
             f"Appending to existing DFSET_raw ({raw_output}, {raw_number} entries); "
             "reruns can duplicate samples"
+        )
+    if burnin_number:
+        reporter.warn(
+            f"Appending to existing DFSET_burnin ({burnin_output}, "
+            f"{burnin_number} entries); reruns can duplicate samples"
         )
 
     data = np.load(checkpoint_path, allow_pickle=True)
@@ -520,9 +556,10 @@ def resume_from_checkpoint(
     weight_policy = weight_policy or str(data["weight_policy"])
     tau = float(data["tau"]) if tau is None else tau
     saved_energy0 = float(data["energy0"])
-    if energy0 is not None and raw_number and float(energy0) != saved_energy0:
+    if (energy0 is not None and (raw_number or burnin_number)
+            and float(energy0) != saved_energy0):
         raise ValueError(
-            "cannot resume into an existing DFSET_raw with a different energy0; "
+            "cannot resume into an existing DFSET with a different energy0; "
             "use a fresh output path or omit energy0"
         )
     energy0 = saved_energy0 if energy0 is None else float(energy0)
@@ -570,10 +607,15 @@ def resume_from_checkpoint(
     # Per-result checkpoints may be in completion order; restore task-ID order.
     dataset.sort(key=lambda record: int(record["task_ids"][0]))
 
-    # Never truncate DFSET_raw. If it is missing, seed it from the checkpoint;
-    # otherwise keep existing entries and append new results as they arrive.
+    # Never truncate either file. If missing, seed each from its own block of
+    # the checkpoint; otherwise keep existing entries and append new results.
     if not raw_number:
-        raw_number = _append_raw_dataset(raw_output, dataset, energy0, nat, raw_comment)
+        raw_number = _append_raw_dataset(
+            raw_output, _production(dataset), energy0, nat, raw_comment)
+    if not burnin_number:
+        burnin_number = _append_raw_dataset(
+            burnin_output, [r for r in dataset if r["block"] == 0],
+            energy0, nat, raw_comment)
 
     # Compute current state
     if cryst is None:
@@ -622,7 +664,7 @@ def resume_from_checkpoint(
         )
 
     def evaluate_batch(u, block, energy_model=None, log_q=None):
-        nonlocal task_counter, raw_number
+        nonlocal task_counter, raw_number, burnin_number
         n_configs = len(u)
         batch_start = task_counter
         task_ids = np.arange(batch_start, batch_start + n_configs)
@@ -631,14 +673,21 @@ def resume_from_checkpoint(
         save_checkpoint()
 
         def on_result(index, energy, forces):
-            nonlocal raw_number
+            nonlocal raw_number, burnin_number
+            if block == 0:
+                target, number = burnin_output, burnin_number
+            else:
+                target, number = raw_output, raw_number
             write_dfset(
-                raw_output,
-                (raw_number, int(task_ids[index]), u[index].reshape(nat, 3),
+                target,
+                (number, int(task_ids[index]), u[index].reshape(nat, 3),
                  forces.reshape(nat, 3), (energy - energy0) / nat),
                 comment=raw_comment,
             )
-            raw_number += 1
+            if block == 0:
+                burnin_number += 1
+            else:
+                raw_number += 1
             accumulate(
                 dataset, u[index:index + 1],
                 np.asarray(forces).reshape(1, -1), np.array([energy]),
@@ -665,13 +714,13 @@ def resume_from_checkpoint(
 
     # Recompute weights and state
     w, ess = weights(
-        dataset,
+        _production(dataset),
         temperature=temperature,
         policy=weight_policy,
         tau=tau,
         energy0=energy0,
     )
-    residual = _force_residual(dataset, phi)
+    residual = _force_residual(_production(dataset), phi)
     if not np.isfinite(residual):
         raise ValueError("Force residual is not finite; check the fitted model and DFT data")
 
@@ -688,8 +737,8 @@ def resume_from_checkpoint(
         reporter.info(f"Adding {n_extra} missing production samples ({saved_production}/{n_eval})")
         u_extra, model_extra, log_q_extra, _ = sample(phi, temperature, n_extra, rng=rng)
         evaluate_batch(u_extra.reshape(-1, nat, 3), block=1, energy_model=model_extra, log_q=log_q_extra)
-        w, ess = weights(dataset, temperature, weight_policy, tau, energy0)
-        residual = _force_residual(dataset, phi)
+        w, ess = weights(_production(dataset), temperature, weight_policy, tau, energy0)
+        residual = _force_residual(_production(dataset), phi)
 
     while (_needs_refinement(ess, len(w), ess_threshold, residual, force_threshold)
            and adaptive_blocks < max_blocks):
@@ -702,8 +751,8 @@ def resume_from_checkpoint(
         phi, fc = fit(cryst, u_all.reshape(-1, nat, 3), f_all.reshape(-1, nat, 3), cutoff=cutoff)
         u_extra, model_extra, log_q_extra, _ = sample(phi, temperature, n_eval, rng=rng)
         evaluate_batch(u_extra.reshape(-1, nat, 3), block=block, energy_model=model_extra, log_q=log_q_extra)
-        w, ess = weights(dataset, temperature, weight_policy, tau, energy0)
-        residual = _force_residual(dataset, phi)
+        w, ess = weights(_production(dataset), temperature, weight_policy, tau, energy0)
+        residual = _force_residual(_production(dataset), phi)
         reporter.info(f"After block {block}: ESS={ess:.2f}/{len(w)}, residual={residual:.3f}")
         adaptive_blocks += 1
         block += 1
@@ -713,11 +762,12 @@ def resume_from_checkpoint(
     multiplicities = systematic_resample(w, len(w) if n_out is None else n_out, rng=rng)
     reporter.info(f"Selected {multiplicities.sum()} configurations from {len(w)} candidates")
 
-    u_ens = np.concatenate([record["u"] for record in dataset])
-    f_ens = np.concatenate([record["f"] for record in dataset])
-    e_ens = np.concatenate([record["energy"] for record in dataset])
-    block_ens = np.concatenate([np.full(len(record["u"]), record["block"]) for record in dataset])
-    task_ids_ens = np.concatenate([record.get("task_ids", np.arange(len(record["u"]))) for record in dataset])
+    production = _production(dataset)
+    u_ens = np.concatenate([record["u"] for record in production])
+    f_ens = np.concatenate([record["f"] for record in production])
+    e_ens = np.concatenate([record["energy"] for record in production])
+    block_ens = np.concatenate([np.full(len(record["u"]), record["block"]) for record in production])
+    task_ids_ens = np.concatenate([record.get("task_ids", np.arange(len(record["u"]))) for record in production])
     selected = np.repeat(np.arange(len(u_ens)), multiplicities)
 
     # Save reweighted DFSET (with multiplicities) - main output
@@ -736,6 +786,7 @@ def resume_from_checkpoint(
         )
     reporter.info(f"Reweighted DFSET saved: {output} ({len(selected)} entries)")
     reporter.info(f"Raw DFSET saved incrementally: {raw_output} ({len(u_ens)} unique entries)")
+    reporter.info(f"Burn-in DFSET saved incrementally: {burnin_output} ({burnin_number} entries)")
 
     # Save model checkpoint for resuming calculations
     save_checkpoint()
@@ -759,6 +810,7 @@ def resume_from_checkpoint(
         "evaluations": task_counter,
         "output": str(output),
         "raw_output": str(raw_output),
+        "burnin_output": str(burnin_output),
         "checkpoint_output": str(checkpoint_output),
         "resumed": True,
     }

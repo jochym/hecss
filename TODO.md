@@ -22,6 +22,10 @@ work is done. Items marked "on request" are deliberately deferred.
       sample immediately, save checkpoints atomically after each successful
       production/adaptive result and resume missing production samples; report
       the failed task IDs.
+- [x] Quarantine burn-in samples: bootstrap/training configurations (block 0)
+      go to `DFSET_burnin.dat`, stay in the fit dataset only, and are excluded
+      from weighting, resampling and `DFSET.dat`/`DFSET_raw.dat`, so the energy
+      histogram and its Gaussian fit describe canonical samples only.
 
 ## 0.7 — API cleanup
 

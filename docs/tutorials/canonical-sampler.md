@@ -59,7 +59,7 @@ The result dict contains `phi`, `force_constants`, `dataset`, `weights`, `ess`,
 | `--cutoff` | `2` | integer shells or float Å (see above) |
 | `--n-train` | `2` | training samples in block 0 (`1 + n_train` records) |
 | `-N/--nsamples/--n-eval` | unset | target total production samples; on resume, adds missing samples up to this target |
-| `--n-out/--ensemble-size` | all candidates | entries in `DFSET.dat`; does not change `DFSET_raw.dat` |
+| `--n-out/--ensemble-size` | all candidates | entries in `DFSET.dat`; does not change `DFSET_raw.dat` or `DFSET_burnin.dat` |
 | `-s/--seed` | `None` | random seed |
 | `-k/--nwork` | `1` | parallel DFT workers |
 | `--weight-policy` | `canonical` | `canonical`, `coverage`, `canonical-last` |
@@ -100,9 +100,13 @@ smearing, convergence) belong in the wrapper script.
    reached; exhausting the budget warns and still writes the ensemble.
 6. **Ensemble selection**: weights are converted to integer multiplicities
    by systematic resampling (equally spaced points on the weight CDF) and
-   written as a DFSET. No DFT result
-   is discarded — every evaluation stays in `DFSET_raw.dat` and the fit
-   dataset.
+   written as a DFSET. No DFT result is discarded: production samples stay in
+   `DFSET_raw.dat` and burn-in samples in `DFSET_burnin.dat`, and both stay in
+   the fit dataset.
+
+   Burn-in configurations (block 0) build the interaction model only. They are
+   never weighted, resampled or written to `DFSET.dat`/`DFSET_raw.dat`, so the
+   energy histogram and its Gaussian fit describe canonical samples only.
 
 ## Weighting policies
 
@@ -113,11 +117,11 @@ smearing, convergence) belong in the wrapper script.
 - `coverage`: weights from the harmonic model error,
   `exp(-β((E_DFT − E₀) − U₀)/τ)`. With `τ > 1` the wings are up-weighted,
   which is useful for anharmonic or machine-learning training data.
-  Bootstrap configurations have no model energy and get weight 1.
+  Burn-in configurations are excluded from weighting entirely.
 - `canonical-last`: importance weights for the most recent block only, using
   each retained sample's proposal density exactly as `canonical` does; earlier
-  entries are zero while their DFT results remain in the fit dataset and the
-  raw DFSET.
+  entries are zero while their DFT results remain in the fit dataset; burn-in
+  entries also stay in `DFSET_burnin.dat`.
 
 The full weight vector is normalised to mean 1 and ESS is `(Σw)²/Σw²`. Set a
 fixed seed for reproducible weights.
@@ -126,12 +130,14 @@ fixed seed for reproducible weights.
 
 - `WORK/DFSET.dat` — `n_out` entries with integer multiplicities; energies
   are `(E_DFT − E₀)/nat` in eV/atom.
-- `WORK/DFSET_raw.dat` — every accumulated sample once. It includes
-  bootstrap, training, production and adaptive samples, so its length is
-  not equal to `n_eval` or `n_out`. Each completed DFT batch is appended
-  immediately, so a later failure does not discard expensive results. The file
-  is never truncated or overwritten; appending to an existing file is warned
-  about because reruns can duplicate samples.
+- `WORK/DFSET_raw.dat` — every production and adaptive sample once, appended
+  as soon as its DFT result arrives. Its length need not equal `n_eval` or
+  `n_out`. The file is never truncated or overwritten; appending to an existing
+  file is warned about because reruns can duplicate samples.
+- `WORK/DFSET_burnin.dat` — the bootstrap and `n_train` training samples
+  (`1 + n_train` entries), also appended immediately and never truncated.
+  These configurations build the interaction model only: they are excluded
+  from weighting, ensemble selection and all sampling statistics.
 - `WORK/DFSET.npz` — checkpoint with Φ, the accumulated dataset, all run
   settings, the DFT task counter and the generator state. `n_eval` records
   the actual production-block count after the call.

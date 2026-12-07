@@ -55,7 +55,7 @@ calculator = ...                           # ASE calculator or factory callable
 result = run(
     cryst, calculator, temperature=300.0,
     cutoff=3, n_train=2, n_eval=10, seed=666, nwork=1,
-    output="DFSET.dat",                    # + DFSET_raw.dat + DFSET.npz
+    output="DFSET.dat",                    # + DFSET_raw.dat + DFSET_burnin.dat + DFSET.npz
 )
 # result: ess, force_residual, weights, dataset, evaluations, checkpoint_output, ...
 ```

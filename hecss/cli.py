@@ -451,7 +451,7 @@ def plot_bands( bands, output, x, sixel, width, height, label, nodecor):
 @click.option('-N', '--nsamples', '--n-eval', 'nsamples', default=None, type=int,
               help='Target total production samples; on resume, adds missing samples up to this target.')
 @click.option('--n-out', '--ensemble-size', 'n_out', default=None, type=int,
-              help='Number of reweighted entries in DFSET.dat; does not change DFSET_raw.dat.')
+              help='Number of reweighted entries in DFSET.dat; does not change DFSET_raw.dat or DFSET_burnin.dat.')
 @click.option('-k', '--nwork', default=1, type=int, help='Number of parallel workers for DFT evaluations (default: 1).')
 @click.option('-s', '--seed', default=None, type=int, help='Random seed.')
 @click.option('--weight-policy', default=None,
@@ -486,9 +486,11 @@ def hecss_canonical(fname, workdir, temp, calc, dfset, cutoff, n_train, nsamples
                     tersoff_file, kim_model, quiet, energy0, recompute_e0, resume, nwork):
     """Run the fit → generate → reweight canonical sampler on FNAME.
 
-    DFSET_raw.dat is append-only: completed DFT batches are written
-    immediately, and an existing file is never truncated. Appending warns
-    because reruns can duplicate samples.
+    DFSET_raw.dat holds production samples only and is append-only: completed
+    DFT batches are written immediately, and an existing file is never
+    truncated. Bootstrap and training samples go to DFSET_burnin.dat and are
+    used only to build the interaction model. Appending warns because reruns
+    can duplicate samples.
     """
     if not math.isfinite(temp) or temp <= 0:
         print(f'Invalid temperature {temp}. Use a finite value above 0 K.')

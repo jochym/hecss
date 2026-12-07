@@ -176,8 +176,8 @@ hecss_canonical FNAME -T 300 -W WORK -N 10 --cutoff 3 -C VASP -c ./run-calc -s 6
   production samples, default 10), `--n-train` (2),
   `--n-out/--ensemble-size`, `--cutoff` (int shells / float Å, default 2),
   `-d/--dfset`, `-q/--quiet`, `-V`. `-N` does not set the raw DFSET length;
-  `DFSET_raw.dat` includes bootstrap, training, production and adaptive
-  samples.
+  `DFSET_raw.dat` holds production and adaptive samples, while bootstrap and
+  training samples go to `DFSET_burnin.dat` and are used only by the fit.
 - `-C/--calc` `VASP`(default)/`EMT`/`Tersoff`/`KIM`; `-c/--command` points to
   the VASP wrapper; `--tersoff-file` (Tersoff); `--kim-model` (KIM). VASP
   input details (setups, smearing, convergence) belong in that wrapper.
@@ -211,9 +211,11 @@ hecss_canonical FNAME -T 300 -W WORK -N 10 --cutoff 3 -C VASP -c ./run-calc -s 6
 ### Outputs
 
 `WORK/DFSET.dat` (reweighted + multiplicities; `n_out`; per-atom `E/nat`;
-`## workdir:`), `WORK/DFSET_raw.dat` (append-only: each successful DFT
-evaluation is written as soon as it finishes; existing files are never
-truncated and a rerun emits a warning about possible duplicate samples),
+`## workdir:`), `WORK/DFSET_raw.dat` (production/adaptive samples only;
+append-only: each successful DFT evaluation is written as soon as it finishes;
+existing files are never truncated and a rerun emits a warning about possible
+duplicate samples), `WORK/DFSET_burnin.dat` (bootstrap + `n_train` training
+samples; append-only; excluded from weighting, resampling and statistics),
 `WORK/DFSET.npz` (checkpoint; rewritten atomically after the short-range fit
 and after every successful production/adaptive evaluation), `WORK/NNNN/`,
 progress
@@ -224,8 +226,8 @@ If a DFT evaluation fails, successful samples from the same batch remain in
 `DFSET_raw.dat` and the checkpoint, and the run raises with the failed task
 IDs. A resume with a working calculator tops up the missing production
 samples and continues from the checkpoint. A failure during the
-bootstrap/training phase keeps the completed raw entries but has no resumable
-checkpoint for that phase; rerunning may duplicate those few samples.
+bootstrap/training phase keeps the completed burn-in entries but has no
+resumable checkpoint for that phase; rerunning may duplicate those few samples.
 
 ### Continue a previous calculation (`.npz`, `--resume`)
 
@@ -260,7 +262,8 @@ resume_from_checkpoint(
   re-seeding.
 - `-A/--max-ablocks` on resume is the number of **additional** adaptive
   blocks for this call (default 0). `nwork` is supported;
-  outputs are `DFSET.dat`, `DFSET_raw.dat` and a **new `.npz`** for chaining.
+  outputs are `DFSET.dat`, `DFSET_raw.dat`, `DFSET_burnin.dat` and a **new
+  `.npz`** for chaining.
 - `-N/--nsamples/--n-eval` is the target total production-block count. On
   resume it adds the missing production samples first; without it the
   checkpoint's actual `n_eval` is the target. Passing `-s` explicitly

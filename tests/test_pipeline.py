@@ -81,6 +81,34 @@ def test_end_to_end_pipeline(tmp_path):
     assert np.all(np.isfinite(result["weights"]))
 
 
+def test_burnin_samples_are_separate_from_production(tmp_path):
+    from ase.build import bulk
+    from ase.calculators.emt import EMT
+
+    from hecss.util import load_dfset
+
+    cryst = bulk('Cu', 'fcc', a=3.6, cubic=True).repeat((2, 2, 2))
+    output = tmp_path / 'SEP.dat'
+    result = run(cryst, EMT, 300.0, cutoff=3.0, n_train=2, n_eval=3,
+                 seed=1, max_blocks=0, output=str(output), verbose=False)
+
+    burnin = load_dfset(result['burnin_output'])
+    raw = load_dfset(result['raw_output'])
+    ensemble = load_dfset(str(output))
+    assert len(burnin) == 3                     # bootstrap + 2 training
+    assert len(raw) == 3                        # production only
+    assert len(result['weights']) == 3
+
+    burnin_ids = {c[1] for c in burnin}
+    production_ids = {c[1] for c in raw}
+    assert not (burnin_ids & production_ids)
+    assert not (burnin_ids & {c[1] for c in ensemble})
+
+    blocks = np.load(result['checkpoint_output'], allow_pickle=True)['dataset_block']
+    assert int(np.sum(blocks == 0)) == len(burnin)
+    assert int(np.sum(blocks == 1)) == len(raw)
+
+
 @pytest.fixture(scope="module")
 def resume_case(tmp_path_factory):
     from ase.build import bulk
@@ -178,8 +206,10 @@ def test_raw_dfset_is_append_only_and_survives_failed_run(monkeypatch, tmp_path,
         pipeline.run(cryst, lambda: None, 300.0, n_train=1, n_eval=1,
                      max_blocks=0, output=str(output), verbose=True)
 
-    assert get_dfset_len(str(raw)) == 2
+    assert get_dfset_len(str(raw)) == 1          # pre-existing entry untouched
     assert "existing" in raw.read_text()
+    # The completed bootstrap result went to the separate burn-in file.
+    assert get_dfset_len(str(output.with_stem("CRASH_burnin"))) == 1
     assert "Appending to existing DFSET_raw" in capsys.readouterr().out
 
 
@@ -198,12 +228,11 @@ def test_resume_tops_up_production_to_target(resume_case):
 
     cryst, calculator, _, checkpoint, path = resume_case
     old = np.load(checkpoint, allow_pickle=True)
-    old_count = len(old['dataset_e'])
     old_task_counter = int(old['task_counter'])
     old_production = int(np.sum(old['dataset_block'] == 1))
     resumed = resume_from_checkpoint(checkpoint, calculator, cryst=cryst, n_eval=old_production + 2,
                                      max_blocks=0, output=str(path / 'TOP.dat'), verbose=False)
-    assert len(load_dfset(resumed['raw_output'])) == old_count + 2
+    assert len(load_dfset(resumed['raw_output'])) == old_production + 2
     new = np.load(resumed['checkpoint_output'], allow_pickle=True)
     assert int(new['task_counter']) == old_task_counter + 2
     assert int(new['n_eval']) == old_production + 2
@@ -241,6 +270,20 @@ def test_resume_preserves_config_ids(resume_case):
                                      output=str(path / 'IDs.dat'), verbose=False)
     after = [config[1] for config in load_dfset(resumed['raw_output'])]
     assert after == original
+
+
+def test_resume_seeds_burnin_and_raw_from_own_blocks(resume_case):
+    from hecss.pipeline import resume_from_checkpoint
+
+    cryst, calculator, _, checkpoint, path = resume_case
+    resumed = resume_from_checkpoint(checkpoint, calculator, cryst=cryst,
+                                     max_blocks=0, output=str(path / 'SPLIT.dat'),
+                                     verbose=False)
+    burnin = load_dfset(resumed['burnin_output'])
+    raw = load_dfset(resumed['raw_output'])
+    assert len(burnin) == 2                     # bootstrap + 1 training
+    assert len(raw) == 2                        # production
+    assert not ({c[1] for c in burnin} & {c[1] for c in raw})
 
 
 def test_resume_accepts_checkpoint_without_task_ids(resume_case, tmp_path):
@@ -319,7 +362,9 @@ def test_provided_energy0_is_counted_once(tmp_path):
     assert result['energy0'] == -100.0
     assert result['evaluations'] == 1 + 1 + 1 + 2  # E0, bootstrap, train, production
     configs = load_dfset(result['raw_output'])
-    assert [c[1] for c in configs] == list(range(1, 1 + len(configs)))
+    # E0, bootstrap and training occupy the first three task IDs; raw holds
+    # production samples only.
+    assert [c[1] for c in configs] == list(range(3, 3 + len(configs)))
 
 
 def test_resume_advances_rng_stream(resume_case):

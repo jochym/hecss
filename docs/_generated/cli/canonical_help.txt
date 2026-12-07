@@ -5,9 +5,11 @@ Usage: hecss-canonical [OPTIONS] FNAME
 
   Run the fit → generate → reweight canonical sampler on FNAME.
 
-  DFSET_raw.dat is append-only: completed DFT batches are written immediately,
-  and an existing file is never truncated. Appending warns because reruns can
-  duplicate samples.
+  DFSET_raw.dat holds production samples only and is append-only: completed DFT
+  batches are written immediately, and an existing file is never truncated.
+  Bootstrap and training samples go to DFSET_burnin.dat and are used only to
+  build the interaction model. Appending warns because reruns can duplicate
+  samples.
 
 Options:
   -W, --workdir PATH              Work directory for calculator files.
@@ -26,7 +28,8 @@ Options:
                                   adds missing samples up to this target.
   --n-out, --ensemble-size INTEGER
                                   Number of reweighted entries in DFSET.dat;
-                                  does not change DFSET_raw.dat.
+                                  does not change DFSET_raw.dat or
+                                  DFSET_burnin.dat.
   -k, --nwork INTEGER             Number of parallel workers for DFT evaluations
                                   (default: 1).
   -s, --seed INTEGER              Random seed.
