@@ -401,6 +401,25 @@ def test_resume_unwraps_force_constants(resume_case):
     assert isinstance(resumed["force_constants"], dict)
 
 
+def test_resume_explicit_seed_overrides_saved_rng_state(resume_case, tmp_path):
+    from hecss.pipeline import resume_from_checkpoint
+
+    cryst, calculator, _, checkpoint, _ = resume_case
+
+    def adaptive_samples(seed, name):
+        resumed = resume_from_checkpoint(
+            checkpoint, calculator, cryst=cryst, seed=seed, max_blocks=1,
+            ess_threshold=1e9, force_threshold=-1.0,
+            output=str(tmp_path / name), verbose=False,
+        )
+        with np.load(resumed["checkpoint_output"], allow_pickle=True) as data:
+            blocks = data["dataset_block"]
+            return data["dataset_u"][blocks == blocks.max()]
+
+    assert not np.allclose(adaptive_samples(1, "S1.dat"),
+                           adaptive_samples(2, "S2.dat"))
+
+
 def test_run_rejects_nonpositive_temperature(tmp_path):
     from ase.build import bulk
     from ase.calculators.emt import EMT

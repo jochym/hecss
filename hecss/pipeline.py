@@ -523,7 +523,8 @@ def resume_from_checkpoint(
             "use a fresh output path or omit energy0"
         )
     energy0 = saved_energy0 if energy0 is None else float(energy0)
-    if seed is None:
+    seed_supplied = seed is not None
+    if not seed_supplied and "seed" in data.files:
         saved_seed = data["seed"]
         saved_seed = saved_seed.item() if isinstance(saved_seed, np.ndarray) and saved_seed.ndim == 0 else saved_seed
         seed = int(saved_seed) if saved_seed is not None else None
@@ -578,7 +579,9 @@ def resume_from_checkpoint(
             "only `nat`, not cell/positions/elements. Pass cryst=... "
             "(CLI supplies it from FNAME)."
         )
-    if "rng_state" in data.files:
+    if seed_supplied:
+        rng = np.random.default_rng(seed)
+    elif "rng_state" in data.files:
         rng = np.random.default_rng()
         rng.bit_generator.state = data["rng_state"].item()
     else:

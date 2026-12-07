@@ -155,12 +155,14 @@ not the structure. `-A/--max-ablocks` here means **additional** adaptive blocks;
 `-N/--n-eval` is the target total production-block count: without it the
 checkpoint's actual `n_eval` is used; with a larger value, the missing
 production samples are added before adaptive refinement. `--energy0`
-on this call replaces the stored E₀; `--recompute-e0`/`-R` has no effect on
-resume. The generator state is
-restored, so a fixed-seed resume continues the random stream; checkpoints
-written before that state was saved warn and fall back to re-seeding, which
-can repeat already evaluated proposals. Outputs are rewritten and a new
-checkpoint is saved for further chaining.
+on this call replaces the stored E₀, but only when the raw DFSET is new or
+empty; a different E₀ with existing raw entries is rejected to keep one
+energy reference in the file. `--recompute-e0`/`-R` has no effect on
+resume. Without `-s`, the generator state is restored, so the resume
+continues the random stream; an explicit `-s` replaces the stored state and
+reseeds the generator. Checkpoints written before that state was saved warn
+and fall back to re-seeding, which can repeat already evaluated proposals.
+Outputs are rewritten and a new checkpoint is saved for further chaining.
 
 ## Units and guards
 
