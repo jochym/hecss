@@ -158,11 +158,11 @@ def calc_init_xscale(cryst, xsl, skip=None):
 def get_cell_data(cell):
     """Convert an ASE cell to a spglib cell tuple.
 
-    Returns `(lattice, positions, numbers)` with the lattice rows in spglib
-    order, fractional positions and atomic numbers.
+    Returns `(lattice, positions, numbers)` with lattice vectors as rows (the
+    same convention as ASE), fractional positions and atomic numbers.
     """
     
-    lattice = array(cell.get_cell().T, dtype="double", order="C")
+    lattice = array(cell.get_cell(), dtype="double", order="C")
     positions = array(cell.get_scaled_positions(), dtype="double", order="C")
     numbers = array(cell.get_atomic_numbers(), dtype="intc")
     

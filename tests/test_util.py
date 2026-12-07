@@ -71,3 +71,12 @@ def test_get_cell_data():
     assert lattice.shape == (3, 3)
     assert positions.shape == (len(cryst), 3)
     assert np.array_equal(numbers, cryst.get_atomic_numbers())
+
+
+def test_get_cell_data_keeps_ase_lattice_rows():
+    from ase import Atoms
+
+    cryst = Atoms("Si", scaled_positions=[[0, 0, 0]],
+                  cell=[[1, 0.3, 0.2], [0, 2, 0.1], [0, 0, 3]], pbc=True)
+    lattice, _, _ = get_cell_data(cryst)
+    assert np.allclose(lattice, cryst.get_cell())
