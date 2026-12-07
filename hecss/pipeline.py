@@ -666,7 +666,7 @@ def resume_from_checkpoint(
         raise ValueError("Force residual is not finite; check the fitted model and DFT data")
 
     # Continue Stage 4: Adaptive refinement (same as run() but starting from Stage 4)
-    block = int(np.max(block_ens)) + 1 if len(block_ens) > 0 else 0
+    block = max(2, int(np.max(block_ens)) + 1) if len(block_ens) > 0 else 2
     adaptive_blocks = 0
 
     # -N is the target total for the production block, not a per-call batch.

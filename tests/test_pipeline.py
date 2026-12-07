@@ -367,6 +367,28 @@ def test_resume_rejects_energy0_mix_in_existing_raw(resume_case, tmp_path):
                                max_blocks=0, output=str(output), verbose=False)
 
 
+def test_resume_reserves_block_one_for_production(resume_case, tmp_path):
+    from hecss.pipeline import resume_from_checkpoint
+
+    cryst, calculator, _, checkpoint, _ = resume_case
+    altered = tmp_path / "short.npz"
+    with np.load(checkpoint, allow_pickle=True) as data:
+        arrays = {key: data[key] for key in data.files}
+    # A checkpoint written after the short-range fit has only block 0.
+    arrays["dataset_block"] = np.zeros_like(arrays["dataset_block"])
+    np.savez_compressed(altered, **arrays)
+
+    resumed = resume_from_checkpoint(
+        altered, calculator, cryst=cryst, max_blocks=1,
+        ess_threshold=1e9, force_threshold=-1.0,
+        output=str(tmp_path / "SHORT.dat"), verbose=False,
+    )
+    data = np.load(resumed["checkpoint_output"], allow_pickle=True)
+    blocks = data["dataset_block"]
+    assert int(np.sum(blocks == 1)) == int(data["n_eval"])
+    assert 2 in {int(value) for value in blocks}
+
+
 def test_run_rejects_nonpositive_temperature(tmp_path):
     from ase.build import bulk
     from ase.calculators.emt import EMT
