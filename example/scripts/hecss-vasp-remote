@@ -166,8 +166,9 @@ def main():
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired,
             TimeoutError) as exc:
         print(f"hecss-vasp-remote: remote step failed: {exc}", file=sys.stderr)
-        if exc.stderr:
-            print(exc.stderr, file=sys.stderr)
+        stderr = getattr(exc, "stderr", None)
+        if stderr:
+            print(stderr, file=sys.stderr)
     finally:
         if remote_dir is not None:
             try:
