@@ -115,8 +115,9 @@ smearing, convergence) belong in the wrapper script.
   which is useful for anharmonic or machine-learning training data.
   Bootstrap configurations have no model energy and get weight 1.
 - `canonical-last`: importance weights for the most recent block only, using
-  its generating harmonic model (`τ = 1`); earlier entries are zero while
-  their DFT results remain in the fit dataset and the raw DFSET.
+  each retained sample's proposal density exactly as `canonical` does; earlier
+  entries are zero while their DFT results remain in the fit dataset and the
+  raw DFSET.
 
 The full weight vector is normalised to mean 1 and ESS is `(Σw)²/Σw²`. Set a
 fixed seed for reproducible weights.

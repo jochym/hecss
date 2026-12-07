@@ -89,6 +89,8 @@ def test_policies_and_resampling():
     assert len(canonical) == len(coverage1) == len(coverage2) == len(last) == 20
     assert np.all(last[:10] == 0) and np.all(last[10:] > 0)
     assert not np.allclose(canonical, coverage1)
+    assert np.allclose(last[10:] / last[10:].sum(),
+                       canonical[10:] / canonical[10:].sum())
     spread = lambda w: np.std(np.log(w[w > 0]))
     assert spread(coverage2) < spread(coverage1)
     multiplicities = systematic_resample(coverage2, 37, rng=rng)

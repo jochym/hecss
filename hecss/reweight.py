@@ -69,7 +69,7 @@ def weights(dataset, temperature, policy="canonical", tau=1.0, energy0=0.0):
         if active is not None and not active[index]:
             log_weights.append(np.full(np.shape(-delta / kT), -np.inf))
             continue
-        if policy == "canonical":
+        if policy in ("canonical", "canonical-last"):
             log_weights.append(np.array(-delta / kT - record["log_q"]))
         else:
             model = np.asarray(record["energy_model"], dtype=float)
