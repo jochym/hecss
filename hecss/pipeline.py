@@ -514,7 +514,13 @@ def resume_from_checkpoint(
     nat = int(data["nat"])
     weight_policy = weight_policy or str(data["weight_policy"])
     tau = float(data["tau"]) if tau is None else tau
-    energy0 = float(data["energy0"]) if energy0 is None else float(energy0)
+    saved_energy0 = float(data["energy0"])
+    if energy0 is not None and raw_number and not np.isclose(float(energy0), saved_energy0):
+        raise ValueError(
+            "cannot resume into an existing DFSET_raw with a different energy0; "
+            "use a fresh output path or omit energy0"
+        )
+    energy0 = saved_energy0 if energy0 is None else float(energy0)
     if seed is None:
         saved_seed = data["seed"]
         saved_seed = saved_seed.item() if isinstance(saved_seed, np.ndarray) and saved_seed.ndim == 0 else saved_seed

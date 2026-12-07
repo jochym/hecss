@@ -354,6 +354,19 @@ def test_resume_honours_energy0_override(resume_case):
     assert np.allclose(new_energies - old_energies, original["energy0"] / len(cryst))
 
 
+def test_resume_rejects_energy0_mix_in_existing_raw(resume_case, tmp_path):
+    from hecss.pipeline import resume_from_checkpoint
+
+    cryst, calculator, _, checkpoint, _ = resume_case
+    output = tmp_path / "MIX.dat"
+    raw = output.with_stem("MIX_raw")
+    zeros = np.zeros((len(cryst), 3))
+    write_dfset(raw, (0, 0, zeros, zeros, 0.0), comment="old")
+    with pytest.raises(ValueError, match="different energy0"):
+        resume_from_checkpoint(checkpoint, calculator, cryst=cryst, energy0=123.0,
+                               max_blocks=0, output=str(output), verbose=False)
+
+
 def test_run_rejects_nonpositive_temperature(tmp_path):
     from ase.build import bulk
     from ase.calculators.emt import EMT
