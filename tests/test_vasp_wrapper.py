@@ -4,6 +4,8 @@ import importlib.util
 from importlib.machinery import SourceFileLoader
 from pathlib import Path
 
+import pytest
+
 WRAPPER = Path(__file__).resolve().parents[1] / "example/scripts/hecss-vasp-remote"
 
 
@@ -68,3 +70,16 @@ def test_extra_inputs_are_copied_into_task_directory(tmp_path):
     task.mkdir()
     assert module.add_extra_inputs(task, source) == ["KPOINTS"]
     assert (task / "KPOINTS").read_text() == (source / "KPOINTS").read_text()
+
+
+def test_extra_inputs_never_overwrite_ase_inputs(tmp_path):
+    module = load_wrapper()
+    source = tmp_path / "inputs"
+    source.mkdir()
+    (source / "POSCAR").write_text("reference structure\n")
+    task = tmp_path / "0001"
+    task.mkdir()
+    (task / "POSCAR").write_text("displaced structure\n")
+    with pytest.raises(SystemExit):
+        module.add_extra_inputs(task, source)
+    assert (task / "POSCAR").read_text() == "displaced structure\n"

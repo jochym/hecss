@@ -83,7 +83,11 @@ def download(remote_dir, workdir):
 
 
 def add_extra_inputs(workdir, source):
-    """Copy files from ``source`` into the task directory before upload."""
+    """Copy files from ``source`` into the task directory before upload.
+
+    A file that already exists was written by ASE for this displacement
+    (notably POSCAR); overwriting it would run the wrong structure.
+    """
     if not source:
         return []
     directory = Path(source)
@@ -91,9 +95,13 @@ def add_extra_inputs(workdir, source):
         fail(f"extra input directory not found: {directory}")
     copied = []
     for path in sorted(directory.iterdir()):
-        if path.is_file():
-            shutil.copyfile(path, workdir / path.name)
-            copied.append(path.name)
+        if not path.is_file():
+            continue
+        if (workdir / path.name).exists():
+            fail(f"extra input {path.name} would overwrite an ASE-generated file "
+                 f"in {workdir}")
+        shutil.copyfile(path, workdir / path.name)
+        copied.append(path.name)
     return copied
 
 
