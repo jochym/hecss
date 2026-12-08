@@ -661,7 +661,8 @@ def resume_from_checkpoint(
     calculator : ASE Calculator or callable
         Calculator for DFT evaluations.
     n_eval : int, optional
-        New evaluation batch size (overrides checkpoint).
+        Target total number of production samples; the checkpoint value is
+        used when omitted, and a larger value tops up the missing samples.
     n_out : int, optional
         New output ensemble size (overrides checkpoint).
     seed : int, optional
