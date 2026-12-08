@@ -251,7 +251,7 @@ import ase.io
 
 resume_from_checkpoint(
     "WORK/DFSET.npz", calculator,
-    cryst=ase.io.read("sc/CONTCAR"),     # REQUIRED; not in checkpoint
+    cryst=ase.io.read("sc/CONTCAR"),     # required; checked against the stored fingerprint
     n_eval=10, nwork=3, seed=666,
     output="WORK/DFSET.dat", directory="WORK",
 )
