@@ -77,6 +77,8 @@ def load_dfset(fn):
     positions in Angstrom and forces in eV/Angstrom.
     """
     N = get_dfset_len(fn)
+    if N == 0:
+        return []
     dfset = loadtxt(fn).reshape(N,-1,6)
     nat=dfset.shape[1]
     

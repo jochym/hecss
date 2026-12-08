@@ -1,5 +1,6 @@
 """Milestone 4 test: end-to-end canonical pipeline with a synthetic DFT stand-in."""
 
+from pathlib import Path
 from typing import ClassVar
 
 import ase
@@ -404,7 +405,10 @@ def test_provided_energy0_is_counted_once(tmp_path):
                  seed=1, energy0=-100.0, max_blocks=0,
                  output=str(tmp_path / 'E0.dat'), verbose=False)
     assert result['energy0'] == -100.0
-    assert result['evaluations'] == 1 + 1 + 1 + 2  # E0, bootstrap, train, production
+    # The E0 task ID is reserved but no DFT call is made when E0 is supplied.
+    assert result['evaluations'] == 1 + 1 + 2  # bootstrap, train, production
+    with np.load(result['checkpoint_output'], allow_pickle=True) as data:
+        assert int(data['task_counter']) == 1 + 1 + 1 + 2
     configs = load_dfset(result['raw_output'])
     # E0, bootstrap and training occupy the first three task IDs; raw holds
     # production samples only.
@@ -779,3 +783,100 @@ def test_checkpoint_is_written_before_the_raw_line(tmp_path, monkeypatch):
     assert get_dfset_len(resumed['raw_output']) == 1
     with np.load(resumed['checkpoint_output'], allow_pickle=True) as data:
         assert int(np.sum(data['dataset_block'] == 1)) == 1
+
+
+def test_crash_resume_does_not_charge_reserved_task_ids(tmp_path):
+    from ase.build import bulk
+    from ase.calculators.calculator import all_changes
+    from ase.calculators.emt import EMT
+
+    from hecss.pipeline import resume_from_checkpoint
+
+    class CrashingEMT(EMT):
+        calls = 0
+        crash_at = None
+
+        def calculate(self, atoms=None, properties=None,
+                      system_changes=all_changes):
+            type(self).calls += 1
+            if type(self).calls == type(self).crash_at:
+                raise KeyboardInterrupt
+            return super().calculate(atoms, properties, system_changes)
+
+    cryst = bulk('Cu', 'fcc', a=3.6, cubic=True).repeat((2, 2, 2))
+    CrashingEMT.calls = 0
+    CrashingEMT.crash_at = 5  # E0, bootstrap, training, then one production
+    output = tmp_path / 'BUDGET.dat'
+    with pytest.raises(KeyboardInterrupt):
+        run(cryst, CrashingEMT, 300.0, cutoff=3.0, n_train=1, n_eval=3,
+            seed=1, dft_budget=7, max_blocks=0, output=str(output), verbose=False)
+
+    checkpoint = output.with_suffix('.npz')
+    with np.load(checkpoint, allow_pickle=True) as data:
+        assert int(data['completed_evaluations']) == 4
+        assert int(data['task_counter']) == 6
+        assert int(np.sum(data['dataset_block'] == 1)) == 1
+
+    CrashingEMT.calls = 0
+    CrashingEMT.crash_at = None
+    resumed = resume_from_checkpoint(
+        checkpoint, CrashingEMT, cryst=cryst, dft_budget=7, max_blocks=0,
+        output=str(tmp_path / 'BUDGET_res.dat'), verbose=False,
+    )
+    assert resumed['evaluations'] == 6
+    assert len(load_dfset(resumed['raw_output'])) == 3
+    assert len(load_dfset(resumed['output'])) == 3
+
+
+def test_crash_at_first_production_with_minimum_budget(tmp_path):
+    from ase.build import bulk
+    from ase.calculators.calculator import all_changes
+    from ase.calculators.emt import EMT
+
+    from hecss.pipeline import resume_from_checkpoint
+
+    class CrashingEMT(EMT):
+        calls = 0
+        crash_at = None
+
+        def calculate(self, atoms=None, properties=None,
+                      system_changes=all_changes):
+            type(self).calls += 1
+            if type(self).calls == type(self).crash_at:
+                raise KeyboardInterrupt
+            return super().calculate(atoms, properties, system_changes)
+
+    cryst = bulk('Cu', 'fcc', a=3.6, cubic=True).repeat((2, 2, 2))
+    CrashingEMT.calls = 0
+    CrashingEMT.crash_at = 4  # first production sample
+    output = tmp_path / 'MIN.dat'
+    with pytest.raises(KeyboardInterrupt):
+        run(cryst, CrashingEMT, 300.0, cutoff=3.0, n_train=1, n_eval=3,
+            seed=1, dft_budget=6, max_blocks=0, output=str(output), verbose=False)
+
+    CrashingEMT.calls = 0
+    CrashingEMT.crash_at = None
+    resumed = resume_from_checkpoint(
+        output.with_suffix('.npz'), CrashingEMT, cryst=cryst, dft_budget=6,
+        max_blocks=0, output=str(tmp_path / 'MIN_res.dat'), verbose=False,
+    )
+    assert resumed['evaluations'] == 6
+    assert len(load_dfset(resumed['raw_output'])) == 3
+
+
+def test_resume_without_production_writes_an_empty_ensemble(resume_case, tmp_path):
+    from hecss.pipeline import resume_from_checkpoint
+
+    cryst, calculator, _, checkpoint, _ = resume_case
+    altered = tmp_path / 'empty.npz'
+    with np.load(checkpoint, allow_pickle=True) as data:
+        arrays = {key: data[key] for key in data.files}
+    arrays['dataset_block'] = np.zeros_like(arrays['dataset_block'])
+    arrays['completed_evaluations'] = np.array(12)
+    np.savez_compressed(altered, **arrays)
+    resumed = resume_from_checkpoint(
+        altered, calculator, cryst=cryst, dft_budget=12, max_blocks=0,
+        output=str(tmp_path / 'EMPTY.dat'), verbose=False,
+    )
+    assert 'Empty ensemble' in Path(resumed['output']).read_text()
+    assert load_dfset(resumed['output']) == []

@@ -121,7 +121,7 @@ def _append_raw_dataset(path, dataset, energy0, nat, comment, start=0):
 def _save_checkpoint(path, *, phi, fc, temperature, cutoff, nat, weight_policy,
                      tau, energy0, dataset, seed, n_train, n_eval, n_out,
                      ess_threshold, force_threshold, max_blocks, dft_budget,
-                     task_counter, rng, structure=None):
+                     task_counter, completed_evaluations, rng, structure=None):
     """Write a resumable checkpoint atomically (temporary file + replace)."""
     u_ens = np.concatenate([record["u"] for record in dataset])
     f_ens = np.concatenate([record["f"] for record in dataset])
@@ -159,6 +159,7 @@ def _save_checkpoint(path, *, phi, fc, temperature, cutoff, nat, weight_policy,
         "max_blocks": max_blocks,
         "dft_budget": dft_budget,
         "task_counter": task_counter,
+        "completed_evaluations": int(completed_evaluations),
         "rng_state": np.array(rng.bit_generator.state, dtype=object),
     }
     if structure is not None:
@@ -213,6 +214,9 @@ def _evaluate_batch(state, u, block, *, energy_model=None, log_q=None,
         state.save_checkpoint()
 
     def on_result(index, energy, forces):
+        # Count real evaluations, not reserved task IDs: an interrupted batch
+        # must not charge configurations that never reached the calculator.
+        state.completed += 1
         # Checkpoint first: a crash while appending the DFSET line must not
         # leave a raw sample with no matching checkpoint record.
         if save_state:
@@ -239,12 +243,23 @@ def _evaluate_batch(state, u, block, *, energy_model=None, log_q=None,
         else:
             state.raw_number += 1
 
+    def on_failure(index, exc):
+        state.completed += 1
+
     state.reporter.info(f"Evaluating {n_configs} configurations (block {block})...")
-    energies, forces, failures = evaluate(
-        state.cryst, u, state.calculator, directory=state.directory,
-        base_task_id=batch_start, verbose=state.verbose, nwork=state.nwork,
-        on_result=on_result, return_failures=True,
-    )
+    try:
+        energies, forces, failures = evaluate(
+            state.cryst, u, state.calculator, directory=state.directory,
+            base_task_id=batch_start, verbose=state.verbose, nwork=state.nwork,
+            on_result=on_result, on_failure=on_failure, return_failures=True,
+        )
+    except BaseException:
+        if save_state:
+            # Persist results drained from running tasks and the accurate
+            # evaluation count before the interruption propagates.
+            state.dataset.sort(key=lambda record: int(record["task_ids"][0]))
+            state.save_checkpoint()
+        raise
     failed = {index for index, _ in failures}
     success = np.array([index not in failed for index in range(n_configs)])
     if success.any() and not save_state:
@@ -277,15 +292,34 @@ def _finalize(state, phi, fc, w, ess, residual, *, comment, resumed=False):
         f"Selected {multiplicities.sum()} configurations from {len(w)} candidates")
 
     production = _production(state.dataset)
-    u_ens = np.concatenate([record["u"] for record in production])
-    f_ens = np.concatenate([record["f"] for record in production])
-    e_ens = np.concatenate([record["energy"] for record in production])
-    task_ids_ens = np.concatenate([
-        record.get("task_ids", np.arange(len(record["u"])))
-        for record in production])
-    selected = np.repeat(np.arange(len(u_ens)), multiplicities)
+    if production:
+        u_ens = np.concatenate([record["u"] for record in production])
+        f_ens = np.concatenate([record["f"] for record in production])
+        e_ens = np.concatenate([record["energy"] for record in production])
+        task_ids_ens = np.concatenate([
+            record.get("task_ids", np.arange(len(record["u"])))
+            for record in production])
+        selected = np.repeat(np.arange(len(u_ens)), multiplicities)
+    else:
+        # A crash before the first production result can leave an empty
+        # dataset with a depleted budget. Do not fail in np.concatenate.
+        u_ens = np.zeros(0)
+        f_ens = np.zeros(0)
+        e_ens = np.zeros(0)
+        task_ids_ens = np.zeros(0, dtype=int)
+        selected = np.zeros(0, dtype=int)
+        reporter.warn(
+            "No production samples are available; writing an empty ensemble. "
+            "Resume with a larger -N and a sufficient DFT budget."
+        )
 
     state.output_path.write_text("")
+    if len(selected) == 0:
+        state.output_path.write_text(
+            f"## {comment}\n"
+            "## Empty ensemble: no production samples were available; "
+            "resume with a larger -N and a sufficient DFT budget.\n"
+        )
     for number, index in enumerate(selected):
         write_dfset(
             state.output,
@@ -305,7 +339,7 @@ def _finalize(state, phi, fc, w, ess, residual, *, comment, resumed=False):
     reporter.info(f"Model checkpoint saved: {state.checkpoint_output}")
     suffix = " (resumed)" if resumed else ""
     reporter.done(
-        f"Total DFT evaluations: {state.task_counter}, "
+        f"Total DFT evaluations: {state.completed}, "
         f"output: {state.output}, "
         f"final ESS={ess:.2f}, force residual={residual:.3f}{suffix}"
     )
@@ -318,7 +352,7 @@ def _finalize(state, phi, fc, w, ess, residual, *, comment, resumed=False):
         "force_residual": residual,
         "multiplicities": multiplicities,
         "energy0": state.energy0,
-        "evaluations": state.task_counter,
+        "evaluations": state.completed,
         "output": str(state.output),
         "raw_output": str(state.raw_path),
         "burnin_output": str(state.burnin_path),
@@ -471,6 +505,7 @@ def run(
             max_blocks=max_blocks,
             dft_budget=dft_budget,
             task_counter=state.task_counter,
+            completed_evaluations=state.completed,
             rng=rng,
             structure=cryst,
         )
@@ -499,6 +534,7 @@ def run(
         e0, _ = evaluate(cryst, np.zeros((1, nat, 3)), calculator, directory=directory, base_task_id=task_counter, verbose=verbose, nwork=nwork)
         energy0 = float(e0[0])
         task_counter += 1
+        state.completed += 1
         reporter.info(f"E₀ = {energy0:.6f} eV/cell")
 
     # The state bundle was created before E0 was known; keep it in sync.
@@ -555,7 +591,7 @@ def run(
     adaptive_blocks = 0
     while (_needs_refinement(ess, len(w), ess_threshold, residual, force_threshold)
            and adaptive_blocks < max_blocks):
-        if dft_budget is not None and state.task_counter + n_eval > dft_budget:
+        if dft_budget is not None and state.completed + n_eval > dft_budget:
             reporter.warn(f"DFT budget ({dft_budget}) reached, stopping")
             break
         block += 1
@@ -760,6 +796,16 @@ def resume_from_checkpoint(
         )
         rng = np.random.default_rng(seed)
     task_counter = int(data["task_counter"]) if "task_counter" in data.files else len(u_ens) + 1
+    if "completed_evaluations" in data.files:
+        completed = int(data["completed_evaluations"])
+    else:
+        warnings.warn(
+            "Checkpoint has no completed-evaluation count; task_counter is "
+            "used as an approximation for the DFT budget and final report.",
+            RuntimeWarning,
+            stacklevel=2,
+        )
+        completed = task_counter
 
     def save_checkpoint():
         _save_checkpoint(
@@ -782,6 +828,7 @@ def resume_from_checkpoint(
             max_blocks=max_blocks,
             dft_budget=dft_budget,
             task_counter=state.task_counter,
+            completed_evaluations=state.completed,
             rng=rng,
             structure=cryst,
         )
@@ -794,7 +841,7 @@ def resume_from_checkpoint(
         checkpoint_output=checkpoint_output, raw_comment=raw_comment,
         raw_number=raw_number, burnin_number=burnin_number,
         task_counter=task_counter, save_checkpoint=save_checkpoint,
-        weight_policy=weight_policy, n_out=n_out,
+        weight_policy=weight_policy, n_out=n_out, completed=completed,
     )
 
     # Recompute weights and state
@@ -817,7 +864,7 @@ def resume_from_checkpoint(
     saved_production = int(np.sum(block_ens == 1))
     n_extra = max(0, n_eval - saved_production)
     if dft_budget is not None:
-        n_extra = min(n_extra, max(0, dft_budget - state.task_counter))
+        n_extra = min(n_extra, max(0, dft_budget - state.completed))
     if n_extra:
         reporter.info(f"Adding {n_extra} missing production samples ({saved_production}/{n_eval})")
         u_extra, model_extra, log_q_extra, _ = sample(phi, temperature, n_extra, rng=rng)
@@ -827,7 +874,7 @@ def resume_from_checkpoint(
 
     while (_needs_refinement(ess, len(w), ess_threshold, residual, force_threshold)
            and adaptive_blocks < max_blocks):
-        if dft_budget is not None and state.task_counter + n_eval > dft_budget:
+        if dft_budget is not None and state.completed + n_eval > dft_budget:
             reporter.warn(f"DFT budget ({dft_budget}) reached, stopping")
             break
         reporter.block_start("Adaptive refinement (resumed)", 

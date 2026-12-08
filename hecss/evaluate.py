@@ -64,7 +64,8 @@ def _attempt(cryst, calculator, index, displacement, directory, task_id):
 
 
 def evaluate(cryst, displacements, calculator, directory=None, nwork=1,
-             base_task_id=0, verbose=True, on_result=None, return_failures=False):
+             base_task_id=0, verbose=True, on_result=None, on_failure=None,
+             return_failures=False):
     """Evaluate a batch of displacements, returning total energies and forces.
 
     Every configuration is independent. A failing configuration does not stop
@@ -81,6 +82,9 @@ def evaluate(cryst, displacements, calculator, directory=None, nwork=1,
     on_result : callable, optional
         Called in the main thread as ``on_result(index, energy, forces)`` for
         every successful configuration.
+    on_failure : callable, optional
+        Called in the main thread as ``on_failure(index, exception)`` for every
+        failed configuration, including results drained after an interrupt.
     return_failures : bool
         If True, return ``(energies, forces, failures)`` where ``failures`` is
         a list of ``(index, exception)`` sorted by index. If False, raise the
@@ -121,6 +125,8 @@ def evaluate(cryst, displacements, calculator, directory=None, nwork=1,
             )
             if exc is not None:
                 failures.append((result_index, exc))
+                if on_failure is not None:
+                    on_failure(result_index, exc)
             else:
                 record(result_index, energy, force)
         if verbose:
@@ -135,11 +141,15 @@ def evaluate(cryst, displacements, calculator, directory=None, nwork=1,
             for index, displacement in enumerate(displacements)
         ]
         recorded = set()
+        handled = set()
         try:
             for completed, future in enumerate(as_completed(futures), start=1):
+                handled.add(future)
                 result_index, energy, force, exc = future.result()
                 if exc is not None:
                     failures.append((result_index, exc))
+                    if on_failure is not None:
+                        on_failure(result_index, exc)
                 else:
                     recorded.add(result_index)
                     record(result_index, energy, force)
@@ -152,11 +162,16 @@ def evaluate(cryst, displacements, calculator, directory=None, nwork=1,
                 future.cancel()
             pool.shutdown(wait=True)
             for future in futures:
-                if future.cancelled() or not future.done():
+                if future in handled or future.cancelled() or not future.done():
                     continue
+                handled.add(future)
                 result_index, energy, force, exc = future.result()
                 if exc is None and result_index not in recorded:
                     record(result_index, energy, force)
+                elif exc is not None:
+                    failures.append((result_index, exc))
+                    if on_failure is not None:
+                        on_failure(result_index, exc)
             raise
         else:
             pool.shutdown(wait=True)

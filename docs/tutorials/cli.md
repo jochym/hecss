@@ -220,7 +220,8 @@ samples; append-only; excluded from weighting, resampling and statistics),
 and after every successful production/adaptive evaluation), `WORK/NNNN/`,
 progress
 `[STAGE]/[BLOCK]/[DECIDE]/[INFO]`. Final `ESS`, `force residual`,
-`DFT evaluations`. Legacy `hecss_sampler` unaffected.
+`DFT evaluations` (count of completed calculator calls, not reserved task
+IDs). Legacy `hecss_sampler` unaffected.
 
 If a DFT evaluation fails, successful samples from the same batch remain in
 `DFSET_raw.dat` and the checkpoint, and the run raises with the failed task
@@ -228,6 +229,10 @@ IDs. A resume with a working calculator tops up the missing production
 samples and continues from the checkpoint. A failure during the
 bootstrap/training phase keeps the completed burn-in entries but has no
 resumable checkpoint for that phase; rerunning may duplicate those few samples.
+After a crash mid-batch only completed evaluations count against `--dft-budget`;
+reserved task IDs for configurations that never ran are not charged. If no
+production sample survived, resume writes an empty ensemble with an
+explanatory comment instead of failing during output.
 
 ### Continue a previous calculation (`.npz`, `--resume`)
 

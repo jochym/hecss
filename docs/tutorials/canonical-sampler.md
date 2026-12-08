@@ -139,8 +139,10 @@ fixed seed for reproducible weights.
   These configurations build the interaction model only: they are excluded
   from weighting, ensemble selection and all sampling statistics.
 - `WORK/DFSET.npz` — checkpoint with Φ, the accumulated dataset, all run
-  settings, the DFT task counter and the generator state. `n_eval` records
-  the actual production-block count after the call.
+  settings, the DFT task counter, the count of completed DFT evaluations and
+  the generator state. `n_eval` records the target production-block count.
+  The task counter only names directories and task IDs; budget checks and the
+  final report count evaluations that actually reached the calculator.
 - `WORK/NNNN/` — one calculator directory per DFT task; `-k` uses a thread
   pool and a fresh calculator copy for each task, so results do not depend on
   `nwork` at fixed seed (VASP itself may still vary run to run).
@@ -191,6 +193,7 @@ Outputs are rewritten and a new checkpoint is saved for further chaining.
 | low ESS / high residual | additional adaptive blocks |
 | negative eigenvalues | clipped to a positive floor; count reported |
 | DFT budget exhausted | warning, then the current ensemble is written |
+| no production samples on resume (e.g. after a crash) | empty ensemble with an explanatory comment; resume with a larger `-N` |
 
 These are diagnostics, not scientific guarantees. Real VASP results depend on
 the wrapper, `EDIFF`, k-points and smearing; check E₀ and convergence on your
