@@ -15,6 +15,9 @@ Environment variables:
                                directory (required). The token {job_name}
                                is replaced by the task directory name.
   HECSS_VASP_REMOTE_TIMEOUT    ssh/copy timeout and limit for waiting on results
+  HECSS_VASP_REMOTE_WAIT_XML  additionally wait for a closed vasprun.xml after
+                               the remote command returns (off by default)
+  HECSS_VASP_REMOTE_DEBUG     print stage timing to stderr
   HECSS_VASP_REMOTE_POTCAR     local POTCAR copied into task directories
   HECSS_VASP_REMOTE_INPUT_DIR  local directory of extra inputs, e.g. KPOINTS
   HECSS_VASP_REMOTE_INPUTS     comma-separated input globs (default below)
@@ -32,6 +35,9 @@ import time
 from pathlib import Path
 
 TIMEOUT = int(os.environ.get("HECSS_VASP_REMOTE_TIMEOUT", "3600"))
+WAIT_XML = os.environ.get("HECSS_VASP_REMOTE_WAIT_XML") == "1"
+DEBUG = os.environ.get("HECSS_VASP_REMOTE_DEBUG") == "1"
+STARTED = time.monotonic()
 HOST = os.environ.get("HECSS_VASP_REMOTE_HOST")
 BASE = os.environ.get("HECSS_VASP_REMOTE_BASE")
 RUN = os.environ.get("HECSS_VASP_REMOTE_RUN")
@@ -44,6 +50,12 @@ INPUTS = [p.strip() for p in os.environ.get(
 SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10"]
 SCP = ["scp", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10"]
 RSYNC = ["rsync", "-a", "-e", shlex.join(SSH)]
+
+
+def debug(message):
+    if DEBUG:
+        print(f"hecss-vasp-remote [{time.monotonic() - STARTED:.1f}s] {message}",
+              file=sys.stderr)
 
 
 def fail(message):
@@ -61,13 +73,22 @@ def remote(command):
 
 
 def remote_complete(path):
-    """True when the remote file exists and its XML is closed."""
+    """Check for a closed XML; distinguish wait states from ssh failures.
+
+    Exit codes: 0 complete, 2 file not written yet, 3 file not closed yet.
+    Anything else is a transport or remote-shell error; it must not be
+    mistaken for "still running" until the polling timeout expires.
+    """
     quoted = shlex.quote(str(path))
     check = subprocess.run(
-        SSH + [HOST, f"test -f {quoted} && tail -c 4096 {quoted} "
-                     "| grep -q '</modeling>'"],
-        timeout=TIMEOUT, capture_output=True,
+        SSH + [HOST,
+               (f"test -f {quoted} || exit 2; "
+                f"tail -c 4096 {quoted} | grep -q '</modeling>' || exit 3")],
+        timeout=TIMEOUT, capture_output=True, check=False,
     )
+    if check.returncode not in (0, 2, 3):
+        error = check.stderr.decode(errors="replace").strip()
+        raise RuntimeError(f"ssh completion check failed (rc={check.returncode}): {error}")
     return check.returncode == 0
 
 
@@ -135,15 +156,17 @@ def main():
 
     job_name = "".join(c if c.isalnum() or c in "-_" else "_"
                        for c in workdir.name)
-    started = time.monotonic()
     remote_dir = None
     succeeded = False
+    debug(f"host={HOST} base={BASE} transfer={TRANSFER} timeout={TIMEOUT}s "
+          f"wait_xml={WAIT_XML} inputs={','.join(INPUTS)}")
     try:
         remote_dir = remote(
             f"mktemp -d -p {shlex.quote(BASE)} hecss-{job_name}-XXXXXXXX"
         ).stdout.strip()
         if not remote_dir:
             fail("could not create a remote staging directory")
+        debug(f"staged in {remote_dir}")
 
         uploaded = []
         for pattern in INPUTS:
@@ -152,25 +175,38 @@ def main():
                 uploaded.append(path.name)
         if "INCAR" not in uploaded or "POSCAR" not in uploaded:
             fail("INCAR and POSCAR must exist in the task directory")
+        debug(f"uploaded {len(uploaded)} files: {', '.join(uploaded)}")
 
         remote(execute_command(Path(remote_dir), RUN, job_name))
-        deadline = time.monotonic() + TIMEOUT
-        while not remote_complete(Path(remote_dir) / "vasprun.xml"):
-            if time.monotonic() >= deadline:
-                raise TimeoutError(
-                    f"complete vasprun.xml did not appear in {remote_dir} "
-                    f"within {TIMEOUT}s"
-                )
-            time.sleep(5)
+        debug("remote command returned; treating it as the completion signal")
+        if WAIT_XML:
+            # Optional mode for asynchronous submission commands: the remote
+            # command returns before VASP is done, so poll for a closed XML.
+            debug("waiting for a closed vasprun.xml")
+            deadline = time.monotonic() + TIMEOUT
+            polls = 0
+            while not remote_complete(Path(remote_dir) / "vasprun.xml"):
+                polls += 1
+                if polls % 6 == 0:
+                    debug(f"waiting for a closed vasprun.xml "
+                          f"({polls} checks, {time.monotonic() - STARTED:.0f}s elapsed)")
+                if time.monotonic() >= deadline:
+                    raise TimeoutError(
+                        f"complete vasprun.xml did not appear in {remote_dir} "
+                        f"within {TIMEOUT}s"
+                    )
+                time.sleep(5)
+            debug("remote vasprun.xml is complete")
         succeeded = True
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired,
-            TimeoutError) as exc:
+            TimeoutError, RuntimeError) as exc:
         print(f"hecss-vasp-remote: remote step failed: {exc}", file=sys.stderr)
         stderr = getattr(exc, "stderr", None)
         if stderr:
             print(stderr, file=sys.stderr)
     finally:
         if remote_dir is not None:
+            debug(f"copying results from {remote_dir}")
             try:
                 download(remote_dir, workdir)
             except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
@@ -178,6 +214,7 @@ def main():
                 succeeded = False
                 print(f"hecss-vasp-remote: result copy failed: {exc}", file=sys.stderr)
         if succeeded and remote_dir is not None:
+            debug(f"removing {remote_dir}")
             try:
                 remote(f"rm -rf {shlex.quote(str(remote_dir))}")
             except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
@@ -190,7 +227,7 @@ def main():
     if not succeeded or not (workdir / "vasprun.xml").exists():
         fail(f"no vasprun.xml in {workdir}; check the copied logs")
     print(f"hecss-vasp-remote: {workdir.name} finished in "
-          f"{time.monotonic() - started:.1f}s")
+          f"{time.monotonic() - STARTED:.1f}s")
 
 
 if __name__ == "__main__":

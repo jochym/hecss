@@ -20,8 +20,9 @@ For each task it:
 1. creates a unique directory with `mktemp -d -p <base> hecss-<task>-XXXXXXXX`
    on the host;
 2. syncs the input files there (rsync by default, scp if selected);
-3. runs `HECSS_VASP_REMOTE_RUN` in that directory over ssh;
-4. syncs everything back, including `vasprun.xml`;
+3. runs `HECSS_VASP_REMOTE_RUN` in that directory over ssh and waits for it to
+   return;
+4. syncs everything back, including `vasprun.xml` if the job produced one;
 5. removes the remote directory on success. On failure the directory is kept,
    its path is printed, and whatever was produced is still synced back.
 
@@ -40,7 +41,8 @@ SSH and the copy tool are invoked non-interactively (`BatchMode=yes`,
 | `HECSS_VASP_REMOTE_INPUT_DIR` | local directory of extra inputs, e.g. KPOINTS | none |
 | `HECSS_VASP_REMOTE_INPUTS` | comma-separated input globs to upload | `INCAR,POSCAR,KPOINTS,POTCAR,WAVECAR,CHGCAR` |
 | `HECSS_VASP_REMOTE_TRANSFER` | `rsync` or `scp` for both directions | `rsync` |
-| `HECSS_VASP_REMOTE_TIMEOUT` | ssh/copy/command timeout in seconds | `3600` |
+| `HECSS_VASP_REMOTE_WAIT_XML` | poll for a closed `vasprun.xml` after the remote command returns | off |
+| `HECSS_VASP_REMOTE_DEBUG` | print stage timings and paths to stderr | off |
 
 `HECSS_VASP_REMOTE_RUN` is used verbatim — no templates, no placeholders.
 Use an absolute path if the prepared script is not on `PATH`:
@@ -55,10 +57,11 @@ export HECSS_VASP_REMOTE_RUN="/usr/local/bin/run-vasp6 -J {job_name} -q blade2,b
 replaced with the local task directory name, so `-J {job_name}` gives a
 different SLURM job name for each calculation. Everything else is used
 verbatim. Add `-- -W` at the end if your script forwards options to `sbatch`
-and you want the
-submission to block. The wrapper also polls the staged directory for
-`vasprun.xml` until it appears or `HECSS_VASP_REMOTE_TIMEOUT` seconds elapse,
-so an asynchronous submit command still works.
+so the submission blocks until VASP finishes. That blocking command is the
+completion signal in the default mode: a job that fails without writing
+`vasprun.xml` is reported immediately. For an asynchronous submit command that
+returns early, set `HECSS_VASP_REMOTE_WAIT_XML=1` to poll the staged directory
+for a closed `vasprun.xml` up to `HECSS_VASP_REMOTE_TIMEOUT` seconds.
 
 The canonical sampler creates a fresh directory for every DFT task, so set
 `HECSS_VASP_REMOTE_POTCAR` to a local POTCAR. ASE writes KPOINTS only when the

@@ -100,3 +100,68 @@ def test_complete_result_requires_closed_xml(monkeypatch):
     monkeypatch.setattr(module.subprocess, "run", run)
     assert module.remote_complete(Path("/scratch/me/job/vasprun.xml"))
     assert "</modeling>" in calls[0][-1]
+
+
+def test_completion_check_distinguishes_wait_states_from_ssh_errors(monkeypatch):
+    module = load_wrapper()
+
+    class Result:
+        def __init__(self, returncode):
+            self.returncode = returncode
+            self.stderr = b"ssh: connect to host cluster port 22: Refused"
+
+    monkeypatch.setattr(module.subprocess, "run",
+                        lambda *args, **kwargs: Result(2))
+    assert not module.remote_complete(Path("/scratch/job/vasprun.xml"))
+    monkeypatch.setattr(module.subprocess, "run",
+                        lambda *args, **kwargs: Result(3))
+    assert not module.remote_complete(Path("/scratch/job/vasprun.xml"))
+    monkeypatch.setattr(module.subprocess, "run",
+                        lambda *args, **kwargs: Result(255))
+    with pytest.raises(RuntimeError, match="ssh completion check failed"):
+        module.remote_complete(Path("/scratch/job/vasprun.xml"))
+
+
+def prepare_main(module, monkeypatch, tmp_path):
+    """Stub the remote side so main() can run without ssh."""
+    module.HOST = "cluster"
+    module.BASE = "/scratch"
+    module.RUN = "run-vasp {job_name}"
+    module.TRANSFER = "rsync"
+    module.EXTRA_INPUTS = None
+    module.TIMEOUT = 5
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(module.shutil, "which", lambda _: "/usr/bin/tool")
+    monkeypatch.setattr(module, "add_extra_inputs", lambda *args: [])
+    monkeypatch.setattr(module, "upload", lambda *args: None)
+    monkeypatch.setattr(module, "download", lambda *args: None)
+    (tmp_path / "INCAR").write_text("")
+    (tmp_path / "POSCAR").write_text("")
+    (tmp_path / "vasprun.xml").write_text("</modeling>\n")
+
+    class Result:
+        stdout = "/scratch/job"
+
+    monkeypatch.setattr(module, "remote", lambda *args: Result())
+
+
+def test_blocking_remote_command_is_the_completion_signal(monkeypatch, tmp_path):
+    module = load_wrapper()
+    prepare_main(module, monkeypatch, tmp_path)
+    module.WAIT_XML = False
+    monkeypatch.setattr(module, "remote_complete",
+                        lambda *args: pytest.fail("should not poll for vasprun.xml"))
+
+    module.main()
+
+
+def test_wait_xml_mode_polls_for_a_closed_result(monkeypatch, tmp_path):
+    module = load_wrapper()
+    prepare_main(module, monkeypatch, tmp_path)
+    module.WAIT_XML = True
+    checked = []
+    monkeypatch.setattr(module, "remote_complete", lambda path: checked.append(path) or True)
+
+    module.main()
+
+    assert checked == [Path("/scratch/job/vasprun.xml")]

@@ -133,13 +133,22 @@ directory from which it is called; the wrapper:
 
 1. creates a unique staging directory on the host;
 2. syncs INCAR, POSCAR, KPOINTS, POTCAR and optional restart files there;
-3. executes `HECSS_VASP_REMOTE_RUN` in that directory over ssh;
+3. executes `HECSS_VASP_REMOTE_RUN` in that directory over ssh and waits for
+   that command to return;
 4. syncs the results back and removes the remote directory on success.
+
+`HECSS_VASP_REMOTE_RUN` must block until VASP finishes (add `-- -W` if your
+script forwards sbatch options). The wrapper does **not** wait for
+`vasprun.xml` by default: a failed job that never wrote it is reported as soon
+as the remote command returns. Set `HECSS_VASP_REMOTE_WAIT_XML=1` only for an
+asynchronous submission command that returns before VASP is done; in that
+mode the wrapper polls for a closed `vasprun.xml` up to
+`HECSS_VASP_REMOTE_TIMEOUT`. Set `HECSS_VASP_REMOTE_DEBUG=1` to print staged
+paths and stage timings to stderr when diagnosing a remote run.
 
 Set `HECSS_VASP_REMOTE_HOST` (ssh alias), `HECSS_VASP_REMOTE_BASE` (existing
 staging directory) and `HECSS_VASP_REMOTE_RUN` (the full host command line; `{job_name}` is replaced
-by the task directory name, useful with `-J`; add `-- -W` to block on
-submission if your script forwards sbatch options). For
+by the task directory name, useful with `-J`). For
 the canonical sampler also set `HECSS_VASP_REMOTE_POTCAR`
 and `HECSS_VASP_REMOTE_INPUT_DIR` containing KPOINTS, since every DFT task
 gets a fresh directory. Transfers use rsync by default; set
