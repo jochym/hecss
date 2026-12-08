@@ -1,0 +1,1782 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="High Efficiency Configuration Space Sampler">
+      
+      
+      
+        <link rel="canonical" href="https://jochym.github.io/hecss/devel/tutorials/canonical-sampler/">
+      
+      
+        <link rel="prev" href="../vasp-workflow/">
+      
+      
+        <link rel="next" href="../cli/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Canonical sampler - HECSS (development)</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/_mkdocstrings.css">
+    
+      <link rel="stylesheet" href="../../assets/katex/katex.min.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#canonical-configuration-sampler" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="HECSS (development)" class="md-header__button md-logo" aria-label="HECSS (development)" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            HECSS (development)
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Canonical sampler
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/jochym/hecss/" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    jochym/hecss
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="HECSS (development)" class="md-nav__button md-logo" aria-label="HECSS (development)" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    HECSS (development)
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/jochym/hecss/" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    jochym/hecss
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Documentation versions
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Documentation versions
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://jochym.github.io/hecss/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Stable (master)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://jochym.github.io/hecss/devel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development (devel)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../background/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Background
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Tutorials
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../lammps/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    LAMMPS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vasp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VASP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vasp-workflow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VASP workflow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Canonical sampler
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Canonical sampler
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#quick-start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Quick start
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cli-options" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CLI options
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-the-pipeline-works" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How the pipeline works
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#weighting-policies" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Weighting policies
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#outputs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Outputs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#resuming" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Resuming
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#units-and-guards" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Units and guards
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#reference" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reference
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command line
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../monitor-stats/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monitor statistics
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../monitor-phonons/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monitor phonons
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dof-map/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Degrees of freedom map
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/core/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    hecss
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/pipeline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    pipeline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/alm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    alm
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/generator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    generator
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/reweight/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    reweight
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/evaluate/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    evaluate
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cli
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/monitor/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    monitor
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/optimize/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    optimize
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/parallel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    parallel
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/planner/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    planner
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/util/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    util
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/xscale/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    xscale
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#quick-start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Quick start
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cli-options" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CLI options
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-the-pipeline-works" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How the pipeline works
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#weighting-policies" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Weighting policies
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#outputs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Outputs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#resuming" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Resuming
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#units-and-guards" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Units and guards
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#reference" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reference
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="canonical-configuration-sampler">Canonical configuration sampler<a class="headerlink" href="#canonical-configuration-sampler" title="Permanent link">&para;</a></h1>
+<p>User manual for the <strong>fit → generate → reweight</strong> canonical sampler
+(<code>hecss.pipeline</code>, CLI <code>hecss_canonical</code>). The theory is on the
+<a href="../../background/#canonical-configuration-sampler-fit-generate-reweight">Background</a>
+page. The older amplitude-feedback sampler (<code>hecss.core.HECSS</code>, CLI
+<code>hecss_sampler</code>) is deprecated but still available; its documentation stays in
+the <a href="../cli/">CLI tutorial</a>.</p>
+<h2 id="quick-start">Quick start<a class="headerlink" href="#quick-start" title="Permanent link">&para;</a></h2>
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>hecss_canonical<span class="w"> </span>FNAME<span class="w"> </span>-T<span class="w"> </span><span class="m">300</span><span class="w"> </span>-W<span class="w"> </span>WORK<span class="w"> </span>-N<span class="w"> </span><span class="m">10</span><span class="w"> </span>--cutoff<span class="w"> </span><span class="m">3</span><span class="w"> </span>-C<span class="w"> </span>VASP<span class="w"> </span>-c<span class="w"> </span>./run-calc<span class="w"> </span>-s<span class="w"> </span><span class="m">666</span>
+</code></pre></div>
+<p><code>FNAME</code> is a converged <strong>supercell</strong> structure. Use at least a 2×2×2 cell: a
+1×1×1 cell leaves the harmonic fit underdetermined, aliases interactions
+through periodic images and gives poor importance weights. <code>./run-calc</code> is
+your VASP wrapper (copy <code>example/scripts/run-calc.example</code> from a source
+checkout); the same command works with <code>-C EMT</code> for a dependency-light test
+run.</p>
+<p>Python API:</p>
+<div class="language-python highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">hecss.pipeline</span><span class="w"> </span><span class="kn">import</span> <span class="n">run</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="kn">import</span><span class="w"> </span><span class="nn">ase.io</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="n">result</span> <span class="o">=</span> <span class="n">run</span><span class="p">(</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>    <span class="n">ase</span><span class="o">.</span><span class="n">io</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="s2">"sc/CONTCAR"</span><span class="p">),</span> <span class="n">calculator</span><span class="p">,</span> <span class="mf">300.0</span><span class="p">,</span>  <span class="c1"># ASE calculator or factory</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>    <span class="n">cutoff</span><span class="o">=</span><span class="mf">3.0</span><span class="p">,</span> <span class="n">n_train</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">n_eval</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">n_out</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>    <span class="n">seed</span><span class="o">=</span><span class="mi">666</span><span class="p">,</span> <span class="n">weight_policy</span><span class="o">=</span><span class="s2">"canonical"</span><span class="p">,</span> <span class="n">tau</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>    <span class="n">dft_budget</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">max_blocks</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">ess_threshold</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">force_threshold</span><span class="o">=</span><span class="mf">0.3</span><span class="p">,</span>
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>    <span class="n">directory</span><span class="o">=</span><span class="s2">"WORK"</span><span class="p">,</span> <span class="n">output</span><span class="o">=</span><span class="s2">"WORK/DFSET.dat"</span><span class="p">,</span> <span class="n">verbose</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a>    <span class="n">energy0</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">nwork</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="p">)</span>
+</code></pre></div>
+<p><code>cutoff</code> is either a float in Å (a fixed radius) or a positive integer
+(number of coordination shells). The CLI default <code>2</code> means two shells; the
+Python default <code>2.0</code> means 2 Å. A cutoff shorter than the nearest-neighbour
+distance produces no force constants and is rejected with an error.</p>
+<p>The result dict contains <code>phi</code>, <code>force_constants</code>, <code>dataset</code>, <code>weights</code>, <code>ess</code>,
+<code>force_residual</code>, <code>multiplicities</code>, <code>energy0</code>, <code>evaluations</code>, <code>output</code>,
+<code>raw_output</code> and <code>checkpoint_output</code>.</p>
+<h2 id="cli-options">CLI options<a class="headerlink" href="#cli-options" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>FNAME</code></td>
+<td>required</td>
+<td>supercell structure file</td>
+</tr>
+<tr>
+<td><code>-W/--workdir</code></td>
+<td><code>WORK</code></td>
+<td>per-task calculator directories</td>
+</tr>
+<tr>
+<td><code>-T/--temp</code></td>
+<td><code>300</code></td>
+<td>temperature in K (must be finite and &gt; 0)</td>
+</tr>
+<tr>
+<td><code>-C/--calc</code></td>
+<td><code>VASP</code></td>
+<td><code>VASP</code>, <code>EMT</code>, <code>Tersoff</code>, <code>KIM</code></td>
+</tr>
+<tr>
+<td><code>-c/--command</code></td>
+<td><code>./run-calc</code></td>
+<td>VASP wrapper command</td>
+</tr>
+<tr>
+<td><code>--tersoff-file</code>, <code>--kim-model</code></td>
+<td>empty</td>
+<td>required by the corresponding calculator</td>
+</tr>
+<tr>
+<td><code>-d/--dfset</code></td>
+<td><code>DFSET.dat</code></td>
+<td>output name inside <code>WORK</code></td>
+</tr>
+<tr>
+<td><code>--cutoff</code></td>
+<td><code>2</code></td>
+<td>integer shells or float Å (see above)</td>
+</tr>
+<tr>
+<td><code>--n-train</code></td>
+<td><code>2</code></td>
+<td>training samples in block 0 (<code>1 + n_train</code> records)</td>
+</tr>
+<tr>
+<td><code>-N/--nsamples/--n-eval</code></td>
+<td>unset</td>
+<td>target total production samples; on resume, adds missing samples up to this target</td>
+</tr>
+<tr>
+<td><code>--n-out/--ensemble-size</code></td>
+<td>all candidates</td>
+<td>entries in <code>DFSET.dat</code>; does not change <code>DFSET_raw.dat</code> or <code>DFSET_burnin.dat</code></td>
+</tr>
+<tr>
+<td><code>-s/--seed</code></td>
+<td><code>None</code></td>
+<td>random seed</td>
+</tr>
+<tr>
+<td><code>-k/--nwork</code></td>
+<td><code>1</code></td>
+<td>parallel DFT workers</td>
+</tr>
+<tr>
+<td><code>--weight-policy</code></td>
+<td><code>canonical</code></td>
+<td><code>canonical</code>, <code>coverage</code>, <code>canonical-last</code></td>
+</tr>
+<tr>
+<td><code>--tau</code></td>
+<td><code>1.0</code></td>
+<td>tempering factor for <code>coverage</code> (must be finite and &gt; 0)</td>
+</tr>
+<tr>
+<td><code>--dft-budget</code></td>
+<td>unlimited</td>
+<td>maximum number of DFT evaluations</td>
+</tr>
+<tr>
+<td><code>-A/--max-ablocks</code></td>
+<td><code>0</code></td>
+<td>additional adaptive blocks only; aliases: <code>--max-blocks</code>, <code>--max-adaptive-blocks</code></td>
+</tr>
+<tr>
+<td><code>--ess-threshold</code></td>
+<td><code>0.5</code></td>
+<td>stop when ESS is at least this fraction</td>
+</tr>
+<tr>
+<td><code>--force-threshold</code></td>
+<td><code>0.3</code></td>
+<td>stop when the relative force residual is below this</td>
+</tr>
+<tr>
+<td><code>--energy0</code></td>
+<td>E₀ from <code>sc</code></td>
+<td>reference cell energy in eV; overrides E₀ read from <code>sc</code>; skips the E₀ calculation</td>
+</tr>
+<tr>
+<td><code>--recompute-e0</code>, <code>-R</code></td>
+<td>off</td>
+<td>recompute E₀ (step 0) instead of taking E₀ from the complete <code>sc</code> calculation</td>
+</tr>
+<tr>
+<td><code>--resume</code></td>
+<td>none</td>
+<td>continue from a <code>.npz</code> checkpoint</td>
+</tr>
+<tr>
+<td><code>-q/--quiet</code></td>
+<td>off</td>
+<td>suppress progress output</td>
+</tr>
+<tr>
+<td><code>-V</code>, <code>-h</code></td>
+<td></td>
+<td>version, help</td>
+</tr>
+</tbody>
+</table>
+<p>An explicit <code>--energy0</code> takes precedence over <code>--recompute-e0</code>. For VASP,
+the complete <code>sc</code> calculation is always read and E₀ is taken from it by
+default; <code>--recompute-e0</code>/<code>-R</code> recomputes E₀ instead. VASP settings (setups,
+smearing, convergence) belong in the wrapper script.</p>
+<h2 id="how-the-pipeline-works">How the pipeline works<a class="headerlink" href="#how-the-pipeline-works" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>Reference energy</strong>: E₀ is read from the complete <code>sc</code> calculation by
+   default; <code>--recompute-e0</code>/<code>-R</code> falls back to one single-point calculation
+   of the undistorted cell; <code>--energy0</code>/<code>energy0</code> supplies it explicitly.</li>
+<li><strong>On-site bootstrap</strong>: one configuration drawn with a fixed width
+   (<code>BOOTSTRAP_SIGMA = 0.015</code> Å) is evaluated and fitted without the acoustic
+   sum rule. It only sets displacement amplitudes.</li>
+<li><strong>Training batch</strong>: <code>n_train</code> configurations are drawn from that model at
+   temperature <code>T</code> with amplitudes inflated 1.5×, evaluated, and used for a
+   short-range harmonic fit of Φ with the acoustic sum rule.</li>
+<li><strong>Production batch</strong>: exactly <code>n_eval</code> configurations are drawn from
+   <code>p(u) ∝ exp(-U₀/kBT)</code> in normal mode space; translations are removed and
+   negative eigenvalues are clipped to a positive floor (the number clipped
+   is reported). All of them are evaluated by DFT.</li>
+<li><strong>Adaptive blocks</strong>: if ESS or the force residual is unsatisfactory, Φ is
+   refitted from <strong>all</strong> accumulated data and another batch is generated and
+   evaluated. This repeats up to <code>max_blocks</code> times or until <code>dft_budget</code> is
+   reached; exhausting the budget warns and still writes the ensemble.</li>
+<li><strong>Ensemble selection</strong>: weights are converted to integer multiplicities
+   by systematic resampling (equally spaced points on the weight CDF) and
+   written as a DFSET. No DFT result is discarded: production samples stay in
+   <code>DFSET_raw.dat</code> and burn-in samples in <code>DFSET_burnin.dat</code>, and both stay in
+   the fit dataset.</li>
+</ol>
+<p>Burn-in configurations (block 0) build the interaction model only. They are
+   never weighted, resampled or written to <code>DFSET.dat</code>/<code>DFSET_raw.dat</code>, so the
+   energy histogram and its Gaussian fit describe canonical samples only.</p>
+<h2 id="weighting-policies">Weighting policies<a class="headerlink" href="#weighting-policies" title="Permanent link">&para;</a></h2>
+<ul>
+<li><code>canonical</code> (default): exact importance weights
+  <code>w ∝ exp(-β(E_DFT − E₀)) / q(u)</code> using each configuration's own proposal
+  density. Use it for ensemble averages at the target temperature. <code>tau</code> is
+  ignored by this policy.</li>
+<li><code>coverage</code>: weights from the harmonic model error,
+  <code>exp(-β((E_DFT − E₀) − U₀)/τ)</code>. With <code>τ &gt; 1</code> the wings are up-weighted,
+  which is useful for anharmonic or machine-learning training data.
+  Burn-in configurations are excluded from weighting entirely.</li>
+<li><code>canonical-last</code>: importance weights for the most recent block only, using
+  each retained sample's proposal density exactly as <code>canonical</code> does; earlier
+  entries are zero while their DFT results remain in the fit dataset; burn-in
+  entries also stay in <code>DFSET_burnin.dat</code>. The ESS stopping threshold is a
+  fraction of the <em>active</em> samples, not of all stored samples. On resume,
+  <code>-N</code> top-ups are added to the active block so they are not zeroed.</li>
+</ul>
+<p>The full weight vector is normalised to mean 1 and ESS is <code>(Σw)²/Σw²</code>. Set a
+fixed seed for reproducible weights.</p>
+<h2 id="outputs">Outputs<a class="headerlink" href="#outputs" title="Permanent link">&para;</a></h2>
+<ul>
+<li><code>WORK/DFSET.dat</code> — <code>n_out</code> entries with integer multiplicities; energies
+  are <code>(E_DFT − E₀)/nat</code> in eV/atom.</li>
+<li><code>WORK/DFSET_raw.dat</code> — every production and adaptive sample once, appended
+  as soon as its DFT result arrives. Its length need not equal <code>n_eval</code> or
+  <code>n_out</code>. The file is never truncated or overwritten; appending to an existing
+  file is warned about because reruns can duplicate samples.</li>
+<li><code>WORK/DFSET_burnin.dat</code> — the bootstrap and <code>n_train</code> training samples
+  (<code>1 + n_train</code> entries), also appended immediately and never truncated.
+  These configurations build the interaction model only: they are excluded
+  from weighting, ensemble selection and all sampling statistics.</li>
+<li><code>WORK/DFSET.npz</code> — checkpoint with Φ, the accumulated dataset, all run
+  settings, the DFT task counter, the count of completed DFT evaluations and
+  the generator state. <code>n_eval</code> records the target production-block count.
+  The task counter only names directories and task IDs; budget checks and the
+  final report count evaluations that actually reached the calculator.</li>
+<li><code>WORK/NNNN/</code> — one calculator directory per DFT task; <code>-k</code> uses a thread
+  pool and a fresh calculator copy for each task, so results do not depend on
+  <code>nwork</code> at fixed seed (VASP itself may still vary run to run).</li>
+</ul>
+<p>Progress lines are tagged <code>[STAGE]</code>, <code>[DETAIL]</code>, <code>[BLOCK]</code>, <code>[DECIDE]</code>,
+<code>[INFO]</code>, <code>[WARN]</code> and <code>[DONE]</code>; <code>-q</code> suppresses them. The final line reports
+ESS, force residual, DFT evaluations and output path.</p>
+<h2 id="resuming">Resuming<a class="headerlink" href="#resuming" title="Permanent link">&para;</a></h2>
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>hecss_canonical<span class="w"> </span>FNAME<span class="w"> </span>-W<span class="w"> </span>WORK<span class="w"> </span>-C<span class="w"> </span>VASP<span class="w"> </span>-c<span class="w"> </span>./run-calc<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span>--resume<span class="w"> </span>WORK/DFSET.npz<span class="w"> </span>-k<span class="w"> </span><span class="m">3</span><span class="w"> </span>-s<span class="w"> </span><span class="m">666</span>
+</code></pre></div>
+<p><code>FNAME</code> is still required: the checkpoint stores a structure fingerprint
+(cell, atomic numbers and reference positions) and resume rejects a different
+atom count, cell, species order or positions before any DFT work. <code>-A/--max-ablocks</code> here means <strong>additional</strong> adaptive blocks; <code>0</code> disables them by default.
+<code>-N/--n-eval</code> is the target total count of production samples: without it the
+checkpoint's target is used; with a larger value, the missing samples are
+added before adaptive refinement (to the active block under <code>canonical-last</code>).
+<code>--energy0</code>
+on this call replaces the stored E₀, but only when the raw DFSET is new or
+empty; a different E₀ with existing raw entries is rejected to keep one
+energy reference in the file. <code>--recompute-e0</code>/<code>-R</code> has no effect on
+resume. Without <code>-s</code>, the generator state is restored, so the resume
+continues the random stream; an explicit <code>-s</code> replaces the stored state and
+reseeds the generator. Checkpoints written before that state was saved warn
+and fall back to re-seeding, which can repeat already evaluated proposals.
+Outputs are rewritten and a new checkpoint is saved for further chaining.</p>
+<h2 id="units-and-guards">Units and guards<a class="headerlink" href="#units-and-guards" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Quantity</th>
+<th>Unit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>displacements <code>u</code></td>
+<td>Å</td>
+</tr>
+<tr>
+<td>forces <code>f</code></td>
+<td>eV/Å</td>
+</tr>
+<tr>
+<td>force constants Φ</td>
+<td>eV/Å²</td>
+</tr>
+<tr>
+<td>energies, <code>E₀</code>, <code>U₀</code></td>
+<td>eV per cell</td>
+</tr>
+<tr>
+<td>temperature</td>
+<td>K (<code>k_B</code> from <code>ase.units</code>)</td>
+</tr>
+<tr>
+<td>DFSET energies</td>
+<td>eV/atom, relative to <code>E₀</code></td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Condition</th>
+<th>Behaviour</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>non-finite or non-positive <code>T</code>, non-positive <code>tau</code></td>
+<td><code>ValueError</code></td>
+</tr>
+<tr>
+<td>fit with no force constants</td>
+<td><code>ValueError</code> suggesting a larger cutoff</td>
+</tr>
+<tr>
+<td>fit that poorly reproduces its own forces</td>
+<td><code>RuntimeWarning</code></td>
+</tr>
+<tr>
+<td>non-finite force residual</td>
+<td><code>ValueError</code></td>
+</tr>
+<tr>
+<td>low ESS / high residual</td>
+<td>additional adaptive blocks</td>
+</tr>
+<tr>
+<td>negative eigenvalues</td>
+<td>clipped to a positive floor; count reported</td>
+</tr>
+<tr>
+<td>DFT budget exhausted</td>
+<td>warning, then the current ensemble is written</td>
+</tr>
+<tr>
+<td>no production samples on resume (e.g. after a crash)</td>
+<td>empty ensemble with an explanatory comment; resume with a larger <code>-N</code></td>
+</tr>
+</tbody>
+</table>
+<p>These are diagnostics, not scientific guarantees. Real VASP results depend on
+the wrapper, <code>EDIFF</code>, k-points and smearing; check E₀ and convergence on your
+system. With a 2×2×2 SiC cell and a short-range fit, an ESS of a few and a
+force residual around 0.2 have been observed, but these numbers are
+environment-dependent.</p>
+<h2 id="reference">Reference<a class="headerlink" href="#reference" title="Permanent link">&para;</a></h2>
+<p>The adapter, generator, reweighting and orchestration helpers are documented
+under API reference: <code>hecss.alm.fit</code>, <code>hecss.alm.model_energy</code>,
+<code>hecss.generator.prepare</code>, <code>sample</code>, <code>log_proposal_density</code>,
+<code>hecss.reweight.accumulate</code>, <code>weights</code>, <code>systematic_resample</code> and
+<code>hecss.evaluate.evaluate</code>.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.sections", "content.code.copy"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../../assets/katex/katex.min.js"></script>
+      
+        <script src="../../assets/katex/contrib/auto-render.min.js"></script>
+      
+        <script src="../../javascripts/katex.js"></script>
+      
+    
+  </body>
+</html>

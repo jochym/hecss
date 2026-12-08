@@ -1,0 +1,24 @@
+```text
+$ reshape_sample --help
+
+Usage: reshape-sample [OPTIONS] DFSET [T]
+
+  Reshape samples using the deprecated energy-histogram weighting.
+
+  .. deprecated:: 0.7.0    This command uses the legacy energy-histogram
+  reweighting.    The new pipeline uses importance weights from the fit →
+  generate → reweight    algorithm. This command will be removed in a future
+  release.
+
+Options:
+  -N, --nmul INTEGER  Sample length multiplier (default: 4)
+  -p, --prob FLOAT    Probability treshold (default: 0.25)
+  -w                  Force non-zero weights for samples above probability
+                      treshold. (default: True)
+  -b                  Border samples account for the rest of domain
+  -c, --check PATH    Check and skip unconverged samples in calc directory.
+  -o, --output PATH   Write output to the file.  [required]
+  -d                  Plot debug plots
+  -V, --version       Show the version and exit.
+  --help              Show this message and exit.
+```

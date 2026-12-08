@@ -1,0 +1,6 @@
+```text
+$ reshape_sample -o TMP/cli/DFSET_1200K.dat example/VASP_3C-SiC_calculated/2x2x2/T_1200K/DFSET.dat 1200
+
+Done. Distribution reshaped to 1200.00 K.
+Done. Saving to: TMP/cli/DFSET_1200K.dat
+```

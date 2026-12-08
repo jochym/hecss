@@ -1,0 +1,44 @@
+```text
+$ hecss_sampler --help
+
+Usage: hecss-sampler [OPTIONS] FNAME
+
+  Run the **deprecated** HECSS amplitude-feedback sampler.
+
+  .. deprecated:: 0.7.0    Use ``hecss_canonical`` for the fit → generate →
+  reweight pipeline.    This command is kept for comparison and will be removed
+  in a future release.
+
+  Run HECSS sampler on the structure in the provided file (FNAME). Read the
+  docs at: https://jochym.github.io/hecss/
+
+  FNAME - Supercell structure file. The containing 
+          directory must be readable by Vasp(restart).
+          Usually this is a CONTCAR file for a supercell.
+
+Options:
+  -W, --workdir PATH      Work directory
+  -l, --label TEXT        Label for the calculations.
+  -T, --temp FLOAT        Target temperature in Kelvin.
+  -w, --width FLOAT       Initial scale of the prior distribution
+  -a, --ampl PATH         Initialise amplitude correction from the file.
+  -s, --scale PATH        Save amplitude correction history
+  -m, --symprec FLOAT     Symmetry search tolerance.
+  -C, --calc TEXT         ASE calculator to be used for the job. Supported
+                          calculators: VASP (default)
+  -S, --setups TEXT       setups parameter of the calculator to force use of the
+                          particular variants of pseudopotentials in the
+                          calculations. By default pseudopotentials are guessed
+                          from the POTCAR in the supercell directory.
+  -n, --nodfset           Do not write DFSET file for ALAMODE
+  -d, --dfset TEXT        Name of the DFSET file
+  -N, --nsamples INTEGER  Number of samples to be generated
+  -e, --neta INTEGER      Number of samples for width scale estimation (ignored
+                          when -w is given)
+  -c, --command TEXT      Command to run calculator
+  -k, --nwork INTEGER     Parallel workers for width estimation only
+                          (0=unlimited); sampling runs serially
+  -p, --pbar / --no-pbar  Show or hide the progress bar (shown by default)
+  -V, --version           Show the version and exit.
+  -h, --help              Show this message and exit.
+```

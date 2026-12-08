@@ -1,0 +1,3 @@
+```text
+$ plot_stats -n -w 7 -h 4 -o docs/figures/cli-stats.png example/VASP_3C-SiC_calculated/2x2x2/T_1200K/DFSET.dat 1200
+```

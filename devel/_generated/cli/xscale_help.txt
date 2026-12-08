@@ -1,0 +1,16 @@
+```text
+$ calculate_xscale --help
+
+Usage: calculate-xscale [OPTIONS] SUPERCELL SCALE
+
+  Calculate initial amplitude correction coefficients from legacy scale data.
+
+  .. deprecated:: 0.7.0    This command is specific to the deprecated amplitude-
+  feedback sampler    and will be removed in a future release.
+
+Options:
+  -o, --output PATH   Write output to the file.  [required]
+  -s, --skip INTEGER  Skip this number of samples at the beginning
+  -V, --version       Show the version and exit.
+  -h, --help          Show this message and exit.
+```
