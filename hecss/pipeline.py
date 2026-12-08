@@ -326,10 +326,13 @@ def _finalize(state, phi, fc, w, ess, residual, *, comment, resumed=False):
 
     state.output_path.write_text("")
     if len(selected) == 0:
+        if production:
+            reason = "an empty ensemble was requested (--n-out 0)"
+        else:
+            reason = ("no production samples were available; resume with a "
+                      "larger -N and a sufficient DFT budget")
         state.output_path.write_text(
-            f"## {comment}\n"
-            "## Empty ensemble: no production samples were available; "
-            "resume with a larger -N and a sufficient DFT budget.\n"
+            f"## {comment}\n## Empty ensemble: {reason}.\n"
         )
     for number, index in enumerate(selected):
         write_dfset(

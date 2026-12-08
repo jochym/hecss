@@ -944,3 +944,16 @@ def test_resume_without_production_writes_an_empty_ensemble(resume_case, tmp_pat
     )
     assert 'Empty ensemble' in Path(resumed['output']).read_text()
     assert load_dfset(resumed['output']) == []
+
+
+def test_requested_empty_ensemble_is_not_reported_as_missing_samples(resume_case, tmp_path):
+    from hecss.pipeline import resume_from_checkpoint
+
+    cryst, calculator, _, checkpoint, _ = resume_case
+    resumed = resume_from_checkpoint(
+        checkpoint, calculator, cryst=cryst, n_out=0, max_blocks=0,
+        output=str(tmp_path / 'ZERO.dat'), verbose=False,
+    )
+    message = Path(resumed['output']).read_text()
+    assert 'an empty ensemble was requested (--n-out 0)' in message
+    assert 'no production samples were available' not in message
