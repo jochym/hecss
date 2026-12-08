@@ -527,6 +527,27 @@ def test_run_rejects_nonpositive_temperature(tmp_path):
             run(cryst, EMT, temperature, output=str(tmp_path / 'T.dat'))
 
 
+def test_run_rejects_non_finite_energy0(tmp_path):
+    from ase.build import bulk
+    from ase.calculators.emt import EMT
+
+    cryst = bulk('Cu', 'fcc', a=3.6, cubic=True)
+    for energy0 in (np.nan, np.inf, -np.inf):
+        with pytest.raises(ValueError, match="energy0 must be finite"):
+            run(cryst, EMT, 300.0, energy0=energy0,
+                output=str(tmp_path / 'E0.dat'), verbose=False)
+
+
+def test_resume_rejects_non_finite_energy0(resume_case, tmp_path):
+    from hecss.pipeline import resume_from_checkpoint
+
+    cryst, calculator, _, checkpoint, _ = resume_case
+    with pytest.raises(ValueError, match="energy0 must be finite"):
+        resume_from_checkpoint(checkpoint, calculator, cryst=cryst,
+                               energy0=np.nan, max_blocks=0,
+                               output=str(tmp_path / 'E0.dat'), verbose=False)
+
+
 def test_run_accepts_max_blocks_none(tmp_path):
     from ase.build import bulk
     from ase.calculators.emt import EMT

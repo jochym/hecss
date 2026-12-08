@@ -243,6 +243,8 @@ def run(
     """
     if not np.isfinite(temperature) or temperature <= 0:
         raise ValueError(f"temperature must be finite and positive, got {temperature}")
+    if energy0 is not None and not np.isfinite(energy0):
+        raise ValueError(f"energy0 must be finite, got {energy0}")
     max_blocks = 0 if max_blocks is None else max_blocks
     # task_counter reserves one slot for the E0 reference, computed or provided.
     required = 1 + 1 + n_train + n_eval
@@ -612,6 +614,13 @@ def resume_from_checkpoint(
     weight_policy = weight_policy or str(data["weight_policy"])
     tau = float(data["tau"]) if tau is None else tau
     saved_energy0 = float(data["energy0"])
+    if not np.isfinite(saved_energy0):
+        raise ValueError(
+            "checkpoint has a non-finite energy0; resume from a checkpoint "
+            "written with a finite reference energy"
+        )
+    if energy0 is not None and not np.isfinite(energy0):
+        raise ValueError(f"energy0 must be finite, got {energy0}")
     if (energy0 is not None and (raw_number or burnin_number)
             and float(energy0) != saved_energy0):
         raise ValueError(
