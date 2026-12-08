@@ -743,3 +743,39 @@ def test_crash_before_first_batch_result_reserves_ids(tmp_path):
     ids = {config[1] for config in load_dfset(resumed['raw_output'])}
     assert {6, 7, 8} <= ids
     assert not ({3, 4, 5} & ids)
+
+
+def test_checkpoint_is_written_before_the_raw_line(tmp_path, monkeypatch):
+    from ase.build import bulk
+    from ase.calculators.emt import EMT
+
+    from hecss import pipeline
+    from hecss.pipeline import resume_from_checkpoint
+
+    cryst = bulk('Cu', 'fcc', a=3.6, cubic=True).repeat((2, 2, 2))
+    real_write = pipeline.write_dfset
+    armed = [True]
+
+    def crash_on_first_raw_write(path, sample, **kwargs):
+        if armed[0] and str(path).endswith('ORDER_raw.dat') and sample[0] == 0:
+            raise RuntimeError('crash while appending raw DFSET')
+        return real_write(path, sample, **kwargs)
+
+    monkeypatch.setattr(pipeline, 'write_dfset', crash_on_first_raw_write)
+    output = tmp_path / 'ORDER.dat'
+    with pytest.raises(RuntimeError, match='crash while appending raw'):
+        pipeline.run(cryst, EMT, 300.0, cutoff=3.0, n_train=1, n_eval=1,
+                     seed=1, max_blocks=0, output=str(output), verbose=False)
+    checkpoint = output.with_suffix('.npz')
+    with np.load(checkpoint, allow_pickle=True) as data:
+        assert int(np.sum(data['dataset_block'] == 1)) == 1
+    assert get_dfset_len(str(output.with_stem('ORDER_raw'))) == 0
+
+    armed[0] = False
+    resumed = resume_from_checkpoint(checkpoint, EMT, cryst=cryst,
+                                     max_blocks=0,
+                                     output=str(tmp_path / 'ORDER_res.dat'),
+                                     verbose=False)
+    assert get_dfset_len(resumed['raw_output']) == 1
+    with np.load(resumed['checkpoint_output'], allow_pickle=True) as data:
+        assert int(np.sum(data['dataset_block'] == 1)) == 1

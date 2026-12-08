@@ -338,6 +338,18 @@ def run(
 
         def on_result(index, energy, forces):
             nonlocal raw_number, burnin_number
+            # Persist the result before appending the DFSET line. A crash in
+            # write_dfset would otherwise leave a raw sample with no matching
+            # checkpoint record, which resume would never reconcile.
+            if save_state:
+                accumulate(
+                    dataset, u[index:index + 1],
+                    np.asarray(forces).reshape(1, -1), np.array([energy]),
+                    None if log_q is None else np.asarray(log_q)[index],
+                    None if energy_model is None else np.asarray(energy_model)[index],
+                    block=block, task_ids=task_ids[index:index + 1],
+                )
+                save_checkpoint()
             # Burn-in configurations build the interaction model only; they
             # never enter the DFSET files used for sampling and statistics.
             if block == 0:
@@ -354,15 +366,6 @@ def run(
                 burnin_number += 1
             else:
                 raw_number += 1
-            if save_state:
-                accumulate(
-                    dataset, u[index:index + 1],
-                    np.asarray(forces).reshape(1, -1), np.array([energy]),
-                    None if log_q is None else np.asarray(log_q)[index],
-                    None if energy_model is None else np.asarray(energy_model)[index],
-                    block=block, task_ids=task_ids[index:index + 1],
-                )
-                save_checkpoint()
 
         reporter.info(f"Evaluating {n_configs} configurations (block {block})...")
         energies, forces, failures = evaluate(
@@ -752,6 +755,15 @@ def resume_from_checkpoint(
 
         def on_result(index, energy, forces):
             nonlocal raw_number, burnin_number
+            # Checkpoint first so a failed raw append cannot orphan a sample.
+            accumulate(
+                dataset, u[index:index + 1],
+                np.asarray(forces).reshape(1, -1), np.array([energy]),
+                None if log_q is None else np.asarray(log_q)[index],
+                None if energy_model is None else np.asarray(energy_model)[index],
+                block=block, task_ids=task_ids[index:index + 1],
+            )
+            save_checkpoint()
             if block == 0:
                 target, number = burnin_output, burnin_number
             else:
@@ -766,14 +778,6 @@ def resume_from_checkpoint(
                 burnin_number += 1
             else:
                 raw_number += 1
-            accumulate(
-                dataset, u[index:index + 1],
-                np.asarray(forces).reshape(1, -1), np.array([energy]),
-                None if log_q is None else np.asarray(log_q)[index],
-                None if energy_model is None else np.asarray(energy_model)[index],
-                block=block, task_ids=task_ids[index:index + 1],
-            )
-            save_checkpoint()
 
         energies, forces, failures = evaluate(
             cryst, u, calculator, directory=directory,
