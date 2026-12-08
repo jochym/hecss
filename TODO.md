@@ -26,6 +26,10 @@ work is done. Items marked "on request" are deliberately deferred.
       go to `DFSET_burnin.dat`, stay in the fit dataset only, and are excluded
       from weighting, resampling and `DFSET.dat`/`DFSET_raw.dat`, so the energy
       histogram and its Gaussian fit describe canonical samples only.
+- [x] Released 0.8.0 on `devel`: annotated tag `v0.8.0`, GitHub release notes
+      and documentation deployment from `devel`. Package upload to Test PyPI
+      and PyPI still goes through the manual `release.yaml` workflow
+      (`target=test`, then `target=production`).
 
 ## 0.7 — API cleanup
 
