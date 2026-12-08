@@ -81,7 +81,7 @@ class HECSS:
         self.maxburn = maxburn
         self.w_search = w_search
         if directory is None :
-            self.directory = f'calc'
+            self.directory = 'calc'
         else :
             self.directory = directory
         self._eta_list = []
@@ -221,7 +221,6 @@ def estimate_width_scale(self: HECSS, n=1, Tmin=0, Tmax=600,
 
     if self.Ep0 is None:
         self.Ep0 = self.cryst.get_potential_energy()
-    E0 = self.Ep0
 
     close_pbar = False
     
@@ -261,7 +260,7 @@ def estimate_width_scale(self: HECSS, n=1, Tmin=0, Tmax=600,
     vir /= vir.mean(axis=(-1,-2))[:,None,None]
 
     elems = self.cryst.get_chemical_symbols()
-    for n, el in enumerate(set(elems)):
+    for el in set(elems):
         elmask = np.array(elems)==el
         xscale[elmask] = 1/np.sqrt(vir[:, elmask, :].mean())
     
@@ -351,7 +350,7 @@ def _sampler_ser(self: HECSS, T_goal, N=None, delta_sample=0.01, sigma=2,
     # numbers = np.array(cell.get_atomic_numbers(), dtype="intc")
     symm = get_symmetry_dataset(get_cell_data(self.cryst), symprec=symprec)
     dofmap = symm.mapping_to_primitive
-    dof = list(sorted(set(dofmap)))
+    dof = sorted(set(dofmap))
     dofmu = np.ones((len(dof), 3))
     mu = np.ones(dim)
 
@@ -381,7 +380,6 @@ def _sampler_ser(self: HECSS, T_goal, N=None, delta_sample=0.01, sigma=2,
     
     eta = self.eta
     w = self.eta * self.w_scale * np.sqrt(T_goal) 
-    w_prev = w
 
     
     if width_list is None :
@@ -390,7 +388,6 @@ def _sampler_ser(self: HECSS, T_goal, N=None, delta_sample=0.01, sigma=2,
         wl = width_list
 
     Q = self.Q
-    P = Q.pdf
     
     i = 0
     n = 0
@@ -469,7 +466,6 @@ def _sampler_ser(self: HECSS, T_goal, N=None, delta_sample=0.01, sigma=2,
             # sampling mode
             delta = delta_sample
 
-        w_prev = w
 
         # Equilibrate all degrees of freedom
         mu = np.abs(f_star*x_star)/(un.kB*T_goal)
@@ -541,7 +537,7 @@ def _sampler_ser(self: HECSS, T_goal, N=None, delta_sample=0.01, sigma=2,
             break
 
 @patch
-def sample(self: HECSS, T, N, sentinel=None, sentinel_args={}, nwork=None, **kwargs):
+def sample(self: HECSS, T, N, sentinel=None, sentinel_args=None, nwork=None, **kwargs):
     '''
     Generate N samples using `HECSS._sampler_(ser/aio)` generator.
     `sentinel` parameter is a call-back function 
@@ -613,6 +609,7 @@ def sample(self: HECSS, T, N, sentinel=None, sentinel_args={}, nwork=None, **kwa
 
     '''    
 
+    sentinel_args = {} if sentinel_args is None else sentinel_args
 
     # This is a workaround for the miss-design of tqdm 
     # where bool() for total==None returns error 
@@ -633,7 +630,7 @@ def sample(self: HECSS, T, N, sentinel=None, sentinel_args={}, nwork=None, **kwa
               '-k affects width estimation only.')
 
     if self.eta is None:
-        width, sigma, xscale = self.estimate_width_scale(2, T, pbar=self._pbar)
+        width, sigma, _ = self.estimate_width_scale(2, T, pbar=self._pbar)
         if sigma > width/5 :
             print(f'Warning: low accuracy eta estimation: {width:.2g}±{sigma:.2g}')
 
@@ -783,7 +780,7 @@ async def __sampler_aio(self: HECSS, T_goal, N=None, delta_sample=0.01, sigma=2,
     # numbers = np.array(cell.get_atomic_numbers(), dtype="intc")
     symm = get_symmetry_dataset(get_cell_data(self.cryst), symprec=symprec)
     dofmap = symm['mapping_to_primitive']
-    dof = list(sorted(set(dofmap)))
+    dof = sorted(set(dofmap))
     dofmu = np.ones((len(dof), 3))
     mu = np.ones(dim)
 
@@ -813,7 +810,6 @@ async def __sampler_aio(self: HECSS, T_goal, N=None, delta_sample=0.01, sigma=2,
     
     eta = self.eta
     w = self.eta * self.w_scale * np.sqrt(T_goal) 
-    w_prev = w
 
     
     if width_list is None :
@@ -822,7 +818,6 @@ async def __sampler_aio(self: HECSS, T_goal, N=None, delta_sample=0.01, sigma=2,
         wl = width_list
 
     Q = self.Q
-    P = Q.pdf
     
     i = 0
     n = 0
@@ -891,7 +886,6 @@ async def __sampler_aio(self: HECSS, T_goal, N=None, delta_sample=0.01, sigma=2,
             # sampling mode
             delta = delta_sample
 
-        w_prev = w
 
         # Equilibrate all degrees of freedom
         mu = np.abs(f_star*x_star)/(un.kB*T_goal)
@@ -1005,12 +999,12 @@ async def __estimate_width_scale_aio(self: HECSS, n=1, Tmin=0, Tmax=600,
             (T, w, dx, clc) = await q.get()
             try:
                 # print(f'Worker {i} run task')
-                returned = await clc.__calculate_aio(clc.atoms)
+                await clc.__calculate_aio(clc.atoms)
                 # print(f'Worker {i} done task')
                 results.append((T, w, dx, clc))
                 if pbar:
                     pbar.update()
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 - collect worker failures
                 failures.append(e)
                 print(f"Error executing task: {e}")
                 traceback.print_exc()
@@ -1034,12 +1028,6 @@ async def __estimate_width_scale_aio(self: HECSS, n=1, Tmin=0, Tmax=600,
     # Build the queue
     structs = asyncio.Queue()    
     while structs.qsize() < n - len(self._eta_list):
-        cr = ase.Atoms(self.cryst.get_atomic_numbers(), 
-                       cell=self.cryst.get_cell(),
-                       scaled_positions=self.cryst.get_scaled_positions(),
-                       pbc=True, 
-                      )
-        
         T = stats.uniform.rvs(Tmin, Tmax-Tmin) # Kelvin
         if not T:
             continue
@@ -1080,7 +1068,6 @@ async def __estimate_width_scale_aio(self: HECSS, n=1, Tmin=0, Tmax=600,
         self._eta_samples.append((i, i, dx, clc.get_forces(), (E-self.Ep0)/nat))
         self._eta_list.append([w, T, (E-self.Ep0)/nat])
 
-    return
 
 @patch 
 def _estimate_width_scale_aio(self: HECSS, n=1, Tmin=0, Tmax=600, 

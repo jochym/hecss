@@ -43,7 +43,7 @@ def test_force_residual_measures_error_direction():
 
 
 def test_ess_threshold_is_a_fraction_of_the_candidates():
-    from hecss.pipeline import _needs_refinement, _active_count
+    from hecss.pipeline import _active_count, _needs_refinement
 
     assert _needs_refinement(6.0, 20, 0.5, 0.0, 0.3)
     assert not _needs_refinement(11.0, 20, 0.5, 0.0, 0.3)

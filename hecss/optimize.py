@@ -43,7 +43,6 @@ def get_sample_weights(data, T, sigma_scale=1.0, border=False, debug=False):
     g = stats.norm(mu, sigma_scale*sigma)
     e = np.fromiter((s[-1] for s in data), float)
     idx = np.argsort(e)
-    ridx = np.arange(len(idx))[idx]
     d = e[idx]
     if debug:
         N_bins = max(len(data)//20, 20)
@@ -152,7 +151,6 @@ def make_sampling(data, T, sigma_scale=1.0, border=False, probTH=0.25,
     # Weight the data by multiplication of data points
     # The output will be in energy order!
     wd = []
-    iwnorm = iw.sum()
     for ww, ii in zip(iw,idx):
         if ww<1:
             continue

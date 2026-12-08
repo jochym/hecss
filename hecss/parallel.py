@@ -108,8 +108,7 @@ async def __calculate_aio(self: Vasp,
     
     if errorcode:
         raise calculator.CalculationFailed(
-            '{} in {} returned an error: {:d}'.format(
-                self.name, self.directory, errorcode))
+            f'{self.name} in {self.directory} returned an error: {errorcode:d}')
     
     # Read results from calculation
     self.update_atoms(atoms)

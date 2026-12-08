@@ -1,13 +1,29 @@
 """Monitoring functions for HECSS sampler"""
 
 
-__all__ = ['plot_band_set', 'plot_bands', 'plot_bands_file', 'run_alamode', 'show_dc_conv', 'build_bnd_lst', 'build_omega',
-           'plot_omega', 'monitor_phonons', 'plot_stats', 'monitor_stats', 'moving_average', 'ewma', 'plot_hist',
-           'plot_virial_stat', 'plot_acceptance_history', 'plot_dofmu_stat', 'plot_xs_stat']
+__all__ = [
+    'build_bnd_lst',
+    'build_omega',
+    'ewma',
+    'monitor_phonons',
+    'monitor_stats',
+    'moving_average',
+    'plot_acceptance_history',
+    'plot_band_set',
+    'plot_bands',
+    'plot_bands_file',
+    'plot_dofmu_stat',
+    'plot_hist',
+    'plot_omega',
+    'plot_stats',
+    'plot_virial_stat',
+    'plot_xs_stat',
+    'run_alamode',
+    'show_dc_conv',
+]
 
 import subprocess
 import sys
-from collections import Counter
 from time import sleep
 
 import numpy as np
@@ -135,16 +151,18 @@ Returns `(success, fit, phon, alm, anphon)`; the four process results are
 
     if not skip_fit:
         with open(f'{d}/{prefix}_fit.in', 'w') as ff:
-            fit = subprocess.run(fit_cmd, cwd=d, stdout=ff, stderr=subprocess.PIPE)
-        alm = subprocess.run(alm_cmd, cwd=d, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            fit = subprocess.run(fit_cmd, cwd=d, stdout=ff, stderr=subprocess.PIPE,
+                                 check=False)
+        alm = subprocess.run(alm_cmd, cwd=d, capture_output=True, check=False)
     else :
         fit = None
         alm = None
     
     with open(f'{d}/{prefix}_phon.in', 'w') as ff:
-        phon = subprocess.run(phon_cmd, cwd=d, stdout=ff, stderr=subprocess.PIPE)
+        phon = subprocess.run(phon_cmd, cwd=d, stdout=ff, stderr=subprocess.PIPE,
+                              check=False)
 
-    anph = subprocess.run(anph_cmd, cwd=d, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    anph = subprocess.run(anph_cmd, cwd=d, capture_output=True, check=False)
 
     for p, l in zip((fit, phon, alm, anph), ('fit', 'phon', 'alm', 'anphon')):
         if p is None:
@@ -156,7 +174,7 @@ Returns `(success, fit, phon, alm, anphon)`; the four process results are
             with open(f'{d}/{prefix}_{l}.err', 'wt') as lf:
                 lf.write(p.stderr.decode())
 
-    return (all([r.returncode==0 for r in (fit, phon, alm, anph) if r is not None]), 
+    return (all(r.returncode==0 for r in (fit, phon, alm, anph) if r is not None),
             fit, phon, alm, anph)
 
 def show_dc_conv(bl, kpnts, max_plots=4):
@@ -164,12 +182,12 @@ def show_dc_conv(bl, kpnts, max_plots=4):
 
 `bl` maps the number of DFSET samples to band arrays; the most recent set is
 drawn in the foreground and at most `max_plots` earlier sets are faded out."""
-    prev_n = sorted(bl.keys())[-1]
+    prev_n = max(bl.keys())
     plot_bands(bl[prev_n], kpnts, lbl=f'{prev_n}', color='C3')
     y_lims = ylim()
     alpha = 1
     plotted = 1
-    for n in reversed(sorted(bl.keys())):
+    for n in sorted(bl.keys(), reverse=True):
         if n > prev_n*0.75 :
             continue
         alpha *= 0.8
@@ -560,9 +578,6 @@ def plot_dofmu_stat(cryst, dofmu, skip=10, window=10, normal=False):
 width. With `normal=True` a normal distribution is fitted to each group
 instead of chi-squared."""
     symm = get_symmetry_dataset(get_cell_data(cryst))
-    dofmap = symm.mapping_to_primitive
-    dof = set(dofmap)
-    dofmul = Counter(symm.mapping_to_primitive)
     elems = dict(zip(symm.std_mapping_to_primitive, symm.std_types))
     elmap = array(sorted(elems.items())).T
     xdof = array(dofmu)
@@ -618,9 +633,6 @@ def plot_xs_stat(cryst, xsl, skip=10, window=10):
 `HECSS.sample`. `skip` drops initial steps and `window` sets the smoothing
 width."""
     symm = get_symmetry_dataset(get_cell_data(cryst))
-    dofmap = symm.mapping_to_primitive
-    dof = set(dofmap)
-    dofmul = Counter(symm.mapping_to_primitive)
     elems = dict(zip(symm.std_mapping_to_primitive,symm.std_types))
     elmap = array(sorted(elems.items())).T
     elmap = cryst.get_atomic_numbers()

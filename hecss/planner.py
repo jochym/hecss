@@ -40,7 +40,7 @@ def plan_T_scan(Tlo, Thi, nat, N=1, plot_dist=True):
     if N > 1 :
         ns = N/r[-1][-1]
         frm = "N=%.0f"
-        r = [[l, s, int(round(ns*sf))] for l, s, sf in r]
+        r = [[l, s, round(ns*sf)] for l, s, sf in r]
     frm = frm + " T=%.0fK"
     if plot_dist:
         f = stats.norm.pdf

@@ -142,7 +142,7 @@ def test_arun_uses_exec_not_shell(monkeypatch):
 
     from ase.calculators.vasp import Vasp
 
-    from hecss import parallel  # noqa: F401 - applying the patch
+    from hecss import parallel
 
     calls = []
 
@@ -377,7 +377,6 @@ def test_canonical_help_uses_clear_option_names():
 
 
 def test_canonical_defaults_to_no_adaptive_blocks(monkeypatch, tmp_path):
-    from hecss import cli
 
     captured = {}
 

@@ -1,7 +1,7 @@
 """Helper functions"""
 
 
-__all__ = ['normalize_conf', 'load_dfset', 'get_dfset_len', 'write_dfset', 'calc_init_xscale']
+__all__ = ['calc_init_xscale', 'get_dfset_len', 'load_dfset', 'normalize_conf', 'write_dfset']
 
 import itertools
 from pathlib import Path
@@ -23,12 +23,12 @@ def select_asap_model(comp='SiC'):
     models = []
     for pot in [pot for pot in asap3.OpenKIMavailable() if comp in pot]:
         try :
-            calc = asap3.OpenKIMcalculator(pot)
+            asap3.OpenKIMcalculator(pot)
             models.append(pot)
         except asap3.AsapError :
             pass
     if models :
-        model = sorted(models, key=lambda m: m.split('_')[3])[-1]
+        model = max(models, key=lambda m: m.split('_')[3])
     else :
         model = None
     return model
@@ -85,11 +85,8 @@ def load_dfset(fn):
     if N == 0:
         return []
     dfset = loadtxt(fn).reshape(N,-1,6)
-    nat=dfset.shape[1]
     
     confs = []
-    sets = []
-    es = []
     n = 0
     with open(fn) as dff:
         for l in dff:

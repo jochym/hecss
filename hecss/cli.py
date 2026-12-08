@@ -1,8 +1,16 @@
 """The command line interface for the HECSS sampler"""
 
 
-__all__ = ['hecss_sampler', 'plot_stats', 'plot_bands', 'calculate_xscale',
-           'reshape_sample', 'dfset_writer', 'xsl_writer', 'hecss_canonical']
+__all__ = [
+    'calculate_xscale',
+    'dfset_writer',
+    'hecss_canonical',
+    'hecss_sampler',
+    'plot_bands',
+    'plot_stats',
+    'reshape_sample',
+    'xsl_writer',
+]
 
 import ast
 import math
@@ -12,10 +20,10 @@ from pathlib import Path
 
 import ase
 import click
-from click.core import ParameterSource
 from ase import units as un
 from ase.calculators.tersoff import Tersoff
 from ase.calculators.vasp import Vasp
+from click.core import ParameterSource
 from numpy import array, loadtxt, savetxt, sqrt
 
 import hecss
@@ -143,7 +151,7 @@ def hecss_sampler(fname, workdir, label, temp, width, ampl, scale, symprec, calc
             if setups=='guess':
                 setups = {}
                 with open(src_path.parent / Path("POTCAR"), "r") as pf:
-                    for l in pf.readlines():
+                    for l in pf:
                         if "TITEL" in l:
                             l = l.strip().split()[3].split("_")
                             el = l[0]
@@ -209,7 +217,7 @@ def hecss_sampler(fname, workdir, label, temp, width, ampl, scale, symprec, calc
                 print(f'Width scale from {workdir/"w_est/w_est.dat"} data: {y.mean():.3g}+/-{y.std():.3g}')
             return
         print('Estimating width scale.')
-        eta, sigma, xscale = sampler.estimate_width_scale(neta, Tmin=temp/2, Tmax=temp, pbar=sampler._pbar, nwork=nwork)
+        eta, sigma, _ = sampler.estimate_width_scale(neta, Tmin=temp/2, Tmax=temp, pbar=sampler._pbar, nwork=nwork)
         if nsamples < 2:
             print(f'Width scale from {neta} pts.: {eta:.3g}+/-{sigma:.3g}')
             print('Width scale estimation run (N<2). Not running sampling.')
@@ -337,7 +345,7 @@ def reshape_sample(dfset, t, nmul, prob, w, check, b, output, d):
                      if Vasp(restart=True, directory=f'{check}/{i:04d}').converged}
         print(f"Number of converged calculations: {len(converged)}/{len(configs)}")
         dist = [s for s in smpl if s[1] in converged]
-        print(f"Rewriting the raw dfset (skipping reshape).")
+        print("Rewriting the raw dfset (skipping reshape).")
     else :
         if t < 0:
             t = 2*array([s[-1] for s in smpl]).mean()/3/un.kB 
@@ -546,9 +554,7 @@ def hecss_canonical(fname, workdir, temp, calc, dfset, cutoff, n_train, nsamples
     # energy0 is used; otherwise E0 read from `sc`.
     if energy0 is not None:
         energy0_effective = energy0
-    elif recompute_e0:
-        energy0_effective = None
-    elif resume:
+    elif recompute_e0 or resume:
         energy0_effective = None
     else:
         energy0_effective = energy0_from_sc
