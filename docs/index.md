@@ -78,4 +78,3 @@ Reproducible with fixed `-s`. See
 [Background: canonical sampler](background.md#canonical-configuration-sampler-fit-generate-reweight),
 [CLI](tutorials/cli.md#canonical-configuration-sampler-hecss_canonical),
 [hecss.pipeline](api/pipeline.md). Legacy `hecss_sampler` still available.
-

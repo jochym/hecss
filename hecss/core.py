@@ -35,7 +35,7 @@ class HECSS:
     '''
     Class encapsulating the sampling and weight generation 
     for the **deprecated** HECSS amplitude-feedback algorithm.
-    
+
     .. deprecated:: 0.7.0
        The amplitude-feedback sampler is replaced by the fit → generate → reweight
        pipeline in :mod:`hecss.pipeline`. This class is kept for comparison during
@@ -74,7 +74,7 @@ class HECSS:
             DeprecationWarning,
             stacklevel=2,
         )
-        
+
         self.cryst = cryst
         self.calc = calc
         self.Ep0 = None

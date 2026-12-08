@@ -376,20 +376,20 @@ def _finalize(state, phi, fc, w, ess, residual, *, comment, resumed=False):
 
 class ProgressReporter:
     """Simple progress reporter with stage tracking."""
-    
+
     def __init__(self, verbose=True):
         self.verbose = verbose
         self.stage = 0
         self.stage_name = ""
         self.start_time = time.time()
         self.block = 0
-        
+
     def _print(self, msg, level="INFO"):
         if self.verbose:
             elapsed = time.time() - self.start_time
             prefix = f"[{elapsed:6.1f}s] [{level}]"
             print(f"{prefix} {msg}", flush=True)
-    
+
     def stage_start(self, name, details=""):
         self.stage += 1
         self.stage_name = name
@@ -397,22 +397,22 @@ class ProgressReporter:
         self._print(f"=== Stage {self.stage}: {name} ===", "STAGE")
         if details:
             self._print(f"  {details}", "DETAIL")
-    
+
     def block_start(self, name, details=""):
         self.block += 1
         self._print(f"  Block {self.block}: {name}", "BLOCK")
         if details:
             self._print(f"  {details}", "DETAIL")
-    
+
     def decision(self, msg):
         self._print(f"  Decision: {msg}", "DECIDE")
-    
+
     def info(self, msg):
         self._print(f"  {msg}", "INFO")
-    
+
     def warn(self, msg):
         self._print(f"  WARNING: {msg}", "WARN")
-    
+
     def done(self, msg=""):
         if self.verbose:
             elapsed = time.time() - self.start_time
@@ -469,10 +469,10 @@ def run(
     nat = len(cryst)
     dataset = []
     task_counter = 0
-    
+
     reporter = ProgressReporter(verbose=verbose)
 
-    reporter.stage_start("Initialization", 
+    reporter.stage_start("Initialization",
         f"T={temperature}K, N={len(cryst)} atoms, cutoff={cutoff}, "
         f"n_train={n_train}, n_eval={n_eval}, policy={weight_policy}")
 
@@ -554,7 +554,7 @@ def run(
     state.task_counter = task_counter
 
     # Stage 1a: minimal on-site model
-    reporter.stage_start("On-site bootstrap", 
+    reporter.stage_start("On-site bootstrap",
         f"1 config, σ={BOOTSTRAP_SIGMA:.3f}Å, ASR=off, cutoff=0.1Å")
     u_seed = rng.normal(size=(1, nat, 3)) * BOOTSTRAP_SIGMA
     u_seed -= u_seed.mean(axis=1, keepdims=True)
@@ -565,7 +565,7 @@ def run(
     reporter.decision(f"On-site Φ_min: {n_params} force eqs, ASR=off, dof={len(u_seed[0])*3-3}")
 
     # Stage 1b/1c: temperature-scaled training batch, then short-range fit
-    reporter.stage_start("Short-range Φ", 
+    reporter.stage_start("Short-range Φ",
         f"n_train={n_train}, amp=1.5×, cutoff={cutoff}, ASR=on")
     u_train, model_train, log_q_train, _ = sample(
         phi_min, temperature, n_train, rng=rng, amplitude=1.5
@@ -581,7 +581,7 @@ def run(
     )
 
     # Stage 2/3: generate exactly the configurations that are DFT-evaluated
-    reporter.stage_start("Production ensemble", 
+    reporter.stage_start("Production ensemble",
         f"n_eval={n_eval}, T={temperature}K, weight_policy={weight_policy}")
     u_gen, model_gen, log_q_gen, _ = sample(phi, temperature, n_eval, rng=rng)
     _evaluate_batch(state, u_gen.reshape(-1, nat, 3), block=1,
@@ -927,4 +927,3 @@ def resume_from_checkpoint(
     # Stage 5: systematic resampling and output
     return _finalize(state, phi, fc, w, ess, residual,
                      comment=raw_comment, resumed=True)
-

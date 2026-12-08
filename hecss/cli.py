@@ -95,11 +95,11 @@ def dfset_writer(s, sl, workdir='', dfset='', scale='', xsl=None):
 def hecss_sampler(fname, workdir, label, temp, width, ampl, scale, symprec, calc, setups, nodfset, dfset, nsamples, neta, command, nwork, pbar):
     '''
     Run the **deprecated** HECSS amplitude-feedback sampler.
-    
+
     .. deprecated:: 0.7.0
        Use ``hecss_canonical`` for the fit → generate → reweight pipeline.
        This command is kept for comparison and will be removed in a future release.
-    
+
     Run HECSS sampler on the structure in the provided file (FNAME).\b
     Read the docs at: https://jochym.github.io/hecss/
     
@@ -116,7 +116,7 @@ def hecss_sampler(fname, workdir, label, temp, width, ampl, scale, symprec, calc
         DeprecationWarning,
         stacklevel=2,
     )
-    
+
     if not math.isfinite(temp) or temp <= 0:
         print(f'Invalid temperature {temp}. Use a finite value above 0 K.')
         return
@@ -278,7 +278,7 @@ def hecss_sampler(fname, workdir, label, temp, width, ampl, scale, symprec, calc
 def calculate_xscale(supercell, scale, output, skip):
     '''
     Calculate initial amplitude correction coefficients from legacy scale data.
-    
+
     .. deprecated:: 0.7.0
        This command is specific to the deprecated amplitude-feedback sampler
        and will be removed in a future release.
@@ -290,7 +290,7 @@ def calculate_xscale(supercell, scale, output, skip):
         DeprecationWarning,
         stacklevel=2,
     )
-    
+
     sc = ase.io.read(supercell)
     xsl = loadtxt(scale).reshape((-1, len(sc), 3))
     xsi = calc_init_xscale(sc, xsl, skip=skip if skip else None)
@@ -324,7 +324,7 @@ def reshape_sample(dfset, t, nmul, prob, w, check, b, output, d):
         DeprecationWarning,
         stacklevel=2,
     )
-    
+
     from hecss.util import load_dfset
     p = Path(dfset)
     smpl = load_dfset(p)

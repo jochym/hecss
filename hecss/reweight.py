@@ -5,7 +5,7 @@ import warnings
 import ase.units as un
 import numpy as np
 
-__all__ = ["accumulate", "weights", "systematic_resample"]
+__all__ = ["accumulate", "systematic_resample", "weights"]
 
 POLICIES = ("canonical", "coverage", "canonical-last")
 

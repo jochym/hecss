@@ -350,7 +350,7 @@ def test_resume_rejects_wrong_atom_count(resume_case, tmp_path):
 
     from hecss.pipeline import resume_from_checkpoint
 
-    cryst, calculator, _, checkpoint, _ = resume_case
+    _, calculator, _, checkpoint, _ = resume_case
     two_atoms = bulk('Cu', 'fcc', a=3.6, cubic=True)
     with pytest.raises(ValueError, match="32 atoms, but cryst has 4"):
         resume_from_checkpoint(checkpoint, calculator, cryst=two_atoms,
