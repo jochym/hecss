@@ -12,6 +12,7 @@ from pathlib import Path
 
 import ase
 import click
+from click.core import ParameterSource
 from ase import units as un
 from ase.calculators.tersoff import Tersoff
 from ase.calculators.vasp import Vasp
@@ -554,6 +555,12 @@ def hecss_canonical(fname, workdir, temp, calc, dfset, cutoff, n_train, nsamples
 
     if resume:
         from hecss.pipeline import resume_from_checkpoint
+        # With no explicit -d, keep the resume lineage of the checkpoint:
+        # resume_from_checkpoint derives the output path from its stem.
+        dfset_supplied = (
+            click.get_current_context().get_parameter_source('dfset')
+            == ParameterSource.COMMANDLINE
+        )
         result = resume_from_checkpoint(
             resume, calculator, cryst=cryst,
             n_eval=nsamples,
@@ -566,7 +573,7 @@ def hecss_canonical(fname, workdir, temp, calc, dfset, cutoff, n_train, nsamples
             ess_threshold=ess_threshold,
             force_threshold=force_threshold,
             directory=str(workdir),
-            output=str(workdir / dfset),
+            output=str(workdir / dfset) if dfset_supplied else None,
             verbose=not quiet,
             energy0=energy0_effective,
             nwork=nwork,

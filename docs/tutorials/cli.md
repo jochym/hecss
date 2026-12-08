@@ -271,7 +271,10 @@ resume_from_checkpoint(
 - `-A/--max-ablocks` on resume is the number of **additional** adaptive
   blocks for this call (default 0). `nwork` is supported;
   outputs are `DFSET.dat`, `DFSET_raw.dat`, `DFSET_burnin.dat` and a **new
-  `.npz`** for chaining.
+  `.npz`** for chaining. If `-d/--dfset` is omitted on `--resume`, the output
+  and checkpoint names are derived from the checkpoint being resumed (its
+  stem with `.dat`/`.npz`), so a custom `-d RUN1.dat` lineage stays intact;
+  pass `-d` explicitly to choose a different name.
 - `-N/--nsamples/--n-eval` is the target total production-block count. On
   resume it adds the missing production samples first; without it the
   checkpoint's actual `n_eval` is the target. Passing `-s` explicitly

@@ -462,6 +462,33 @@ def test_canonical_defaults_weight_policy_and_tau_on_fresh_run(monkeypatch, tmp_
     assert captured["tau"] == 1.0
 
 
+def test_canonical_resume_default_output_follows_the_checkpoint(monkeypatch, tmp_path):
+    captured = {}
+
+    def fake_resume(checkpoint, calculator, **kwargs):
+        captured.update(kwargs)
+        return {"ess": 1.0, "force_residual": 0.0,
+                "evaluations": 1, "output": "DFSET.dat"}
+
+    monkeypatch.setattr("hecss.pipeline.resume_from_checkpoint", fake_resume)
+    structure = tmp_path / "CONTCAR"
+    write(structure, bulk("Cu"))
+    checkpoint = tmp_path / "RUN1.npz"
+    checkpoint.write_bytes(b"")
+    workdir = str(tmp_path / "WORK")
+    runner = CliRunner()
+    base = [str(structure), "-C", "EMT", "-W", workdir,
+            "--resume", str(checkpoint)]
+
+    result = runner.invoke(hecss_canonical, base)
+    assert result.exit_code == 0, result.output
+    assert captured["output"] is None
+
+    result = runner.invoke(hecss_canonical, base + ["-d", "CUSTOM.dat"])
+    assert result.exit_code == 0, result.output
+    assert captured["output"] == str(tmp_path / "WORK" / "CUSTOM.dat")
+
+
 def test_cli_import_does_not_require_the_kim_runtime():
     """Even a fresh interpreter can import the CLI without kimpy installed."""
     root = Path(__file__).resolve().parents[1]
