@@ -10,7 +10,7 @@ import pytest
 from ase.calculators.calculator import Calculator, all_changes
 
 from hecss.alm import fit
-from hecss.pipeline import _force_residual, run
+from hecss.pipeline import _active_count, _force_residual, run
 from hecss.util import get_dfset_len, load_dfset, write_dfset
 
 EXAMPLE = "example/VASP_3C-SiC_calculated/2x2x2"
@@ -43,10 +43,55 @@ def test_force_residual_measures_error_direction():
 
 
 def test_ess_threshold_is_a_fraction_of_the_candidates():
-    from hecss.pipeline import _needs_refinement
+    from hecss.pipeline import _needs_refinement, _active_count
 
     assert _needs_refinement(6.0, 20, 0.5, 0.0, 0.3)
     assert not _needs_refinement(11.0, 20, 0.5, 0.0, 0.3)
+    # canonical-last gives earlier blocks zero weight: only the six active
+    # samples count, even though 24 samples are stored.
+    assert _active_count(np.array([0.0] * 18 + [1.0] * 6)) == 6
+    assert not _needs_refinement(4.05, 6, 0.5, 0.0, 0.3)
+    assert _needs_refinement(4.05, 24, 0.5, 0.0, 0.3)
+
+
+def test_canonical_last_does_not_refine_because_of_zeroed_blocks(tmp_path):
+    from ase.build import bulk
+    from ase.calculators.emt import EMT
+
+    cryst = bulk('Cu', 'fcc', a=3.6, cubic=True).repeat((2, 2, 2))
+    result = run(cryst, EMT, 300.0, cutoff=3.0, n_train=1, n_eval=6,
+                 seed=1, weight_policy='canonical-last', max_blocks=3,
+                 ess_threshold=0.5, force_threshold=1e9,
+                 output=str(tmp_path / 'CL.dat'), verbose=False)
+    with np.load(result['checkpoint_output'], allow_pickle=True) as data:
+        blocks = data['dataset_block']
+        assert set(np.unique(blocks)) == {0, 1, 2}
+    assert result['evaluations'] == 1 + 1 + 1 + 6 + 6
+
+
+def test_canonical_last_top_up_joins_the_active_block(resume_case, tmp_path):
+    from hecss.pipeline import resume_from_checkpoint
+
+    cryst, calculator, _, _, _ = resume_case
+    initial = run(cryst, calculator, 300.0, cutoff=3.0, n_train=1, n_eval=3,
+                  seed=1, weight_policy='canonical-last', max_blocks=1,
+                  ess_threshold=1e9, force_threshold=-1.0,
+                  output=str(tmp_path / 'TOP.dat'), verbose=False)
+    with np.load(initial['checkpoint_output'], allow_pickle=True) as data:
+        assert set(np.unique(data['dataset_block'])) == {0, 1, 2}
+
+    resumed = resume_from_checkpoint(
+        initial['checkpoint_output'], calculator, cryst=cryst, n_eval=5,
+        max_blocks=0, output=str(tmp_path / 'TOP_res.dat'), verbose=False,
+    )
+    with np.load(resumed['checkpoint_output'], allow_pickle=True) as data:
+        blocks = data['dataset_block']
+        assert int(data['production_count']) == 5
+        assert int(np.sum(blocks == 2)) == 5
+    assert len(resumed['weights']) == 8
+    assert _active_count(resumed['weights']) == 5
+    assert resumed['ess'] != initial['ess']
+    assert len(load_dfset(resumed['output'])) == 8
 
 
 def test_end_to_end_pipeline(tmp_path):
@@ -475,8 +520,9 @@ def test_resume_reserves_block_one_for_production(resume_case, tmp_path):
     altered = tmp_path / "short.npz"
     with np.load(checkpoint, allow_pickle=True) as data:
         arrays = {key: data[key] for key in data.files}
-    # A checkpoint written after the short-range fit has only block 0.
+    # A checkpoint written after the short-range fit has only burn-in data.
     arrays["dataset_block"] = np.zeros_like(arrays["dataset_block"])
+    arrays["production_count"] = np.array(0)
     np.savez_compressed(altered, **arrays)
 
     resumed = resume_from_checkpoint(

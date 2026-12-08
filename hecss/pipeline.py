@@ -43,8 +43,13 @@ def _force_residual(dataset, phi):
 
 
 def _needs_refinement(ess, count, ess_threshold, residual, force_threshold):
-    """ESS is compared as a fraction of the count; residual is absolute."""
+    """ESS is compared with a fraction of the active samples; residual is absolute."""
     return ess < ess_threshold * count or residual > force_threshold
+
+
+def _active_count(w):
+    """Number of samples with nonzero weights (only these carry ESS)."""
+    return int(np.count_nonzero(w))
 
 
 def _validate_counts(n_eval, n_train, n_out):
@@ -121,7 +126,8 @@ def _append_raw_dataset(path, dataset, energy0, nat, comment, start=0):
 def _save_checkpoint(path, *, phi, fc, temperature, cutoff, nat, weight_policy,
                      tau, energy0, dataset, seed, n_train, n_eval, n_out,
                      ess_threshold, force_threshold, max_blocks, dft_budget,
-                     task_counter, completed_evaluations, rng, structure=None):
+                     task_counter, completed_evaluations, production_count,
+                     rng, structure=None):
     """Write a resumable checkpoint atomically (temporary file + replace)."""
     u_ens = np.concatenate([record["u"] for record in dataset])
     f_ens = np.concatenate([record["f"] for record in dataset])
@@ -160,6 +166,7 @@ def _save_checkpoint(path, *, phi, fc, temperature, cutoff, nat, weight_policy,
         "dft_budget": dft_budget,
         "task_counter": task_counter,
         "completed_evaluations": int(completed_evaluations),
+        "production_count": int(production_count),
         "rng_state": np.array(rng.bit_generator.state, dtype=object),
     }
     if structure is not None:
@@ -184,7 +191,7 @@ def _run_state(*, cryst, calculator, dataset, rng, reporter, nat, energy0,
                directory, nwork, verbose, output, output_path, raw_path,
                burnin_path, checkpoint_output, raw_comment, raw_number,
                burnin_number, task_counter, save_checkpoint, weight_policy,
-               n_out, completed=0):
+               n_out, completed=0, production_count=0):
     """Bundle the state shared by run() and resume_from_checkpoint()."""
     return SimpleNamespace(
         cryst=cryst, calculator=calculator, dataset=dataset, rng=rng,
@@ -195,15 +202,17 @@ def _run_state(*, cryst, calculator, dataset, rng, reporter, nat, energy0,
         raw_number=raw_number, burnin_number=burnin_number,
         task_counter=task_counter, save_checkpoint=save_checkpoint,
         weight_policy=weight_policy, n_out=n_out, completed=completed,
+        production_count=production_count,
     )
 
 
 def _evaluate_batch(state, u, block, *, energy_model=None, log_q=None,
-                    save_state=True):
+                    save_state=True, production=False):
     """Evaluate one batch, persisting results before their DFSET lines.
 
     Shared by fresh runs (burn-in batches omit checkpoints) and by resume
-    (every batch is checkpointed).
+    (every batch is checkpointed). ``production=True`` marks samples that
+    count toward the -N target, as opposed to adaptive refinement samples.
     """
     n_configs = len(u)
     batch_start = state.task_counter
@@ -217,6 +226,8 @@ def _evaluate_batch(state, u, block, *, energy_model=None, log_q=None,
         # Count real evaluations, not reserved task IDs: an interrupted batch
         # must not charge configurations that never reached the calculator.
         state.completed += 1
+        if production:
+            state.production_count += 1
         # Checkpoint first: a crash while appending the DFSET line must not
         # leave a raw sample with no matching checkpoint record.
         if save_state:
@@ -506,6 +517,7 @@ def run(
             dft_budget=dft_budget,
             task_counter=state.task_counter,
             completed_evaluations=state.completed,
+            production_count=state.production_count,
             rng=rng,
             structure=cryst,
         )
@@ -572,7 +584,8 @@ def run(
     reporter.stage_start("Production ensemble", 
         f"n_eval={n_eval}, T={temperature}K, weight_policy={weight_policy}")
     u_gen, model_gen, log_q_gen, _ = sample(phi, temperature, n_eval, rng=rng)
-    _evaluate_batch(state, u_gen.reshape(-1, nat, 3), block=1, energy_model=model_gen, log_q=log_q_gen)
+    _evaluate_batch(state, u_gen.reshape(-1, nat, 3), block=1,
+                    energy_model=model_gen, log_q=log_q_gen, production=True)
 
     w, ess = weights(_production(dataset), temperature, weight_policy, tau, energy0)
     residual = _force_residual(_production(dataset), phi)
@@ -583,28 +596,32 @@ def run(
             f"Force residual {residual:.3f} exceeds 1: the model is worse than zero forces; "
             "check cutoff and fit data"
         )
-    reporter.info(f"Initial ESS={ess:.2f}/{len(w)}, force residual={residual:.3f}")
+    active = _active_count(w)
+    reporter.info(f"Initial ESS={ess:.2f}/{active} active, force residual={residual:.3f}")
 
     # Stage 4: optional adaptive blocks. max_blocks counts blocks added here;
     # the production batch is block 1 and is not counted as adaptive.
     block = 1
     adaptive_blocks = 0
-    while (_needs_refinement(ess, len(w), ess_threshold, residual, force_threshold)
+    while (_needs_refinement(ess, active, ess_threshold, residual, force_threshold)
            and adaptive_blocks < max_blocks):
         if dft_budget is not None and state.completed + n_eval > dft_budget:
             reporter.warn(f"DFT budget ({dft_budget}) reached, stopping")
             break
         block += 1
         adaptive_blocks += 1
-        reporter.block_start("Adaptive refinement", 
-            f"ESS={ess:.2f}/{len(w)} (<{ess_threshold:.2f}×N), residual={residual:.3f} (> {force_threshold})")
+        reporter.block_start("Adaptive refinement",
+            f"ESS={ess:.2f}/{active} active (<{ess_threshold:.2f}×N), "
+            f"residual={residual:.3f} (> {force_threshold})")
         u_all, f_all = _flatten(dataset)
         phi, fc = fit(cryst, u_all.reshape(-1, nat, 3), f_all.reshape(-1, nat, 3), cutoff=cutoff)
         u_extra, model_extra, log_q_extra, _ = sample(phi, temperature, n_eval, rng=rng)
         _evaluate_batch(state, u_extra.reshape(-1, nat, 3), block=block, energy_model=model_extra, log_q=log_q_extra)
         w, ess = weights(_production(dataset), temperature, weight_policy, tau, energy0)
         residual = _force_residual(_production(dataset), phi)
-        reporter.info(f"After block {block}: ESS={ess:.2f}/{len(w)}, residual={residual:.3f}")
+        active = _active_count(w)
+        reporter.info(f"After block {block}: ESS={ess:.2f}/{active} active, "
+                      f"residual={residual:.3f}")
 
     # Stage 5: systematic resampling and output
     return _finalize(state, phi, fc, w, ess, residual, comment=raw_comment)
@@ -806,6 +823,10 @@ def resume_from_checkpoint(
             stacklevel=2,
         )
         completed = task_counter
+    if "production_count" in data.files:
+        production_count = int(data["production_count"])
+    else:
+        production_count = int(np.sum(block_ens == 1))
 
     def save_checkpoint():
         _save_checkpoint(
@@ -829,6 +850,7 @@ def resume_from_checkpoint(
             dft_budget=dft_budget,
             task_counter=state.task_counter,
             completed_evaluations=state.completed,
+            production_count=state.production_count,
             rng=rng,
             structure=cryst,
         )
@@ -842,6 +864,7 @@ def resume_from_checkpoint(
         raw_number=raw_number, burnin_number=burnin_number,
         task_counter=task_counter, save_checkpoint=save_checkpoint,
         weight_policy=weight_policy, n_out=n_out, completed=completed,
+        production_count=production_count,
     )
 
     # Recompute weights and state
@@ -860,32 +883,44 @@ def resume_from_checkpoint(
     block = max(2, int(np.max(block_ens)) + 1) if len(block_ens) > 0 else 2
     adaptive_blocks = 0
 
-    # -N is the target total for the production block, not a per-call batch.
-    saved_production = int(np.sum(block_ens == 1))
+    # -N is the target total for production samples, not a per-call batch.
+    saved_production = state.production_count
     n_extra = max(0, n_eval - saved_production)
     if dft_budget is not None:
         n_extra = min(n_extra, max(0, dft_budget - state.completed))
     if n_extra:
+        # Under canonical-last only the newest block carries weight. Label
+        # top-up samples with that active block so the paid DFT work is not
+        # immediately zeroed; they still count toward the -N target.
+        topup_block = (max(1, int(np.max(block_ens)))
+                       if weight_policy == 'canonical-last' and len(block_ens)
+                       else 1)
         reporter.info(f"Adding {n_extra} missing production samples ({saved_production}/{n_eval})")
         u_extra, model_extra, log_q_extra, _ = sample(phi, temperature, n_extra, rng=rng)
-        _evaluate_batch(state, u_extra.reshape(-1, nat, 3), block=1, energy_model=model_extra, log_q=log_q_extra)
+        _evaluate_batch(state, u_extra.reshape(-1, nat, 3), block=topup_block,
+                        energy_model=model_extra, log_q=log_q_extra,
+                        production=True)
         w, ess = weights(_production(dataset), temperature, weight_policy, tau, energy0)
         residual = _force_residual(_production(dataset), phi)
+    active = _active_count(w)
 
-    while (_needs_refinement(ess, len(w), ess_threshold, residual, force_threshold)
+    while (_needs_refinement(ess, active, ess_threshold, residual, force_threshold)
            and adaptive_blocks < max_blocks):
         if dft_budget is not None and state.completed + n_eval > dft_budget:
             reporter.warn(f"DFT budget ({dft_budget}) reached, stopping")
             break
-        reporter.block_start("Adaptive refinement (resumed)", 
-            f"ESS={ess:.2f}/{len(w)} (<{ess_threshold:.2f}×N), residual={residual:.3f} (> {force_threshold})")
+        reporter.block_start("Adaptive refinement (resumed)",
+            f"ESS={ess:.2f}/{active} active (<{ess_threshold:.2f}×N), "
+            f"residual={residual:.3f} (> {force_threshold})")
         u_all, f_all = _flatten(dataset)
         phi, fc = fit(cryst, u_all.reshape(-1, nat, 3), f_all.reshape(-1, nat, 3), cutoff=cutoff)
         u_extra, model_extra, log_q_extra, _ = sample(phi, temperature, n_eval, rng=rng)
         _evaluate_batch(state, u_extra.reshape(-1, nat, 3), block=block, energy_model=model_extra, log_q=log_q_extra)
         w, ess = weights(_production(dataset), temperature, weight_policy, tau, energy0)
         residual = _force_residual(_production(dataset), phi)
-        reporter.info(f"After block {block}: ESS={ess:.2f}/{len(w)}, residual={residual:.3f}")
+        active = _active_count(w)
+        reporter.info(f"After block {block}: ESS={ess:.2f}/{active} active, "
+                      f"residual={residual:.3f}")
         adaptive_blocks += 1
         block += 1
 

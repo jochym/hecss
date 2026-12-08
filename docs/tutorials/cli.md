@@ -188,7 +188,9 @@ hecss_canonical FNAME -T 300 -W WORK -N 10 --cutoff 3 -C VASP -c ./run-calc -s 6
   reproducible. With local calculators, the same seed, code, structure and
   inputs give identical `DFSET.dat` for any `nwork`. VASP runs may still vary
   (`EDIFF`, `NPAR`, k-points, wrapper); tighten those for reproducibility.
-- `--weight-policy` `canonical`(default on a fresh run)/`coverage`/`canonical-last`;
+- `--weight-policy` `canonical`(default on a fresh run)/`coverage`/`canonical-last`
+  (for `canonical-last` the ESS threshold applies to the active samples and a
+  resumed `-N` top-up joins the active block);
   `--tau`; on `--resume` omitted policy options keep the checkpoint values;
   `--dft-budget`; `--energy0 E0` (override E₀; no E₀ DFT);
   `--recompute-e0`/`-R` (recompute E₀ step 0 instead of taking E₀ from `sc`).

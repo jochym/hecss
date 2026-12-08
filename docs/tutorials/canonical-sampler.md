@@ -121,7 +121,9 @@ smearing, convergence) belong in the wrapper script.
 - `canonical-last`: importance weights for the most recent block only, using
   each retained sample's proposal density exactly as `canonical` does; earlier
   entries are zero while their DFT results remain in the fit dataset; burn-in
-  entries also stay in `DFSET_burnin.dat`.
+  entries also stay in `DFSET_burnin.dat`. The ESS stopping threshold is a
+  fraction of the *active* samples, not of all stored samples. On resume,
+  `-N` top-ups are added to the active block so they are not zeroed.
 
 The full weight vector is normalised to mean 1 and ESS is `(Σw)²/Σw²`. Set a
 fixed seed for reproducible weights.
@@ -161,9 +163,10 @@ hecss_canonical FNAME -W WORK -C VASP -c ./run-calc \
 `FNAME` is still required: the checkpoint stores a structure fingerprint
 (cell, atomic numbers and reference positions) and resume rejects a different
 atom count, cell, species order or positions before any DFT work. `-A/--max-ablocks` here means **additional** adaptive blocks; `0` disables them by default.
-`-N/--n-eval` is the target total production-block count: without it the
-checkpoint's actual `n_eval` is used; with a larger value, the missing
-production samples are added before adaptive refinement. `--energy0`
+`-N/--n-eval` is the target total count of production samples: without it the
+checkpoint's target is used; with a larger value, the missing samples are
+added before adaptive refinement (to the active block under `canonical-last`).
+`--energy0`
 on this call replaces the stored E₀, but only when the raw DFSET is new or
 empty; a different E₀ with existing raw entries is rejected to keep one
 energy reference in the file. `--recompute-e0`/`-R` has no effect on
