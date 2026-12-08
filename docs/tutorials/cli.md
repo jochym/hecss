@@ -281,8 +281,10 @@ resume_from_checkpoint(
   overrides the stored seed; if the original run had no seed, exact
   reproduction is impossible.
 - `--energy0` is honoured on resume: an E0 supplied here replaces the stored
-  one and shifts the energies written to the DFSET; an explicit `--energy0`
-  wins. On `--resume`, E₀ is taken from the checkpoint; `--recompute-e0`/`-R`
-  has no effect (`resume_from_checkpoint` has no E₀ reference step), and E₀
-  from `sc` is not re-applied. Stage 4 then Stage 5 are re-run.
+  one and shifts the energies written to the DFSET, but only while the raw
+  DFSET is new or empty; a different E0 with existing raw entries is rejected
+  so one file never mixes energy references. Without it, E₀ is taken from
+  the checkpoint; `--recompute-e0`/`-R` has no effect
+  (`resume_from_checkpoint` has no E₀ reference step), and E₀ from `sc` is
+  not re-applied. Stage 4 then Stage 5 are re-run.
 - Background notes: [Canonical configuration sampler](../background.md#canonical-configuration-sampler-fit-generate-reweight).

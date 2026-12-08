@@ -379,7 +379,9 @@ $$
 ESS measures how many independent samples the weighted ensemble is worth;
 equal weights give $\text{ESS}=n$, one dominant weight gives
 $\text{ESS}\to1$. It is sensitive to small changes in weights. ESS
-relative to total $n$ is used as a stopping/quality diagnostic.
+relative to the $n$ active (nonzero-weight) samples is used as a
+stopping/quality diagnostic; under `canonical-last` earlier blocks carry
+zero weight and do not count.
 
 ### Force residual
 
