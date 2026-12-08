@@ -54,19 +54,37 @@ def test_ess_threshold_is_a_fraction_of_the_candidates():
     assert _needs_refinement(4.05, 24, 0.5, 0.0, 0.3)
 
 
-def test_canonical_last_does_not_refine_because_of_zeroed_blocks(tmp_path):
+def test_canonical_last_does_not_refine_because_of_zeroed_blocks(tmp_path, monkeypatch):
+    """A high ESS over six active samples must stop refinement even when
+    earlier zero-weighted blocks make len(w) much larger."""
     from ase.build import bulk
     from ase.calculators.emt import EMT
 
+    from hecss import pipeline
+    from hecss.pipeline import resume_from_checkpoint
+
     cryst = bulk('Cu', 'fcc', a=3.6, cubic=True).repeat((2, 2, 2))
-    result = run(cryst, EMT, 300.0, cutoff=3.0, n_train=1, n_eval=6,
-                 seed=1, weight_policy='canonical-last', max_blocks=3,
-                 ess_threshold=0.5, force_threshold=1e9,
-                 output=str(tmp_path / 'CL.dat'), verbose=False)
-    with np.load(result['checkpoint_output'], allow_pickle=True) as data:
-        blocks = data['dataset_block']
-        assert set(np.unique(blocks)) == {0, 1, 2}
-    assert result['evaluations'] == 1 + 1 + 1 + 6 + 6
+    initial = run(cryst, EMT, 300.0, cutoff=3.0, n_train=1, n_eval=6,
+                  seed=1, weight_policy='canonical-last', max_blocks=1,
+                  ess_threshold=1e9, force_threshold=-1.0,
+                  output=str(tmp_path / 'CL.dat'), verbose=False)
+
+    def controlled_weights(dataset, temperature, policy='canonical',
+                           tau=1.0, energy0=0.0):
+        n = sum(len(record['u']) for record in dataset)
+        w = np.zeros(n)
+        w[-6:] = 1.0  # only the newest block is active
+        return w, 4.05  # > 0.5 * 6, but < 0.5 * 12
+
+    monkeypatch.setattr(pipeline, 'weights', controlled_weights)
+    resumed = resume_from_checkpoint(
+        initial['checkpoint_output'], EMT, cryst=cryst, max_blocks=3,
+        ess_threshold=0.5, force_threshold=1e9,
+        output=str(tmp_path / 'CL_res.dat'), verbose=False,
+    )
+    with np.load(resumed['checkpoint_output'], allow_pickle=True) as data:
+        assert set(np.unique(data['dataset_block'])) == {0, 1, 2}
+    assert resumed['evaluations'] == initial['evaluations']
 
 
 def test_canonical_last_top_up_joins_the_active_block(resume_case, tmp_path):
