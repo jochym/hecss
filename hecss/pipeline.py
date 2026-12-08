@@ -4,6 +4,7 @@ import os
 import time
 import warnings
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 
@@ -178,6 +179,156 @@ def _save_checkpoint(path, *, phi, fc, temperature, cutoff, nat, weight_policy,
             temporary.unlink()
 
 
+def _run_state(*, cryst, calculator, dataset, rng, reporter, nat, energy0,
+               directory, nwork, verbose, output, output_path, raw_path,
+               burnin_path, checkpoint_output, raw_comment, raw_number,
+               burnin_number, task_counter, save_checkpoint, weight_policy,
+               n_out, completed=0):
+    """Bundle the state shared by run() and resume_from_checkpoint()."""
+    return SimpleNamespace(
+        cryst=cryst, calculator=calculator, dataset=dataset, rng=rng,
+        reporter=reporter, nat=nat, energy0=energy0, directory=directory,
+        nwork=nwork, verbose=verbose, output=output, output_path=output_path,
+        raw_path=raw_path, burnin_path=burnin_path,
+        checkpoint_output=checkpoint_output, raw_comment=raw_comment,
+        raw_number=raw_number, burnin_number=burnin_number,
+        task_counter=task_counter, save_checkpoint=save_checkpoint,
+        weight_policy=weight_policy, n_out=n_out, completed=completed,
+    )
+
+
+def _evaluate_batch(state, u, block, *, energy_model=None, log_q=None,
+                    save_state=True):
+    """Evaluate one batch, persisting results before their DFSET lines.
+
+    Shared by fresh runs (burn-in batches omit checkpoints) and by resume
+    (every batch is checkpointed).
+    """
+    n_configs = len(u)
+    batch_start = state.task_counter
+    task_ids = np.arange(batch_start, batch_start + n_configs)
+    state.task_counter += n_configs
+    if save_state:
+        # Persist the reservation even if the batch produces no result.
+        state.save_checkpoint()
+
+    def on_result(index, energy, forces):
+        # Checkpoint first: a crash while appending the DFSET line must not
+        # leave a raw sample with no matching checkpoint record.
+        if save_state:
+            accumulate(
+                state.dataset, u[index:index + 1],
+                np.asarray(forces).reshape(1, -1), np.array([energy]),
+                None if log_q is None else np.asarray(log_q)[index],
+                None if energy_model is None else np.asarray(energy_model)[index],
+                block=block, task_ids=task_ids[index:index + 1],
+            )
+            state.save_checkpoint()
+        if block == 0:
+            target, number = state.burnin_path, state.burnin_number
+        else:
+            target, number = state.raw_path, state.raw_number
+        write_dfset(
+            target,
+            (number, int(task_ids[index]), u[index].reshape(state.nat, 3),
+             forces.reshape(state.nat, 3), (energy - state.energy0) / state.nat),
+            comment=state.raw_comment,
+        )
+        if block == 0:
+            state.burnin_number += 1
+        else:
+            state.raw_number += 1
+
+    state.reporter.info(f"Evaluating {n_configs} configurations (block {block})...")
+    energies, forces, failures = evaluate(
+        state.cryst, u, state.calculator, directory=state.directory,
+        base_task_id=batch_start, verbose=state.verbose, nwork=state.nwork,
+        on_result=on_result, return_failures=True,
+    )
+    failed = {index for index, _ in failures}
+    success = np.array([index not in failed for index in range(n_configs)])
+    if success.any() and not save_state:
+        accumulate(
+            state.dataset, u[success], forces[success], energies[success],
+            None if log_q is None else np.asarray(log_q)[success],
+            None if energy_model is None else np.asarray(energy_model)[success],
+            block=block, task_ids=task_ids[success],
+        )
+    if save_state:
+        # Per-result records arrive in completion order under nwork > 1.
+        state.dataset.sort(key=lambda record: int(record["task_ids"][0]))
+        state.save_checkpoint()
+    if failures:
+        failed_ids = ", ".join(str(int(task_ids[index])) for index, _ in failures)
+        raise RuntimeError(
+            f"DFT evaluation failed for {len(failures)} configuration(s) "
+            f"(task IDs: {failed_ids}); completed results were saved"
+        )
+    return energies, forces
+
+
+def _finalize(state, phi, fc, w, ess, residual, *, comment, resumed=False):
+    """Resample, write the ensemble, save the checkpoint and report."""
+    reporter = state.reporter
+    reporter.stage_start("Ensemble selection", f"policy={state.weight_policy}")
+    multiplicities = systematic_resample(
+        w, len(w) if state.n_out is None else state.n_out, rng=state.rng)
+    reporter.info(
+        f"Selected {multiplicities.sum()} configurations from {len(w)} candidates")
+
+    production = _production(state.dataset)
+    u_ens = np.concatenate([record["u"] for record in production])
+    f_ens = np.concatenate([record["f"] for record in production])
+    e_ens = np.concatenate([record["energy"] for record in production])
+    task_ids_ens = np.concatenate([
+        record.get("task_ids", np.arange(len(record["u"])))
+        for record in production])
+    selected = np.repeat(np.arange(len(u_ens)), multiplicities)
+
+    state.output_path.write_text("")
+    for number, index in enumerate(selected):
+        write_dfset(
+            state.output,
+            (number, int(task_ids_ens[index]),
+             u_ens[index].reshape(state.nat, 3),
+             f_ens[index].reshape(state.nat, 3),
+             (e_ens[index] - state.energy0) / state.nat),
+            comment=comment,
+        )
+    reporter.info(f"Reweighted DFSET saved: {state.output} ({len(selected)} entries)")
+    reporter.info(f"Raw DFSET saved incrementally: {state.raw_path} "
+                  f"({len(u_ens)} unique entries)")
+    reporter.info(f"Burn-in DFSET saved incrementally: {state.burnin_path} "
+                  f"({state.burnin_number} entries)")
+
+    state.save_checkpoint()
+    reporter.info(f"Model checkpoint saved: {state.checkpoint_output}")
+    suffix = " (resumed)" if resumed else ""
+    reporter.done(
+        f"Total DFT evaluations: {state.task_counter}, "
+        f"output: {state.output}, "
+        f"final ESS={ess:.2f}, force residual={residual:.3f}{suffix}"
+    )
+    result = {
+        "phi": phi,
+        "force_constants": fc,
+        "dataset": state.dataset,
+        "weights": w,
+        "ess": ess,
+        "force_residual": residual,
+        "multiplicities": multiplicities,
+        "energy0": state.energy0,
+        "evaluations": state.task_counter,
+        "output": str(state.output),
+        "raw_output": str(state.raw_path),
+        "burnin_output": str(state.burnin_path),
+        "checkpoint_output": str(state.checkpoint_output),
+    }
+    if resumed:
+        result["resumed"] = True
+    return result
+
+
 class ProgressReporter:
     """Simple progress reporter with stage tracking."""
     
@@ -319,80 +470,21 @@ def run(
             force_threshold=force_threshold,
             max_blocks=max_blocks,
             dft_budget=dft_budget,
-            task_counter=task_counter,
+            task_counter=state.task_counter,
             rng=rng,
             structure=cryst,
         )
 
-    def evaluate_batch(u, block, energy_model=None, log_q=None, save_state=True):
-        nonlocal task_counter, raw_number, burnin_number
-        n_configs = len(u)
-        batch_start = task_counter
-        task_ids = np.arange(batch_start, batch_start + n_configs)
-        # Reserve the whole batch up front so per-result checkpoints never
-        # reuse task IDs after a crash.
-        task_counter += n_configs
-        if save_state:
-            # Persist the reservation even if the batch produces no result.
-            save_checkpoint()
-
-        def on_result(index, energy, forces):
-            nonlocal raw_number, burnin_number
-            # Persist the result before appending the DFSET line. A crash in
-            # write_dfset would otherwise leave a raw sample with no matching
-            # checkpoint record, which resume would never reconcile.
-            if save_state:
-                accumulate(
-                    dataset, u[index:index + 1],
-                    np.asarray(forces).reshape(1, -1), np.array([energy]),
-                    None if log_q is None else np.asarray(log_q)[index],
-                    None if energy_model is None else np.asarray(energy_model)[index],
-                    block=block, task_ids=task_ids[index:index + 1],
-                )
-                save_checkpoint()
-            # Burn-in configurations build the interaction model only; they
-            # never enter the DFSET files used for sampling and statistics.
-            if block == 0:
-                target, number = burnin_output, burnin_number
-            else:
-                target, number = raw_output, raw_number
-            write_dfset(
-                target,
-                (number, int(task_ids[index]), u[index].reshape(nat, 3),
-                 forces.reshape(nat, 3), (energy - energy0) / nat),
-                comment=raw_comment,
-            )
-            if block == 0:
-                burnin_number += 1
-            else:
-                raw_number += 1
-
-        reporter.info(f"Evaluating {n_configs} configurations (block {block})...")
-        energies, forces, failures = evaluate(
-            cryst, u, calculator, directory=directory,
-            base_task_id=batch_start, verbose=verbose, nwork=nwork,
-            on_result=on_result, return_failures=True,
-        )
-        failed = {index for index, _ in failures}
-        success = np.array([index not in failed for index in range(n_configs)])
-        if success.any() and not save_state:
-            accumulate(
-                dataset, u[success], forces[success], energies[success],
-                None if log_q is None else np.asarray(log_q)[success],
-                None if energy_model is None else np.asarray(energy_model)[success],
-                block=block, task_ids=task_ids[success],
-            )
-        if save_state:
-            # Per-result records arrive in completion order under nwork > 1.
-            dataset.sort(key=lambda record: int(record["task_ids"][0]))
-            save_checkpoint()
-        if failures:
-            failed_ids = ", ".join(str(int(task_ids[index])) for index, _ in failures)
-            raise RuntimeError(
-                f"DFT evaluation failed for {len(failures)} configuration(s) "
-                f"(task IDs: {failed_ids}); completed results were saved"
-            )
-        return energies, forces
+    state = _run_state(
+        cryst=cryst, calculator=calculator, dataset=dataset, rng=rng,
+        reporter=reporter, nat=nat, energy0=energy0, directory=directory,
+        nwork=nwork, verbose=verbose, output=output, output_path=output_path,
+        raw_path=raw_output, burnin_path=burnin_output,
+        checkpoint_output=checkpoint_output, raw_comment=raw_comment,
+        raw_number=raw_number, burnin_number=burnin_number,
+        task_counter=task_counter, save_checkpoint=save_checkpoint,
+        weight_policy=weight_policy, n_out=n_out,
+    )
 
     reporter.info(f"Work directory: {directory}")
     reporter.info(f"Output DFSET: {output}")
@@ -409,13 +501,17 @@ def run(
         task_counter += 1
         reporter.info(f"E₀ = {energy0:.6f} eV/cell")
 
+    # The state bundle was created before E0 was known; keep it in sync.
+    state.energy0 = energy0
+    state.task_counter = task_counter
+
     # Stage 1a: minimal on-site model
     reporter.stage_start("On-site bootstrap", 
         f"1 config, σ={BOOTSTRAP_SIGMA:.3f}Å, ASR=off, cutoff=0.1Å")
     u_seed = rng.normal(size=(1, nat, 3)) * BOOTSTRAP_SIGMA
     u_seed -= u_seed.mean(axis=1, keepdims=True)
     log_q_seed = log_proposal_density(u_seed, BOOTSTRAP_SIGMA)
-    evaluate_batch(u_seed, block=0, log_q=log_q_seed, save_state=False)
+    _evaluate_batch(state, u_seed, block=0, log_q=log_q_seed, save_state=False)
     phi_min, _ = fit(cryst, u_seed, dataset[-1]["f"].reshape(1, nat, 3), cutoff=0.1, asr=False)
     n_params = len(dataset[-1]["f"])
     reporter.decision(f"On-site Φ_min: {n_params} force eqs, ASR=off, dof={len(u_seed[0])*3-3}")
@@ -426,7 +522,7 @@ def run(
     u_train, model_train, log_q_train, _ = sample(
         phi_min, temperature, n_train, rng=rng, amplitude=1.5
     )
-    evaluate_batch(u_train.reshape(-1, nat, 3), block=0, energy_model=model_train, log_q=log_q_train, save_state=False)
+    _evaluate_batch(state, u_train.reshape(-1, nat, 3), block=0, energy_model=model_train, log_q=log_q_train, save_state=False)
     u_all, f_all = _flatten(dataset)
     phi, fc = fit(cryst, u_all.reshape(-1, nat, 3), f_all.reshape(-1, nat, 3), cutoff=cutoff)
     save_checkpoint()
@@ -440,7 +536,7 @@ def run(
     reporter.stage_start("Production ensemble", 
         f"n_eval={n_eval}, T={temperature}K, weight_policy={weight_policy}")
     u_gen, model_gen, log_q_gen, _ = sample(phi, temperature, n_eval, rng=rng)
-    evaluate_batch(u_gen.reshape(-1, nat, 3), block=1, energy_model=model_gen, log_q=log_q_gen)
+    _evaluate_batch(state, u_gen.reshape(-1, nat, 3), block=1, energy_model=model_gen, log_q=log_q_gen)
 
     w, ess = weights(_production(dataset), temperature, weight_policy, tau, energy0)
     residual = _force_residual(_production(dataset), phi)
@@ -459,7 +555,7 @@ def run(
     adaptive_blocks = 0
     while (_needs_refinement(ess, len(w), ess_threshold, residual, force_threshold)
            and adaptive_blocks < max_blocks):
-        if dft_budget is not None and task_counter + n_eval > dft_budget:
+        if dft_budget is not None and state.task_counter + n_eval > dft_budget:
             reporter.warn(f"DFT budget ({dft_budget}) reached, stopping")
             break
         block += 1
@@ -469,67 +565,13 @@ def run(
         u_all, f_all = _flatten(dataset)
         phi, fc = fit(cryst, u_all.reshape(-1, nat, 3), f_all.reshape(-1, nat, 3), cutoff=cutoff)
         u_extra, model_extra, log_q_extra, _ = sample(phi, temperature, n_eval, rng=rng)
-        evaluate_batch(u_extra.reshape(-1, nat, 3), block=block, energy_model=model_extra, log_q=log_q_extra)
+        _evaluate_batch(state, u_extra.reshape(-1, nat, 3), block=block, energy_model=model_extra, log_q=log_q_extra)
         w, ess = weights(_production(dataset), temperature, weight_policy, tau, energy0)
         residual = _force_residual(_production(dataset), phi)
         reporter.info(f"After block {block}: ESS={ess:.2f}/{len(w)}, residual={residual:.3f}")
 
-    # Stage 5: systematic resampling
-    reporter.stage_start("Ensemble selection", f"policy={weight_policy}")
-    multiplicities = systematic_resample(w, len(w) if n_out is None else n_out, rng=rng)
-    reporter.info(f"Selected {multiplicities.sum()} configurations from {len(w)} candidates")
-
-    production = _production(dataset)
-    u_ens = np.concatenate([record["u"] for record in production])
-    f_ens = np.concatenate([record["f"] for record in production])
-    e_ens = np.concatenate([record["energy"] for record in production])
-    task_ids_ens = np.concatenate([record.get("task_ids", np.arange(len(record["u"]))) for record in production])
-    selected = np.repeat(np.arange(len(u_ens)), multiplicities)
-    
-    # Save reweighted DFSET (with multiplicities) - main output
-    output_path.write_text("")
-    for number, index in enumerate(selected):
-        write_dfset(
-            output,
-            (
-                number,
-                int(task_ids_ens[index]),
-                u_ens[index].reshape(nat, 3),
-                f_ens[index].reshape(nat, 3),
-                (e_ens[index] - energy0) / nat,
-            ),
-            comment=f"workdir: {workdir_str}",
-        )
-    reporter.info(f"Reweighted DFSET saved: {output} ({len(selected)} entries)")
-
-    reporter.info(f"Raw DFSET saved incrementally: {raw_output} ({len(u_ens)} unique entries)")
-    reporter.info(f"Burn-in DFSET saved incrementally: {burnin_output} ({burnin_number} entries)")
-
-    # Save model checkpoint for resuming calculations
-    save_checkpoint()
-    reporter.info(f"Model checkpoint saved: {checkpoint_output}")
-
-    reporter.done(
-        f"Total DFT evaluations: {task_counter}, "
-        f"output: {output}, "
-        f"final ESS={ess:.2f}, force residual={residual:.3f}"
-    )
-
-    return {
-        "phi": phi,
-        "force_constants": fc,
-        "dataset": dataset,
-        "weights": w,
-        "ess": ess,
-        "force_residual": residual,
-        "multiplicities": multiplicities,
-        "energy0": energy0,
-        "evaluations": task_counter,
-        "output": str(output),
-        "raw_output": str(raw_output),
-        "burnin_output": str(burnin_output),
-        "checkpoint_output": str(checkpoint_output),
-    }
+    # Stage 5: systematic resampling and output
+    return _finalize(state, phi, fc, w, ess, residual, comment=raw_comment)
 
 
 def resume_from_checkpoint(
@@ -739,60 +781,21 @@ def resume_from_checkpoint(
             force_threshold=force_threshold,
             max_blocks=max_blocks,
             dft_budget=dft_budget,
-            task_counter=task_counter,
+            task_counter=state.task_counter,
             rng=rng,
             structure=cryst,
         )
 
-    def evaluate_batch(u, block, energy_model=None, log_q=None):
-        nonlocal task_counter, raw_number, burnin_number
-        n_configs = len(u)
-        batch_start = task_counter
-        task_ids = np.arange(batch_start, batch_start + n_configs)
-        task_counter += n_configs
-        # Persist the reservation even if the batch produces no result.
-        save_checkpoint()
-
-        def on_result(index, energy, forces):
-            nonlocal raw_number, burnin_number
-            # Checkpoint first so a failed raw append cannot orphan a sample.
-            accumulate(
-                dataset, u[index:index + 1],
-                np.asarray(forces).reshape(1, -1), np.array([energy]),
-                None if log_q is None else np.asarray(log_q)[index],
-                None if energy_model is None else np.asarray(energy_model)[index],
-                block=block, task_ids=task_ids[index:index + 1],
-            )
-            save_checkpoint()
-            if block == 0:
-                target, number = burnin_output, burnin_number
-            else:
-                target, number = raw_output, raw_number
-            write_dfset(
-                target,
-                (number, int(task_ids[index]), u[index].reshape(nat, 3),
-                 forces.reshape(nat, 3), (energy - energy0) / nat),
-                comment=raw_comment,
-            )
-            if block == 0:
-                burnin_number += 1
-            else:
-                raw_number += 1
-
-        energies, forces, failures = evaluate(
-            cryst, u, calculator, directory=directory,
-            base_task_id=batch_start, verbose=verbose, nwork=nwork,
-            on_result=on_result, return_failures=True,
-        )
-        dataset.sort(key=lambda record: int(record["task_ids"][0]))
-        save_checkpoint()
-        if failures:
-            failed_ids = ", ".join(str(int(task_ids[index])) for index, _ in failures)
-            raise RuntimeError(
-                f"DFT evaluation failed for {len(failures)} configuration(s) "
-                f"(task IDs: {failed_ids}); completed results were saved"
-            )
-        return energies, forces
+    state = _run_state(
+        cryst=cryst, calculator=calculator, dataset=dataset, rng=rng,
+        reporter=reporter, nat=nat, energy0=energy0, directory=directory,
+        nwork=nwork, verbose=verbose, output=output, output_path=output_path,
+        raw_path=raw_output, burnin_path=burnin_output,
+        checkpoint_output=checkpoint_output, raw_comment=raw_comment,
+        raw_number=raw_number, burnin_number=burnin_number,
+        task_counter=task_counter, save_checkpoint=save_checkpoint,
+        weight_policy=weight_policy, n_out=n_out,
+    )
 
     # Recompute weights and state
     w, ess = weights(
@@ -814,17 +817,17 @@ def resume_from_checkpoint(
     saved_production = int(np.sum(block_ens == 1))
     n_extra = max(0, n_eval - saved_production)
     if dft_budget is not None:
-        n_extra = min(n_extra, max(0, dft_budget - task_counter))
+        n_extra = min(n_extra, max(0, dft_budget - state.task_counter))
     if n_extra:
         reporter.info(f"Adding {n_extra} missing production samples ({saved_production}/{n_eval})")
         u_extra, model_extra, log_q_extra, _ = sample(phi, temperature, n_extra, rng=rng)
-        evaluate_batch(u_extra.reshape(-1, nat, 3), block=1, energy_model=model_extra, log_q=log_q_extra)
+        _evaluate_batch(state, u_extra.reshape(-1, nat, 3), block=1, energy_model=model_extra, log_q=log_q_extra)
         w, ess = weights(_production(dataset), temperature, weight_policy, tau, energy0)
         residual = _force_residual(_production(dataset), phi)
 
     while (_needs_refinement(ess, len(w), ess_threshold, residual, force_threshold)
            and adaptive_blocks < max_blocks):
-        if dft_budget is not None and task_counter + n_eval > dft_budget:
+        if dft_budget is not None and state.task_counter + n_eval > dft_budget:
             reporter.warn(f"DFT budget ({dft_budget}) reached, stopping")
             break
         reporter.block_start("Adaptive refinement (resumed)", 
@@ -832,68 +835,14 @@ def resume_from_checkpoint(
         u_all, f_all = _flatten(dataset)
         phi, fc = fit(cryst, u_all.reshape(-1, nat, 3), f_all.reshape(-1, nat, 3), cutoff=cutoff)
         u_extra, model_extra, log_q_extra, _ = sample(phi, temperature, n_eval, rng=rng)
-        evaluate_batch(u_extra.reshape(-1, nat, 3), block=block, energy_model=model_extra, log_q=log_q_extra)
+        _evaluate_batch(state, u_extra.reshape(-1, nat, 3), block=block, energy_model=model_extra, log_q=log_q_extra)
         w, ess = weights(_production(dataset), temperature, weight_policy, tau, energy0)
         residual = _force_residual(_production(dataset), phi)
         reporter.info(f"After block {block}: ESS={ess:.2f}/{len(w)}, residual={residual:.3f}")
         adaptive_blocks += 1
         block += 1
 
-    # Stage 5: systematic resampling
-    reporter.stage_start("Ensemble selection", f"policy={weight_policy}")
-    multiplicities = systematic_resample(w, len(w) if n_out is None else n_out, rng=rng)
-    reporter.info(f"Selected {multiplicities.sum()} configurations from {len(w)} candidates")
-
-    production = _production(dataset)
-    u_ens = np.concatenate([record["u"] for record in production])
-    f_ens = np.concatenate([record["f"] for record in production])
-    e_ens = np.concatenate([record["energy"] for record in production])
-    block_ens = np.concatenate([np.full(len(record["u"]), record["block"]) for record in production])
-    task_ids_ens = np.concatenate([record.get("task_ids", np.arange(len(record["u"]))) for record in production])
-    selected = np.repeat(np.arange(len(u_ens)), multiplicities)
-
-    # Save reweighted DFSET (with multiplicities) - main output
-    output_path.write_text("")
-    for number, index in enumerate(selected):
-        write_dfset(
-            output,
-            (
-                number,
-                int(task_ids_ens[index]),
-                u_ens[index].reshape(nat, 3),
-                f_ens[index].reshape(nat, 3),
-                (e_ens[index] - energy0) / nat,
-            ),
-            comment=raw_comment,
-        )
-    reporter.info(f"Reweighted DFSET saved: {output} ({len(selected)} entries)")
-    reporter.info(f"Raw DFSET saved incrementally: {raw_output} ({len(u_ens)} unique entries)")
-    reporter.info(f"Burn-in DFSET saved incrementally: {burnin_output} ({burnin_number} entries)")
-
-    # Save model checkpoint for resuming calculations
-    save_checkpoint()
-    reporter.info(f"Model checkpoint saved: {checkpoint_output}")
-
-    reporter.done(
-        f"Total DFT evaluations: {task_counter}, "
-        f"output: {output}, "
-        f"final ESS={ess:.2f}, force residual={residual:.3f} (resumed)"
-    )
-
-    return {
-        "phi": phi,
-        "force_constants": fc,
-        "dataset": dataset,
-        "weights": w,
-        "ess": ess,
-        "force_residual": residual,
-        "multiplicities": multiplicities,
-        "energy0": energy0,
-        "evaluations": task_counter,
-        "output": str(output),
-        "raw_output": str(raw_output),
-        "burnin_output": str(burnin_output),
-        "checkpoint_output": str(checkpoint_output),
-        "resumed": True,
-    }
+    # Stage 5: systematic resampling and output
+    return _finalize(state, phi, fc, w, ess, residual,
+                     comment=raw_comment, resumed=True)
 
