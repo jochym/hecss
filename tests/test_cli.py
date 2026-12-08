@@ -1,6 +1,9 @@
 """Smoke tests for the console entry points."""
 
 import shlex
+import subprocess
+import sys
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -457,3 +460,22 @@ def test_canonical_defaults_weight_policy_and_tau_on_fresh_run(monkeypatch, tmp_
     assert result.exit_code == 0, result.output
     assert captured["weight_policy"] == "canonical"
     assert captured["tau"] == 1.0
+
+
+def test_cli_import_does_not_require_the_kim_runtime():
+    """Even a fresh interpreter can import the CLI without kimpy installed."""
+    root = Path(__file__).resolve().parents[1]
+    code = (
+        "import sys\n"
+        "class BlockKim:\n"
+        "    def find_spec(self, fullname, path=None, target=None):\n"
+        "        if fullname == 'ase.calculators.kim' or fullname.startswith('kimpy'):\n"
+        "            raise ImportError('KIM runtime deliberately blocked')\n"
+        "sys.meta_path.insert(0, BlockKim())\n"
+        "import hecss.cli\n"
+        "print('imported')\n"
+    )
+    result = subprocess.run([sys.executable, "-c", code], cwd=root,
+                            capture_output=True, text=True, check=False)
+    assert result.returncode == 0, result.stderr
+    assert "imported" in result.stdout

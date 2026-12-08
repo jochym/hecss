@@ -13,7 +13,6 @@ from pathlib import Path
 import ase
 import click
 from ase import units as un
-from ase.calculators.kim import KIM
 from ase.calculators.tersoff import Tersoff
 from ase.calculators.vasp import Vasp
 from numpy import array, loadtxt, savetxt, sqrt
@@ -524,6 +523,10 @@ def hecss_canonical(fname, workdir, temp, calc, dfset, cutoff, n_train, nsamples
             return
         calculator = lambda: Tersoff.from_lammps(tersoff_file)
     elif calc == 'KIM':
+        # KIM is an optional ASE backend backed by kimpy, which is not a HECSS
+        # dependency.  Import it only when the user actually selects it.
+        from ase.calculators.kim import KIM
+
         if not kim_model:
             print('Error: --kim-model is required for KIM calculator.')
             return
