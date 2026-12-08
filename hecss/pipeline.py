@@ -46,6 +46,18 @@ def _needs_refinement(ess, count, ess_threshold, residual, force_threshold):
     return ess < ess_threshold * count or residual > force_threshold
 
 
+def _validate_counts(n_eval, n_train, n_out):
+    """Reject unusable sample counts before any calculator is invoked."""
+    if not isinstance(n_eval, (int, np.integer)) or n_eval < 1:
+        raise ValueError(f"n_eval must be a positive integer, got {n_eval!r}")
+    if not isinstance(n_train, (int, np.integer)) or n_train < 0:
+        raise ValueError(f"n_train must be a non-negative integer, got {n_train!r}")
+    if n_out is not None and (
+            not isinstance(n_out, (int, np.integer)) or n_out < 0):
+        raise ValueError(
+            f"n_out must be a non-negative integer or None, got {n_out!r}")
+
+
 def _validate_resume_structure(cryst, nat, data):
     """Fail before any DFT work if ``cryst`` is not the checkpoint structure."""
     if cryst is None:
@@ -245,6 +257,9 @@ def run(
         raise ValueError(f"temperature must be finite and positive, got {temperature}")
     if energy0 is not None and not np.isfinite(energy0):
         raise ValueError(f"energy0 must be finite, got {energy0}")
+    _validate_counts(n_eval, n_train, n_out)
+    n_eval, n_train = int(n_eval), int(n_train)
+    n_out = None if n_out is None else int(n_out)
     max_blocks = 0 if max_blocks is None else max_blocks
     # task_counter reserves one slot for the E0 reference, computed or provided.
     required = 1 + 1 + n_train + n_eval
@@ -639,6 +654,9 @@ def resume_from_checkpoint(
     if n_out is None and "n_out" in data.files:
         saved_n_out = int(data["n_out"])
         n_out = None if saved_n_out < 0 else saved_n_out
+    _validate_counts(n_eval, n_train, n_out)
+    n_eval, n_train = int(n_eval), int(n_train)
+    n_out = None if n_out is None else int(n_out)
     ess_threshold = float(data["ess_threshold"]) if ess_threshold is None else ess_threshold
     force_threshold = float(data["force_threshold"]) if force_threshold is None else force_threshold
     max_blocks = int(data["max_blocks"]) if max_blocks is None else max_blocks

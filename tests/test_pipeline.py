@@ -538,6 +538,44 @@ def test_run_rejects_non_finite_energy0(tmp_path):
                 output=str(tmp_path / 'E0.dat'), verbose=False)
 
 
+def test_run_rejects_bad_counts_before_any_calculator_call(tmp_path):
+    from ase.build import bulk
+    from ase.calculators.calculator import all_changes
+    from ase.calculators.emt import EMT
+
+    class CountingEMT(EMT):
+        calls = 0
+
+        def calculate(self, atoms=None, properties=None,
+                      system_changes=all_changes):
+            type(self).calls += 1
+            return super().calculate(atoms, properties, system_changes)
+
+    cryst = bulk('Cu', 'fcc', a=3.6, cubic=True)
+    bad = [
+        ({'n_eval': 0}, "n_eval must be a positive integer"),
+        ({'n_eval': -1}, "n_eval must be a positive integer"),
+        ({'n_train': -1}, "n_train must be a non-negative integer"),
+        ({'n_out': -1}, "n_out must be a non-negative integer"),
+    ]
+    for kwargs, message in bad:
+        CountingEMT.calls = 0
+        with pytest.raises(ValueError, match=message):
+            run(cryst, CountingEMT, 300.0, output=str(tmp_path / 'BAD.dat'),
+                verbose=False, **kwargs)
+        assert CountingEMT.calls == 0
+
+
+def test_resume_rejects_non_positive_n_eval(resume_case, tmp_path):
+    from hecss.pipeline import resume_from_checkpoint
+
+    cryst, calculator, _, checkpoint, _ = resume_case
+    with pytest.raises(ValueError, match="n_eval must be a positive integer"):
+        resume_from_checkpoint(checkpoint, calculator, cryst=cryst, n_eval=0,
+                               max_blocks=0, output=str(tmp_path / 'N0.dat'),
+                               verbose=False)
+
+
 def test_resume_rejects_non_finite_energy0(resume_case, tmp_path):
     from hecss.pipeline import resume_from_checkpoint
 
