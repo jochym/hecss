@@ -1,7 +1,7 @@
 ```text
 $ hecss_sampler -V
 
-HECSS, version 0.7.0
+HECSS, version 0.8.0
 High Efficiency Configuration Space Sampler
 (C) 2021-2024 by Paweł T. Jochym
     License: GPL v3 or later

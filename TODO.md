@@ -3,6 +3,30 @@
 This file is the single maintained todo list for the project. Update it as
 work is done. Items marked "on request" are deliberately deferred.
 
+## Completed in 0.8 (canonical sampler release preparation)
+
+- [x] Reject harmonic fits with no force constants and warn when a fit does not
+      reproduce its own forces; report clipped unstable modes instead of
+      misleading FC diagnostics.
+- [x] Persist and restore the RNG state in checkpoints, so a fixed-seed resume
+      continues the proposal stream instead of replaying evaluated batches.
+- [x] Make `--max-blocks` count additional adaptive blocks on resume; stop
+      `-N` overriding the checkpoint batch size; accept `energy0` on resume.
+- [x] Version bumped past the published 0.7.0 and README rewritten for the
+      canonical sampler and `hecss[ifc]`.
+- [x] Pre-beta audit fixes: ALM first-appearance species order for shell
+      cutoffs, integer cutoff on resume, hard `dft_budget` validation,
+      finite-mode covariance references, `n_out` persistence and the
+      checkpoint-directory default output path.
+- [x] Protect completed DFT results on failure: write each successful raw
+      sample immediately, save checkpoints atomically after each successful
+      production/adaptive result and resume missing production samples; report
+      the failed task IDs.
+- [x] Quarantine burn-in samples: bootstrap/training configurations (block 0)
+      go to `DFSET_burnin.dat`, stay in the fit dataset only, and are excluded
+      from weighting, resampling and `DFSET.dat`/`DFSET_raw.dat`, so the energy
+      histogram and its Gaussian fit describe canonical samples only.
+
 ## 0.7 — API cleanup
 
 - [x] Merge the two `plot_virial_stat` implementations. `hecss.monitor` plots
@@ -16,11 +40,18 @@ work is done. Items marked "on request" are deliberately deferred.
 
 ## On request (deferred)
 
+- [ ] Make the bootstrap/training phase resumable. A failure there preserves
+      completed `DFSET_raw.dat` entries but has no resumable checkpoint, so a
+      rerun may duplicate those few samples.
 - [ ] Read the Docs support: `.readthedocs.yaml`, `mkdocs.configuration`, a
       version selector and tag triggers in `deploy.yaml`.
 
 ## Infrastructure (open)
 
+- [ ] Add an sshfs transfer mode to `example/scripts/hecss-vasp-remote` if
+      mounted shared storage is preferred over copying; the rsync/scp staging
+      path with a prepared remote command is covered by
+      `tests/test_vasp_remote.py`.
 - [ ] The GitHub `asap` job passes only by skipping: the PyPI `asap3` there has
       no OpenKIM models. Decide whether to add a conda/OpenKIM setup step for
       real integration coverage; local `uv` runs do exercise these tests.
@@ -40,11 +71,11 @@ work is done. Items marked "on request" are deliberately deferred.
 
 - [x] Keep the `v0.6.0` tag at `ec2d520`, before the review fixes. Retagging is
       a release action for a later decision.
-- [x] Keep docs deployment on `devel` only; no auto-publishing from branches
-      or tags.
+- [x] Publish stable docs from `master` at the site root and development docs
+      from `devel` under `/devel/`; no other branch or tag publishes docs.
 - [x] Keep the current ASAP CI skip behaviour.
-- [x] Python metadata aligned: `requires-python = ">=3.9"` and classifiers
-      3.9-3.12 (CI runs 3.11).
+- [x] Python metadata aligned: `requires-python = ">=3.11"` and classifiers
+      3.11-3.13 (CI runs 3.11).
 
 ## Completed in 0.6
 
@@ -132,8 +163,9 @@ work is done. Items marked "on request" are deliberately deferred.
       `v0.7.0`, GitHub release notes, regenerated CLI transcripts and uploads
       to Test PyPI and PyPI via the manual `release.yaml` workflow with
       `target=test` and `target=production` after explicit approval.
-- [ ] Before each release tag: regenerate the CLI tutorial transcripts with
-      `python docs/gen_cli_examples.py` so version and option help stay current.
+- [ ] Before each release tag: regenerate all CLI tutorial transcripts
+      (including `hecss_canonical`) with `python docs/gen_cli_examples.py`
+      so version and option help stay current.
 
 ## Standing decisions
 

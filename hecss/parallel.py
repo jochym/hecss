@@ -55,6 +55,12 @@ async def _arun(self: Vasp, command=None, out=None, directory=None):
             )
 
     stdout, stderr = await proc.communicate()
+    if out is not None:
+        if stdout:
+            out.write(stdout.decode(errors='replace'))
+        if stderr:
+            out.write(stderr.decode(errors='replace'))
+        out.flush()
 
     # DEBUG
     # print(f'[{command!r} exited with {proc.returncode}]')
@@ -102,8 +108,7 @@ async def __calculate_aio(self: Vasp,
     
     if errorcode:
         raise calculator.CalculationFailed(
-            '{} in {} returned an error: {:d}'.format(
-                self.name, self.directory, errorcode))
+            f'{self.name} in {self.directory} returned an error: {errorcode:d}')
     
     # Read results from calculation
     self.update_atoms(atoms)

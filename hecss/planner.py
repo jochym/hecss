@@ -14,9 +14,9 @@ flatten = itertools.chain.from_iterable
 def plan_T_scan(Tlo, Thi, nat, N=1, plot_dist=True):
     """Plan a geometric ladder of temperatures from `Tlo` to `Thi`.
 
-    Returns rows of `(temperature, width, relative number of samples)` for a
-    system of `nat` atoms; `N` scales the sample counts and `plot_dist` draws
-    the corresponding distributions.
+    Returns rows of `(temperature, width, sample weight)`. With the default
+    `N=1` the third column is relative; for `N>1` it contains absolute sample
+    counts scaled to `N`. `plot_dist` draws the corresponding distributions.
     """
     l = Tlo
     # 1/sqrt(2) adjusts for the shape of the distribution 
@@ -40,7 +40,7 @@ def plan_T_scan(Tlo, Thi, nat, N=1, plot_dist=True):
     if N > 1 :
         ns = N/r[-1][-1]
         frm = "N=%.0f"
-        r = [[l, s, int(round(ns*sf))] for l, s, sf in r]
+        r = [[l, s, round(ns*sf)] for l, s, sf in r]
     frm = frm + " T=%.0fK"
     if plot_dist:
         f = stats.norm.pdf

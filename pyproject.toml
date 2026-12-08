@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hecss"
-version = "0.7.0"
+version = "0.8.0"
 description = "High Efficiency Configuration Space Sampler"
 readme = "README.md"
 authors = [
@@ -16,10 +16,9 @@ classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",
     "Natural Language :: English",
-    "Programming Language :: Python :: 3.9",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
 ]
 dependencies = [
@@ -33,12 +32,13 @@ dependencies = [
     "matplotlib",
     "ipython",
 ]
-requires-python = ">=3.9"
+requires-python = ">=3.11"
 
 [project.optional-dependencies]
-test = ["pytest>=7", "asap3"]
-docs = ["mkdocs-material>=9", "mkdocstrings[python]>=0.24"]
-dev = ["pytest>=7", "asap3", "build", "twine", "mkdocs-material>=9", "mkdocstrings[python]>=0.24"]
+ifc = ["alamode-python==2.0.2"]
+test = ["pytest>=7", "asap3", "alamode-python==2.0.2"]
+docs = ["mkdocs-material>=9", "mkdocstrings[python]>=0.24", "alamode-python==2.0.2"]
+dev = ["pytest>=7", "asap3", "build", "twine", "mkdocs-material>=9", "mkdocstrings[python]>=0.24", "alamode-python==2.0.2", "ruff"]
 
 [project.urls]
 Repository = "https://github.com/jochym/hecss/"
@@ -50,6 +50,7 @@ plot_stats = "hecss.cli:plot_stats"
 plot_bands = "hecss.cli:plot_bands"
 calculate_xscale = "hecss.cli:calculate_xscale"
 reshape_sample = "hecss.cli:reshape_sample"
+hecss_canonical = "hecss.cli:hecss_canonical"
 
 [tool.setuptools.packages.find]
 include = ["hecss"]
@@ -63,5 +64,7 @@ markers = [
     "asap: requires ASAP3 and OpenKIM models",
     "vasp: requires a VASP executable in the dedicated environment",
 ]
-addopts = "-m 'not asap and not vasp'"
+# Integration markers are deselected by default; run them explicitly with
+# `-m asap` or `-m vasp` in a suitable environment.
+addopts = "-m 'not asap and not vasp' --strict-markers"
 

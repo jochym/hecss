@@ -55,7 +55,7 @@ cryst = calc.atoms.repeat(1)
 # The details will change here from case to case
 # We are using run-vasp from the current directory!
 calc.set(directory=f'{calc_dir.name}/sc')
-calc.set(command=f'{os.getcwd()}/run-calc.sh "vasp_test"')
+calc.set(command=f'{os.getcwd()}/run-calc "vasp_test"')
 calc.set(nsw=0)
 cryst.calc = calc
 ```
@@ -124,3 +124,46 @@ for T in T_list:
 ![](../figures/05_vasp_workflow-3.png)
 
 ![](../figures/05_vasp_workflow-4.png)
+
+## Running VASP on a remote host
+
+When VASP runs on a submission host, use `example/scripts/hecss-vasp-remote`
+as the ASE `Vasp` command. The host already has a script that runs VASP in the
+directory from which it is called; the wrapper:
+
+1. creates a unique staging directory on the host;
+2. syncs INCAR, POSCAR, KPOINTS, POTCAR and optional restart files there;
+3. executes `HECSS_VASP_REMOTE_RUN` in that directory over ssh;
+4. syncs the results back and removes the remote directory on success.
+
+Set `HECSS_VASP_REMOTE_HOST` (ssh alias), `HECSS_VASP_REMOTE_BASE` (existing
+staging directory) and `HECSS_VASP_REMOTE_RUN` (the full host command line; `{job_name}` is replaced
+by the task directory name, useful with `-J`; add `-- -W` to block on
+submission if your script forwards sbatch options). For
+the canonical sampler also set `HECSS_VASP_REMOTE_POTCAR`
+and `HECSS_VASP_REMOTE_INPUT_DIR` containing KPOINTS, since every DFT task
+gets a fresh directory. Transfers use rsync by default; set
+`HECSS_VASP_REMOTE_TRANSFER=scp` on a host without rsync. See
+`example/scripts/README.md` for the full variable list and a worked example.
+
+```bash
+export HECSS_VASP_REMOTE_HOST=cluster
+export HECSS_VASP_REMOTE_BASE=/scratch/me/hecss
+export HECSS_VASP_REMOTE_RUN="/usr/local/bin/run-vasp6 -J {job_name} -q blade2,blade1 -N 1 -p 64"
+export HECSS_VASP_REMOTE_POTCAR=$PWD/POTCAR
+export HECSS_VASP_REMOTE_INPUT_DIR=$PWD/vasp-inputs  # contains KPOINTS
+
+hecss_canonical sc/CONTCAR -T 300 -C VASP \
+  -c "$PWD/example/scripts/hecss-vasp-remote" -N 2 --n-train 1 -s 1
+```
+
+The integration tests in `tests/test_vasp_remote.py` exercise a single
+single-point calculation and a small canonical run through this path:
+
+```bash
+HECSS_VASP_REMOTE_HOST=cluster HECSS_VASP_REMOTE_BASE=/scratch/me/hecss \
+HECSS_VASP_REMOTE_RUN=/scratch/me/bin/run-vasp \
+  pytest -m vasp -k remote
+```
+
+They are skipped unless the host, base and run variables are set.

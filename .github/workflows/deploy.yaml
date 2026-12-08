@@ -2,11 +2,22 @@ name: Documentation
 
 on:
   push:
-    branches: [devel]
+    branches: [master, devel]
   workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  # master and devel both push to gh-pages; serialize them so overlapping
+  # runs cannot race on the same commit. Never cancel a deployment midway.
+  group: documentation-deploy
+  cancel-in-progress: false
 
 jobs:
   deploy:
+    # Manual dispatch from any other branch must not publish documentation.
+    if: github.ref == 'refs/heads/master' || github.ref == 'refs/heads/devel'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -16,8 +27,28 @@ jobs:
       - uses: astral-sh/setup-uv@v5
       - run: uv venv
       - run: uv pip install -e '.[docs]'
-      - run: uv run --no-project mkdocs build --strict
-      - uses: peaceiris/actions-gh-pages@v4
+
+      - name: Build stable documentation
+        if: github.ref == 'refs/heads/master'
+        run: uv run --no-project mkdocs build --strict
+
+      - name: Deploy stable documentation to site root
+        if: github.ref == 'refs/heads/master'
+        uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./site
+          keep_files: true
+
+      - name: Build development documentation
+        if: github.ref == 'refs/heads/devel'
+        run: uv run --no-project mkdocs build --strict -f mkdocs-devel.yml -d site-devel
+
+      - name: Deploy development documentation to /devel/
+        if: github.ref == 'refs/heads/devel'
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./site-devel
+          destination_dir: devel
+          keep_files: true

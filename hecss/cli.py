@@ -1,8 +1,16 @@
 """The command line interface for the HECSS sampler"""
 
 
-__all__ = ['hecss_sampler', 'plot_stats', 'plot_bands', 'calculate_xscale',
-           'reshape_sample', 'dfset_writer', 'xsl_writer']
+__all__ = [
+    'calculate_xscale',
+    'dfset_writer',
+    'hecss_canonical',
+    'hecss_sampler',
+    'plot_bands',
+    'plot_stats',
+    'reshape_sample',
+    'xsl_writer',
+]
 
 import ast
 import math
@@ -13,7 +21,9 @@ from pathlib import Path
 import ase
 import click
 from ase import units as un
+from ase.calculators.tersoff import Tersoff
 from ase.calculators.vasp import Vasp
+from click.core import ParameterSource
 from numpy import array, loadtxt, savetxt, sqrt
 
 import hecss
@@ -92,6 +102,12 @@ def dfset_writer(s, sl, workdir='', dfset='', scale='', xsl=None):
 @click.help_option('-h', '--help')
 def hecss_sampler(fname, workdir, label, temp, width, ampl, scale, symprec, calc, setups, nodfset, dfset, nsamples, neta, command, nwork, pbar):
     '''
+    Run the **deprecated** HECSS amplitude-feedback sampler.
+
+    .. deprecated:: 0.7.0
+       Use ``hecss_canonical`` for the fit → generate → reweight pipeline.
+       This command is kept for comparison and will be removed in a future release.
+
     Run HECSS sampler on the structure in the provided file (FNAME).\b
     Read the docs at: https://jochym.github.io/hecss/
     
@@ -101,11 +117,19 @@ def hecss_sampler(fname, workdir, label, temp, width, ampl, scale, symprec, calc
             Usually this is a CONTCAR file for a supercell.
     '''
     
+    import warnings
+    warnings.warn(
+        "hecss_sampler is deprecated; use hecss_canonical for the "
+        "fit → generate → reweight pipeline.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
+
     if not math.isfinite(temp) or temp <= 0:
         print(f'Invalid temperature {temp}. Use a finite value above 0 K.')
         return
 
-    print(f'HECSS ({hecss.__version__})\n'
+    print(f'HECSS ({hecss.__version__}) [DEPRECATED]\n'
           f'Supercell:      {fname}\n'
           f'Temperature:    {temp}K\n'
           f'Work directory: {workdir}\n'
@@ -127,7 +151,7 @@ def hecss_sampler(fname, workdir, label, temp, width, ampl, scale, symprec, calc
             if setups=='guess':
                 setups = {}
                 with open(src_path.parent / Path("POTCAR"), "r") as pf:
-                    for l in pf.readlines():
+                    for l in pf:
                         if "TITEL" in l:
                             l = l.strip().split()[3].split("_")
                             el = l[0]
@@ -193,7 +217,7 @@ def hecss_sampler(fname, workdir, label, temp, width, ampl, scale, symprec, calc
                 print(f'Width scale from {workdir/"w_est/w_est.dat"} data: {y.mean():.3g}+/-{y.std():.3g}')
             return
         print('Estimating width scale.')
-        eta, sigma, xscale = sampler.estimate_width_scale(neta, Tmin=temp/2, Tmax=temp, pbar=sampler._pbar, nwork=nwork)
+        eta, sigma, _ = sampler.estimate_width_scale(neta, Tmin=temp/2, Tmax=temp, pbar=sampler._pbar, nwork=nwork)
         if nsamples < 2:
             print(f'Width scale from {neta} pts.: {eta:.3g}+/-{sigma:.3g}')
             print('Width scale estimation run (N<2). Not running sampling.')
@@ -261,9 +285,20 @@ def hecss_sampler(fname, workdir, label, temp, width, ampl, scale, symprec, calc
 @click.help_option('-h', '--help')
 def calculate_xscale(supercell, scale, output, skip):
     '''
-    Calculate initial values for amplitude correction coefficients 
-    from the scale file data for the specified supercell.
+    Calculate initial amplitude correction coefficients from legacy scale data.
+
+    .. deprecated:: 0.7.0
+       This command is specific to the deprecated amplitude-feedback sampler
+       and will be removed in a future release.
     '''
+    import warnings
+    warnings.warn(
+        "calculate_xscale is deprecated and specific to the legacy "
+        "amplitude-feedback sampler.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
+
     sc = ase.io.read(supercell)
     xsl = loadtxt(scale).reshape((-1, len(sc), 3))
     xsi = calc_init_xscale(sc, xsl, skip=skip if skip else None)
@@ -283,17 +318,21 @@ def calculate_xscale(supercell, scale, output, skip):
 @click.version_option(hecss.__version__, '-V', '--version', message=_version_message)
 def reshape_sample(dfset, t, nmul, prob, w, check, b, output, d):
     '''
-    Reshape the sample to the normal distribution centered around mean energy (temperature),
-    or around provided temperature T (Kelvin). The reshaping is done by adjusting weighting
-    of the samples by repeating the ones which should be up-weighted. 
-    The parameters are the variants of the weighting algorithm (see the docs).\b
+    Reshape samples using the deprecated energy-histogram weighting.
     
-    The procedure reads and produces a file with in the DFSET format.
-    For the 'check' function to work the parameter must point to the root directory 
-    of the calculated samples. The checked directories will be in the form: '{root}/nnnn'.  
-
-    In check mode the raw file is *not* reshaped, just filtered.
+    .. deprecated:: 0.7.0
+       This command uses the legacy energy-histogram reweighting.
+       The new pipeline uses importance weights from the fit → generate → reweight
+       algorithm. This command will be removed in a future release.
     '''
+    import warnings
+    warnings.warn(
+        "reshape_sample uses the deprecated energy-histogram reweighting. "
+        "Use hecss_canonical for the new fit → generate → reweight pipeline.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
+
     from hecss.util import load_dfset
     p = Path(dfset)
     smpl = load_dfset(p)
@@ -306,7 +345,7 @@ def reshape_sample(dfset, t, nmul, prob, w, check, b, output, d):
                      if Vasp(restart=True, directory=f'{check}/{i:04d}').converged}
         print(f"Number of converged calculations: {len(converged)}/{len(configs)}")
         dist = [s for s in smpl if s[1] in converged]
-        print(f"Rewriting the raw dfset (skipping reshape).")
+        print("Rewriting the raw dfset (skipping reshape).")
     else :
         if t < 0:
             t = 2*array([s[-1] for s in smpl]).mean()/3/un.kB 
@@ -395,6 +434,8 @@ def plot_bands( bands, output, x, sixel, width, height, label, nodecor):
 
     if output:
         plt.savefig(output)
+    if x:
+        plt.show()
     if sixel:
         try :
             import sixelplot
@@ -402,3 +443,162 @@ def plot_bands( bands, output, x, sixel, width, height, label, nodecor):
             print('SixEl graphics support not installed. Install sixelplot package.')
             return
         sixelplot.show()
+
+
+@click.command()
+@click.argument('fname', type=click.Path(exists=True))
+@click.option('-W', '--workdir', default='WORK', type=click.Path(), help='Work directory for calculator files.')
+@click.option('-T', '--temp', default=300.0, type=float, help='Target temperature in Kelvin.')
+@click.option('-C', '--calc', default='VASP',
+              type=click.Choice(['VASP', 'EMT', 'Tersoff', 'KIM']),
+              help='Calculator: VASP, EMT, Tersoff, or KIM (OpenKIM).')
+@click.option('-d', '--dfset', default='DFSET.dat', help='Output DFSET file name.')
+@click.option('--cutoff', default='2', help='Interaction cutoff: integer = coordination shells, float = Angstrom. Default: 2 (first two shells).')
+@click.option('--n-train', default=2, type=int,
+              help='Training samples in block 0; production samples are controlled by -N/--n-eval.')
+@click.option('-N', '--nsamples', '--n-eval', 'nsamples', default=None, type=int,
+              help='Target total production samples; on resume, adds missing samples up to this target.')
+@click.option('--n-out', '--ensemble-size', 'n_out', default=None, type=int,
+              help='Number of reweighted entries in DFSET.dat; does not change DFSET_raw.dat or DFSET_burnin.dat.')
+@click.option('-k', '--nwork', default=1, type=int, help='Number of parallel workers for DFT evaluations (default: 1).')
+@click.option('-s', '--seed', default=None, type=int, help='Random seed.')
+@click.option('--weight-policy', default=None,
+              type=click.Choice(['canonical', 'coverage', 'canonical-last']),
+              help='Ensemble weighting policy (default: canonical; resume keeps checkpoint).')
+@click.option('--tau', default=None, type=float,
+              help='Tempering factor for the coverage policy (default: 1.0; resume keeps checkpoint).')
+@click.option('--dft-budget', default=None, type=int, help='Maximum number of DFT evaluations.')
+@click.option('-A', '--max-ablocks', '--max-blocks', '--max-adaptive-blocks', 'max_blocks',
+              default=0, type=int,
+              help='Additional adaptive blocks only; default 0. Production top-up is controlled by -N.')
+@click.option('--ess-threshold', default=None, type=float, help='ESS stopping fraction (default: 0.5 / checkpoint).')
+@click.option('--force-threshold', default=None, type=float, help='Force-residual stopping threshold (default: 0.3 / checkpoint).')
+@click.option('-c', '--command', default='./run-calc', help='Command to run VASP.')
+@click.option('--tersoff-file', default='', type=click.Path(),
+              help='Path to Tersoff potential file (required for Tersoff calculator).')
+@click.option('--kim-model', default='', type=str,
+              help='OpenKIM model ID (required for KIM calculator).')
+@click.option('-q', '--quiet', is_flag=True, default=False,
+              help='Suppress progress output.')
+@click.option('--energy0', default=None, type=float,
+              help='Reference energy E0 (eV/cell); overrides E0 read from the complete `sc` calculation. If not provided, E0 is taken from `sc`.')
+@click.option('--recompute-e0', '-R', is_flag=True, default=False,
+              help='Recompute E0 (step 0) instead of using the converged energy from the complete `sc` calculation.')
+@click.option('--resume', default=None, type=click.Path(exists=True),
+              help='Resume from checkpoint file (.npz) to continue adaptive refinement.')
+@click.version_option(hecss.__version__, '-V', '--version', message=_version_message)
+@click.help_option('-h', '--help')
+def hecss_canonical(fname, workdir, temp, calc, dfset, cutoff, n_train, nsamples,
+                    n_out, seed, weight_policy, tau, dft_budget, max_blocks,
+                    ess_threshold, force_threshold, command,
+                    tersoff_file, kim_model, quiet, energy0, recompute_e0, resume, nwork):
+    """Run the fit → generate → reweight canonical sampler on FNAME.
+
+    DFSET_raw.dat holds production samples only and is append-only: completed
+    DFT batches are written immediately, and an existing file is never
+    truncated. Bootstrap and training samples go to DFSET_burnin.dat and are
+    used only to build the interaction model. Appending warns because reruns
+    can duplicate samples.
+    """
+    if not math.isfinite(temp) or temp <= 0:
+        print(f'Invalid temperature {temp}. Use a finite value above 0 K.')
+        return
+    from hecss.pipeline import run
+
+    cryst = ase.io.read(fname)
+    workdir = Path(workdir)
+    workdir.mkdir(parents=True, exist_ok=True)
+    src_path = Path(fname)
+    energy0_from_sc = None
+    if calc == 'VASP':
+        # Read the canonical supercell setup from the structure directory.
+        calculator = Vasp(label='hecss', directory=src_path.parent, restart=True)
+        cryst = ase.Atoms(calculator.atoms)
+        # E0 is taken from the complete `sc` calculation by default.
+        energy0_from_sc = calculator.get_potential_energy()
+        calculator.set(directory=workdir)
+        command = Path(command)
+        calculator.set(command=f'{shlex.quote(str(command.absolute()))} hecss')
+        calculator.set(nsw=0)
+    elif calc == 'EMT':
+        from ase.calculators.emt import EMT
+        calculator = EMT
+    elif calc == 'Tersoff':
+        if not tersoff_file:
+            print('Error: --tersoff-file is required for Tersoff calculator.')
+            return
+        if not Path(tersoff_file).exists():
+            print(f'Error: Tersoff potential file does not exist: {tersoff_file}')
+            return
+        calculator = lambda: Tersoff.from_lammps(tersoff_file)
+    elif calc == 'KIM':
+        # KIM is an optional ASE backend backed by kimpy, which is not a HECSS
+        # dependency.  Import it only when the user actually selects it.
+        from ase.calculators.kim import KIM
+
+        if not kim_model:
+            print('Error: --kim-model is required for KIM calculator.')
+            return
+        calculator = lambda: KIM(kim_model)
+    else:
+        print(f'The {calc} calculator is not supported.')
+        return
+
+    # Parse cutoff: int = coordination shells, float = Angstrom
+    try:
+        cutoff_val = int(cutoff)
+    except ValueError:
+        cutoff_val = float(cutoff)
+
+    # E0: explicit --energy0 wins; --recompute-e0 forces step 0; on --resume the checkpoint's
+    # energy0 is used; otherwise E0 read from `sc`.
+    if energy0 is not None:
+        energy0_effective = energy0
+    elif recompute_e0 or resume:
+        energy0_effective = None
+    else:
+        energy0_effective = energy0_from_sc
+
+    if resume:
+        from hecss.pipeline import resume_from_checkpoint
+        # With no explicit -d, keep the resume lineage of the checkpoint:
+        # resume_from_checkpoint derives the output path from its stem.
+        dfset_supplied = (
+            click.get_current_context().get_parameter_source('dfset')
+            == ParameterSource.COMMANDLINE
+        )
+        result = resume_from_checkpoint(
+            resume, calculator, cryst=cryst,
+            n_eval=nsamples,
+            n_out=n_out,
+            seed=seed,
+            weight_policy=weight_policy,
+            tau=tau,
+            dft_budget=dft_budget,
+            max_blocks=max_blocks,
+            ess_threshold=ess_threshold,
+            force_threshold=force_threshold,
+            directory=str(workdir),
+            output=str(workdir / dfset) if dfset_supplied else None,
+            verbose=not quiet,
+            energy0=energy0_effective,
+            nwork=nwork,
+        )
+    else:
+        result = run(
+            cryst, calculator, temp,
+            cutoff=cutoff_val, n_train=n_train,
+            n_eval=nsamples if nsamples is not None else 10, n_out=n_out,
+            seed=seed, weight_policy=weight_policy or 'canonical',
+            tau=1.0 if tau is None else tau, dft_budget=dft_budget,
+            max_blocks=0 if max_blocks is None else max_blocks,
+            ess_threshold=ess_threshold if ess_threshold is not None else 0.5,
+            force_threshold=force_threshold if force_threshold is not None else 0.3,
+            directory=str(workdir), output=str(workdir / dfset),
+            verbose=not quiet,
+            energy0=energy0_effective,
+            nwork=nwork,
+        )
+    print(f'Canonical run: ESS={result["ess"]:.2f}, '
+          f'force residual={result["force_residual"]:.3f}, '
+          f'DFT evaluations={result["evaluations"]}, output={result["output"]}')

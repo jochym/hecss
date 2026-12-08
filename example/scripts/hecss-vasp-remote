@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+"""Run one VASP calculation on a remote host from the current directory.
+
+The wrapper is used as the ASE ``Vasp`` command. It stages the input files in
+a unique directory on the submission host, calls a prepared remote command in
+that directory over ssh, syncs the results back and removes the remote
+directory on success. The remote command is responsible for running VASP and
+must block until it finishes.
+
+Environment variables:
+
+  HECSS_VASP_REMOTE_HOST       ssh alias of the submission host (required)
+  HECSS_VASP_REMOTE_BASE       staging directory on that host (required)
+  HECSS_VASP_REMOTE_RUN        full command line executed in the staged
+                               directory (required). The token {job_name}
+                               is replaced by the task directory name.
+  HECSS_VASP_REMOTE_TIMEOUT    ssh/copy timeout and limit for waiting on results
+  HECSS_VASP_REMOTE_POTCAR     local POTCAR copied into task directories
+  HECSS_VASP_REMOTE_INPUT_DIR  local directory of extra inputs, e.g. KPOINTS
+  HECSS_VASP_REMOTE_INPUTS     comma-separated input globs (default below)
+  HECSS_VASP_REMOTE_TRANSFER   rsync (default) or scp
+On failure the remote directory is kept and its path is printed; whatever was
+produced there is still synced back for diagnosis.
+"""
+
+import os
+import shlex
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+TIMEOUT = int(os.environ.get("HECSS_VASP_REMOTE_TIMEOUT", "3600"))
+HOST = os.environ.get("HECSS_VASP_REMOTE_HOST")
+BASE = os.environ.get("HECSS_VASP_REMOTE_BASE")
+RUN = os.environ.get("HECSS_VASP_REMOTE_RUN")
+EXTRA_INPUTS = os.environ.get("HECSS_VASP_REMOTE_INPUT_DIR")
+TRANSFER = os.environ.get("HECSS_VASP_REMOTE_TRANSFER", "rsync")
+INPUTS = [p.strip() for p in os.environ.get(
+    "HECSS_VASP_REMOTE_INPUTS", "INCAR,POSCAR,KPOINTS,POTCAR,WAVECAR,CHGCAR"
+).split(",") if p.strip()]
+
+SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10"]
+SCP = ["scp", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10"]
+RSYNC = ["rsync", "-a", "-e", shlex.join(SSH)]
+
+
+def fail(message):
+    print(f"hecss-vasp-remote: {message}", file=sys.stderr)
+    raise SystemExit(1)
+
+
+def local(args):
+    return subprocess.run(args, check=True, timeout=TIMEOUT,
+                          capture_output=True, text=True)
+
+
+def remote(command):
+    return local(SSH + [HOST, command])
+
+
+def remote_complete(path):
+    """True when the remote file exists and its XML is closed."""
+    quoted = shlex.quote(str(path))
+    check = subprocess.run(
+        SSH + [HOST, f"test -f {quoted} && tail -c 4096 {quoted} "
+                     "| grep -q '</modeling>'"],
+        timeout=TIMEOUT, capture_output=True,
+    )
+    return check.returncode == 0
+
+
+def upload(source, destination):
+    target = f"{HOST}:{destination}"
+    if TRANSFER == "rsync":
+        local(RSYNC + [str(source), target])
+    else:
+        local(SCP + [str(source), target])
+
+
+def download(remote_dir, workdir):
+    if TRANSFER == "rsync":
+        local(RSYNC + [f"{HOST}:{shlex.quote(str(remote_dir))}/", f"{workdir}/"])
+    else:
+        local(SCP + ["-r", f"{HOST}:{shlex.quote(str(remote_dir))}/.",
+                     f"{workdir}/"])
+
+
+def add_extra_inputs(workdir, source):
+    """Copy files from ``source`` into the task directory before upload.
+
+    A file that already exists was written by ASE for this displacement
+    (notably POSCAR); overwriting it would run the wrong structure.
+    """
+    if not source:
+        return []
+    directory = Path(source)
+    if not directory.is_dir():
+        fail(f"extra input directory not found: {directory}")
+    copied = []
+    for path in sorted(directory.iterdir()):
+        if not path.is_file():
+            continue
+        if (workdir / path.name).exists():
+            fail(f"extra input {path.name} would overwrite an ASE-generated file "
+                 f"in {workdir}")
+        shutil.copyfile(path, workdir / path.name)
+        copied.append(path.name)
+    return copied
+
+
+def execute_command(remote_dir, run, job_name):
+    """Run the prepared command in the staged directory.
+
+    Only ``{job_name}`` is substituted; the rest of the command is verbatim.
+    """
+    command = run.replace("{job_name}", shlex.quote(job_name))
+    return f"cd {shlex.quote(str(remote_dir))} && {command}"
+
+
+def main():
+    if not HOST or not BASE or not RUN:
+        fail("set HECSS_VASP_REMOTE_HOST, _BASE and _RUN")
+    if TRANSFER not in ("scp", "rsync"):
+        fail("HECSS_VASP_REMOTE_TRANSFER must be rsync or scp")
+    if shutil.which("ssh") is None or shutil.which(TRANSFER) is None:
+        fail(f"ssh and {TRANSFER} are required")
+
+    workdir = Path.cwd().resolve()
+    add_extra_inputs(workdir, EXTRA_INPUTS)
+    potcar = os.environ.get("HECSS_VASP_REMOTE_POTCAR")
+    if potcar and not (workdir / "POTCAR").exists():
+        shutil.copyfile(potcar, workdir / "POTCAR")
+
+    job_name = "".join(c if c.isalnum() or c in "-_" else "_"
+                       for c in workdir.name)
+    started = time.monotonic()
+    remote_dir = None
+    succeeded = False
+    try:
+        remote_dir = remote(
+            f"mktemp -d -p {shlex.quote(BASE)} hecss-{job_name}-XXXXXXXX"
+        ).stdout.strip()
+        if not remote_dir:
+            fail("could not create a remote staging directory")
+
+        uploaded = []
+        for pattern in INPUTS:
+            for path in sorted(workdir.glob(pattern)):
+                upload(path, shlex.quote(str(Path(remote_dir) / path.name)))
+                uploaded.append(path.name)
+        if "INCAR" not in uploaded or "POSCAR" not in uploaded:
+            fail("INCAR and POSCAR must exist in the task directory")
+
+        remote(execute_command(Path(remote_dir), RUN, job_name))
+        deadline = time.monotonic() + TIMEOUT
+        while not remote_complete(Path(remote_dir) / "vasprun.xml"):
+            if time.monotonic() >= deadline:
+                raise TimeoutError(
+                    f"complete vasprun.xml did not appear in {remote_dir} "
+                    f"within {TIMEOUT}s"
+                )
+            time.sleep(5)
+        succeeded = True
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired,
+            TimeoutError) as exc:
+        print(f"hecss-vasp-remote: remote step failed: {exc}", file=sys.stderr)
+        stderr = getattr(exc, "stderr", None)
+        if stderr:
+            print(stderr, file=sys.stderr)
+    finally:
+        if remote_dir is not None:
+            try:
+                download(remote_dir, workdir)
+            except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+                # Keep the remote copy: it may be the only complete one.
+                succeeded = False
+                print(f"hecss-vasp-remote: result copy failed: {exc}", file=sys.stderr)
+        if succeeded and remote_dir is not None:
+            try:
+                remote(f"rm -rf {shlex.quote(str(remote_dir))}")
+            except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+                print(f"hecss-vasp-remote: cleanup failed for {remote_dir}",
+                      file=sys.stderr)
+        elif remote_dir is not None:
+            print(f"hecss-vasp-remote: kept remote directory {remote_dir}",
+                  file=sys.stderr)
+
+    if not succeeded or not (workdir / "vasprun.xml").exists():
+        fail(f"no vasprun.xml in {workdir}; check the copied logs")
+    print(f"hecss-vasp-remote: {workdir.name} finished in "
+          f"{time.monotonic() - started:.1f}s")
+
+
+if __name__ == "__main__":
+    main()

@@ -39,3 +39,42 @@ pip install hecss
 See the [LAMMPS tutorial](tutorials/lammps.md) for a worked example and the
 [CLI tutorial](tutorials/cli.md) for command line usage. The
 [API reference](api/core.md) documents the public functions and classes.
+
+## Canonical sampler (recommended)
+
+The new **fit → generate → reweight** canonical sampler
+(`hecss.pipeline`, CLI `hecss_canonical`) replaces the legacy
+amplitude-feedback `HECSS` (deprecated):
+
+```python
+import ase.io
+from hecss.pipeline import run
+
+cryst = ase.io.read("sc/CONTCAR")          # converged supercell (>= 2x2x2)
+calculator = ...                           # ASE calculator or factory callable
+result = run(
+    cryst, calculator, temperature=300.0,
+    cutoff=3, n_train=2, n_eval=10, seed=666, nwork=1,
+    output="DFSET.dat",                    # + DFSET_raw.dat + DFSET_burnin.dat + DFSET.npz
+)
+# result: ess, force_residual, weights, dataset, evaluations, checkpoint_output, ...
+```
+
+```bash
+hecss_canonical sc/CONTCAR -T 300 -W WORK -N 10 --cutoff 3 -C VASP -c ./run-calc -s 666
+hecss_canonical sc/CONTCAR -W WORK -C VASP -c ./run-calc --resume WORK/DFSET.npz
+```
+
+`sc/CONTCAR` and `./run-calc` are paths in your own project (see the
+[CLI tutorial](tutorials/cli.md)); the example structures live under
+`example/` in a source checkout and are not shipped in the wheel.
+
+Exact canonical `p(u) ∝ exp(-U_DFT/k_BT)` via harmonic Φ fit (ALM),
+exact normal-mode Gaussian proposal, rigorous importance reweighting
+(`canonical`/`coverage`/`canonical-last`), ESS + force-residual
+adaptive refinement, systematic resampling, `nwork` parallel DFT with
+parallel-safe calculator cloning, `.npz` checkpoint + `resume_from_checkpoint`.
+Reproducible with fixed `-s`. See
+[Background: canonical sampler](background.md#canonical-configuration-sampler-fit-generate-reweight),
+[CLI](tutorials/cli.md#canonical-configuration-sampler-hecss_canonical),
+[hecss.pipeline](api/pipeline.md). Legacy `hecss_sampler` still available.

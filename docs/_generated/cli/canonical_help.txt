@@ -1,0 +1,65 @@
+```text
+$ hecss_canonical --help
+
+Usage: hecss-canonical [OPTIONS] FNAME
+
+  Run the fit → generate → reweight canonical sampler on FNAME.
+
+  DFSET_raw.dat holds production samples only and is append-only: completed DFT
+  batches are written immediately, and an existing file is never truncated.
+  Bootstrap and training samples go to DFSET_burnin.dat and are used only to
+  build the interaction model. Appending warns because reruns can duplicate
+  samples.
+
+Options:
+  -W, --workdir PATH              Work directory for calculator files.
+  -T, --temp FLOAT                Target temperature in Kelvin.
+  -C, --calc [VASP|EMT|Tersoff|KIM]
+                                  Calculator: VASP, EMT, Tersoff, or KIM
+                                  (OpenKIM).
+  -d, --dfset TEXT                Output DFSET file name.
+  --cutoff TEXT                   Interaction cutoff: integer = coordination
+                                  shells, float = Angstrom. Default: 2 (first
+                                  two shells).
+  --n-train INTEGER               Training samples in block 0; production
+                                  samples are controlled by -N/--n-eval.
+  -N, --nsamples, --n-eval INTEGER
+                                  Target total production samples; on resume,
+                                  adds missing samples up to this target.
+  --n-out, --ensemble-size INTEGER
+                                  Number of reweighted entries in DFSET.dat;
+                                  does not change DFSET_raw.dat or
+                                  DFSET_burnin.dat.
+  -k, --nwork INTEGER             Number of parallel workers for DFT evaluations
+                                  (default: 1).
+  -s, --seed INTEGER              Random seed.
+  --weight-policy [canonical|coverage|canonical-last]
+                                  Ensemble weighting policy (default: canonical;
+                                  resume keeps checkpoint).
+  --tau FLOAT                     Tempering factor for the coverage policy
+                                  (default: 1.0; resume keeps checkpoint).
+  --dft-budget INTEGER            Maximum number of DFT evaluations.
+  -A, --max-ablocks, --max-blocks, --max-adaptive-blocks INTEGER
+                                  Additional adaptive blocks only; default 0.
+                                  Production top-up is controlled by -N.
+  --ess-threshold FLOAT           ESS stopping fraction (default: 0.5 /
+                                  checkpoint).
+  --force-threshold FLOAT         Force-residual stopping threshold (default:
+                                  0.3 / checkpoint).
+  -c, --command TEXT              Command to run VASP.
+  --tersoff-file PATH             Path to Tersoff potential file (required for
+                                  Tersoff calculator).
+  --kim-model TEXT                OpenKIM model ID (required for KIM
+                                  calculator).
+  -q, --quiet                     Suppress progress output.
+  --energy0 FLOAT                 Reference energy E0 (eV/cell); overrides E0
+                                  read from the complete `sc` calculation. If
+                                  not provided, E0 is taken from `sc`.
+  -R, --recompute-e0              Recompute E0 (step 0) instead of using the
+                                  converged energy from the complete `sc`
+                                  calculation.
+  --resume PATH                   Resume from checkpoint file (.npz) to continue
+                                  adaptive refinement.
+  -V, --version                   Show the version and exit.
+  -h, --help                      Show this message and exit.
+```

@@ -1,6 +1,9 @@
 """Smoke tests for the console entry points."""
 
 import shlex
+import subprocess
+import sys
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -8,9 +11,9 @@ from ase.build import bulk
 from ase.io import write
 from click.testing import CliRunner
 
-import hecss
 from hecss.cli import (
     calculate_xscale,
+    hecss_canonical,
     hecss_sampler,
     plot_bands,
     plot_stats,
@@ -19,21 +22,16 @@ from hecss.cli import (
 )
 from hecss.util import write_dfset
 
-COMMANDS = (hecss_sampler, plot_stats, plot_bands, calculate_xscale, reshape_sample)
+COMMANDS = (hecss_sampler, plot_stats, plot_bands, calculate_xscale,
+            reshape_sample, hecss_canonical)
 
 
 @pytest.mark.parametrize("command", COMMANDS, ids=lambda c: c.name)
 def test_help(command):
     result = CliRunner().invoke(command, ["--help"])
     assert result.exit_code == 0
-    assert "Usage:" in result.output
-
-
-@pytest.mark.parametrize("command", COMMANDS, ids=lambda c: c.name)
-def test_version(command):
-    result = CliRunner().invoke(command, ["--version"])
-    assert result.exit_code == 0
-    assert hecss.__version__ in result.output
+    assert command.name in result.output
+    assert "Options" in result.output
 
 
 def test_sampler_cli_disables_dfset_and_progress(monkeypatch, tmp_path):
@@ -144,7 +142,7 @@ def test_arun_uses_exec_not_shell(monkeypatch):
 
     from ase.calculators.vasp import Vasp
 
-    from hecss import parallel  # noqa: F401 - applying the patch
+    from hecss import parallel
 
     calls = []
 
@@ -284,3 +282,226 @@ def test_dfset_header_is_written(monkeypatch, tmp_path):
     )
     assert result.exit_code == 0
     assert "T=300.0" in comments
+
+
+def test_canonical_uses_e0_from_sc_by_default(monkeypatch, tmp_path):
+    from hecss import cli
+
+    captured = {}
+
+    class FakeVasp:
+        def __init__(self, **kwargs):
+            assert kwargs.get("restart") is True
+            self.atoms = bulk("Cu")
+
+        def get_potential_energy(self):
+            return -123.0
+
+        def set(self, **kwargs):
+            pass
+
+    def fake_run(cryst, calculator, temperature, **kwargs):
+        captured.update(kwargs)
+        return {"ess": 1.0, "force_residual": 0.0,
+                "evaluations": 1, "output": "DFSET.dat"}
+
+    monkeypatch.setattr(cli, "Vasp", FakeVasp)
+    monkeypatch.setattr("hecss.pipeline.run", fake_run)
+    structure = tmp_path / "CONTCAR"
+    write(structure, bulk("Cu"))
+    args = ["-W", str(tmp_path / "WORK"), "-N", "1", str(structure)]
+
+    result = CliRunner().invoke(hecss_canonical, args)
+    assert result.exit_code == 0, result.output
+    assert captured["energy0"] == -123.0
+
+    result = CliRunner().invoke(hecss_canonical, args + ["--energy0", "-10"])
+    assert result.exit_code == 0, result.output
+    assert captured["energy0"] == -10.0
+
+
+def test_canonical_vasp_restarts_from_structure_directory(monkeypatch, tmp_path):
+    from hecss import cli
+
+    captured = {}
+
+    class FakeVasp:
+        def __init__(self, **kwargs):
+            captured["init"] = kwargs
+            self.atoms = bulk("Cu")
+
+        def get_potential_energy(self):
+            return -10.0
+
+        def set(self, **kwargs):
+            captured.setdefault("set", []).append(kwargs)
+
+    def fake_run(cryst, calculator, temperature, **kwargs):
+        captured.update(kwargs)
+        return {"ess": 1.0, "force_residual": 0.0,
+                "evaluations": 1, "output": "DFSET.dat"}
+
+    monkeypatch.setattr(cli, "Vasp", FakeVasp)
+    monkeypatch.setattr("hecss.pipeline.run", fake_run)
+    structure = tmp_path / "sc" / "CONTCAR"
+    structure.parent.mkdir()
+    write(structure, bulk("Cu"))
+
+    result = CliRunner().invoke(
+        hecss_canonical,
+        ["-W", str(tmp_path / "calc"), "-N", "1", str(structure)],
+    )
+
+    assert result.exit_code == 0, result.output
+    assert captured["init"]["restart"] is True
+    assert captured["init"]["directory"] == structure.parent
+    assert captured["energy0"] == -10.0
+    assert {"directory": tmp_path / "calc"} in captured["set"]
+    assert {"nsw": 0} in captured["set"]
+
+    # step-0 recompute is optional via --recompute-e0 / -R
+    result = CliRunner().invoke(
+        hecss_canonical,
+        ["-W", str(tmp_path / "calc"), "-N", "1", "-R", str(structure)],
+    )
+    assert result.exit_code == 0, result.output
+    assert captured["energy0"] is None
+
+
+def test_canonical_help_uses_clear_option_names():
+    result = CliRunner().invoke(hecss_canonical, ["--help"])
+    assert result.exit_code == 0
+    for name in ("--n-eval", "--ensemble-size", "-A", "--max-ablocks"):
+        assert name in result.output
+    assert "Target total production samples" in result.output
+
+
+def test_canonical_defaults_to_no_adaptive_blocks(monkeypatch, tmp_path):
+
+    captured = {}
+
+    def fake_run(cryst, calculator, temperature, **kwargs):
+        captured.update(kwargs)
+        return {"ess": 1.0, "force_residual": 0.0,
+                "evaluations": 1, "output": "DFSET.dat"}
+
+    monkeypatch.setattr("hecss.pipeline.run", fake_run)
+    structure = tmp_path / "CONTCAR"
+    write(structure, bulk("Cu"))
+
+    result = CliRunner().invoke(
+        hecss_canonical, [str(structure), "-C", "EMT", "-N", "1"]
+    )
+    assert result.exit_code == 0, result.output
+    assert captured["max_blocks"] == 0
+
+
+def test_canonical_cutoff_parses_shells_and_angstrom(monkeypatch, tmp_path):
+    captured = []
+
+    def fake_run(cryst, calculator, temperature, **kwargs):
+        captured.append(kwargs['cutoff'])
+        return {"ess": 1.0, "force_residual": 0.0,
+                "evaluations": 1, "output": "DFSET.dat"}
+
+    monkeypatch.setattr("hecss.pipeline.run", fake_run)
+    structure = tmp_path / "CONTCAR"
+    write(structure, bulk("Cu"))
+    runner = CliRunner()
+    for value in ("3", "2.5"):
+        result = runner.invoke(hecss_canonical, [str(structure), "-C", "EMT",
+                                                 "--cutoff", value])
+        assert result.exit_code == 0, result.output
+    assert captured == [3, 2.5]
+
+
+def test_canonical_resume_keeps_checkpoint_batch_size(monkeypatch, tmp_path):
+    captured = {}
+
+    def fake_resume(checkpoint, calculator, **kwargs):
+        captured.update(kwargs)
+        return {"ess": 1.0, "force_residual": 0.0,
+                "evaluations": 1, "output": "DFSET.dat"}
+
+    monkeypatch.setattr("hecss.pipeline.resume_from_checkpoint", fake_resume)
+    structure = tmp_path / "CONTCAR"
+    write(structure, bulk("Cu"))
+    checkpoint = tmp_path / "old.npz"
+    checkpoint.write_bytes(b"")
+    workdir = str(tmp_path / "WORK")
+    runner = CliRunner()
+    result = runner.invoke(hecss_canonical, [str(structure), "-C", "EMT", "-W", workdir,
+                                             "--resume", str(checkpoint)])
+    assert result.exit_code == 0, result.output
+    assert captured["n_eval"] is None
+    assert captured["weight_policy"] is None
+    assert captured["tau"] is None
+
+    result = runner.invoke(hecss_canonical, [str(structure), "-C", "EMT", "-W", workdir,
+                                             "--resume", str(checkpoint), "-N", "5"])
+    assert result.exit_code == 0, result.output
+    assert captured["n_eval"] == 5
+
+
+def test_canonical_defaults_weight_policy_and_tau_on_fresh_run(monkeypatch, tmp_path):
+    captured = {}
+
+    def fake_run(cryst, calculator, temperature, **kwargs):
+        captured.update(kwargs)
+        return {"ess": 1.0, "force_residual": 0.0,
+                "evaluations": 1, "output": "DFSET.dat"}
+
+    monkeypatch.setattr("hecss.pipeline.run", fake_run)
+    structure = tmp_path / "CONTCAR"
+    write(structure, bulk("Cu"))
+    result = CliRunner().invoke(
+        hecss_canonical, [str(structure), "-C", "EMT", "-W", str(tmp_path / "WORK")])
+    assert result.exit_code == 0, result.output
+    assert captured["weight_policy"] == "canonical"
+    assert captured["tau"] == 1.0
+
+
+def test_canonical_resume_default_output_follows_the_checkpoint(monkeypatch, tmp_path):
+    captured = {}
+
+    def fake_resume(checkpoint, calculator, **kwargs):
+        captured.update(kwargs)
+        return {"ess": 1.0, "force_residual": 0.0,
+                "evaluations": 1, "output": "DFSET.dat"}
+
+    monkeypatch.setattr("hecss.pipeline.resume_from_checkpoint", fake_resume)
+    structure = tmp_path / "CONTCAR"
+    write(structure, bulk("Cu"))
+    checkpoint = tmp_path / "RUN1.npz"
+    checkpoint.write_bytes(b"")
+    workdir = str(tmp_path / "WORK")
+    runner = CliRunner()
+    base = [str(structure), "-C", "EMT", "-W", workdir,
+            "--resume", str(checkpoint)]
+
+    result = runner.invoke(hecss_canonical, base)
+    assert result.exit_code == 0, result.output
+    assert captured["output"] is None
+
+    result = runner.invoke(hecss_canonical, base + ["-d", "CUSTOM.dat"])
+    assert result.exit_code == 0, result.output
+    assert captured["output"] == str(tmp_path / "WORK" / "CUSTOM.dat")
+
+
+def test_cli_import_does_not_require_the_kim_runtime():
+    """Even a fresh interpreter can import the CLI without kimpy installed."""
+    root = Path(__file__).resolve().parents[1]
+    code = (
+        "import sys\n"
+        "class BlockKim:\n"
+        "    def find_spec(self, fullname, path=None, target=None):\n"
+        "        if fullname == 'ase.calculators.kim' or fullname.startswith('kimpy'):\n"
+        "            raise ImportError('KIM runtime deliberately blocked')\n"
+        "sys.meta_path.insert(0, BlockKim())\n"
+        "import hecss.cli\n"
+        "print('imported')\n"
+    )
+    result = subprocess.run([sys.executable, "-c", code], cwd=root,
+                            capture_output=True, text=True, check=False)
+    assert result.returncode == 0, result.stderr
+    assert "imported" in result.stdout

@@ -21,17 +21,26 @@ plugins:
 
 nav:
   - Home: index.md
+  - Documentation versions:
+      - Stable (master): https://jochym.github.io/hecss/
+      - Development (devel): https://jochym.github.io/hecss/devel/
   - Background: background.md
   - Tutorials:
       - LAMMPS: tutorials/lammps.md
       - VASP: tutorials/vasp.md
       - VASP workflow: tutorials/vasp-workflow.md
+      - Canonical sampler: tutorials/canonical-sampler.md
       - Command line: tutorials/cli.md
       - Monitor statistics: tutorials/monitor-stats.md
       - Monitor phonons: tutorials/monitor-phonons.md
       - Degrees of freedom map: tutorials/dof-map.md
   - API reference:
       - hecss: api/core.md
+      - pipeline: api/pipeline.md
+      - alm: api/alm.md
+      - generator: api/generator.md
+      - reweight: api/reweight.md
+      - evaluate: api/evaluate.md
       - cli: api/cli.md
       - monitor: api/monitor.md
       - optimize: api/optimize.md

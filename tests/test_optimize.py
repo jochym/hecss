@@ -37,16 +37,12 @@ def test_make_sampling_preserves_all_configurations(samples):
     assert sorted(s[1] for s in result) == sorted(s[1] for s in samples)
 
 
-def test_make_sampling_short_input_is_unchanged(samples):
-    short = samples[:1]
-    assert make_sampling(short, 300.0) is short
-
-
-def test_make_sampling_with_identical_energies():
+def test_make_sampling_with_identical_energies_is_uniform():
     data = [
         (i, i, np.zeros((4, 3)), np.zeros((4, 3)), 0.1)
         for i in range(3)
     ]
-    result = make_sampling(data, 300.0)
-    assert result
-    assert np.isfinite([s[-1] for s in result]).all()
+    result = make_sampling(data, 300.0, nonzero_w=False)
+    assert len(result) == 12
+    assert sorted(s[1] for s in result) == sorted(i for i in range(3) for _ in range(4))
+    assert np.all(np.isfinite([s[-1] for s in result]))

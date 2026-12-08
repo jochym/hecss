@@ -257,3 +257,186 @@ plt.legend(loc='upper left', bbox_to_anchor=(0.65, 0.95));
 ```
 
 ![](figures/10_Background-4.png)
+
+## Canonical configuration sampler: fit → generate → reweight
+
+The legacy HECSS sampler (`hecss.core.HECSS`) uses an *amplitude-feedback*
+loop: it corrects one marginal (the energy histogram) of the distribution,
+adjusts per-degree-of-freedom displacement widths, runs to a `maxburn`
+convergence, and discards most force information. That sampler is deprecated.
+The **canonical configuration sampler** (`hecss.pipeline`, CLI
+`hecss_canonical`) replaces it with a rigorous **fit → generate → reweight**
+pipeline aiming at *exact* canonical sampling. This section describes only
+the underlying theory; the user manual (CLI, API, checkpoints, outputs,
+reproducibility, tuning) is on the
+[Canonical sampler](tutorials/canonical-sampler.md) page.
+
+### Goal
+
+Select independent configurations distributed as the canonical ensemble at
+temperature $T$:
+$$
+p(\mathbf{u}) \propto \exp\!\left(-\frac{U_\text{DFT}(\mathbf{u})}{k_B T}\right),
+$$
+where $\mathbf{u}\in\mathbb{R}^{3N}$ is the displacement of all $N$ atoms
+from the equilibrium supercell, $U_\text{DFT}(\mathbf{u})$ is the true
+(DFT or model) potential energy, and $\beta = 1/(k_B T)$ ($k_B$ ASE
+`un.kB`, eV/K). The strategy is not to shape the energy histogram by
+feedback, but to (1) **fit** a cheap harmonic surrogate, (2) **generate**
+from an *exact* canonical proposal of that surrogate, and (3) **reweight**
+to the true distribution, correcting surrogate error. Every force/displacement
+pair is retained for fitting; nothing is discarded.
+
+### Notation
+
+$\mathbf{u}$ — flattened displacement; $\mathbf{f}_\text{DFT}$ — true force;
+$U_0(\mathbf{u}) = \tfrac12\mathbf{u}^\top\mathbf{\Phi}\,\mathbf{u}$ —
+harmonic potential; harmonic force $\mathbf{f}_0=-\mathbf{\Phi}\mathbf{u}$;
+$\mathbf{\Phi}$ — force-constant (Hessian) matrix, $3N\times 3N$;
+$p_0(\mathbf{u}) = Z_0^{-1}\exp(-\beta U_0(\mathbf{u}))$ — canonical
+proposal; $E_0$ — undistorted-cell energy; $\Delta U = U_\text{DFT}-E_0$.
+
+### Harmonic surrogate model
+
+The potential is expanded to second order (consistent with §*Atomic
+displacement probability distribution* above, $E_p(q)=\sum_n C_n q^n$,
+keeping $n=2$ and dropping $n\ge3$ anharmonic terms):
+$U_\text{DFT}(\mathbf{u}) \approx E_0 + \tfrac12\mathbf{u}^\top\mathbf{\Phi}\,\mathbf{u}$.
+$\mathbf{\Phi}$ is fit from a few displacement–force pairs by least squares
+$\mathbf{f} = -\mathbf{\Phi}\mathbf{u}$ on a short-range model, with the
+acoustic sum rule $\sum_b\mathbf{\Phi}_{ab}=0$ (translational invariance).
+For the proposal, $\mathbf{\Phi}$ is projected to positive semidefiniteness:
+eigendecompose; set the **three acoustic translational modes** to zero;
+floor remaining eigenvalues; use the symmetric scaling below. The harmonic
+approximation is expected to be effective for weakly anharmonic crystals
+(§*Atomic displacement probability distribution* above); any residual
+anharmonicity is removed by reweighting. The model is only as good as the
+data: a too-small cell or insufficient training makes $\mathbf{\Phi}$
+underdetermined, which lowers efficiency (not correctness, since
+reweighting still applies). The legacy argument above — uncorrelated
+independent per-atom displacements are insufficient; inter-atomic
+correlations must be included; equipartition
+$k_B T=\langle q\,\partial H/\partial q\rangle$; harmonic $k_B T/2$ per
+quadratic mode; CLT; single-oscillator $\arcsin$ displacement — motivates
+sampling the correlated harmonic modes correctly; here it is made rigorous
+by exact reweighting rather than amplitude correction.
+
+### Exact canonical proposal in normal modes
+
+Diagonalise $\mathbf{\Phi}=\mathbf{Q}\mathbf{\Lambda}\mathbf{Q}^\top$ and
+remove translations. In the $3N-3$ non-translational normal modes,
+$U_0=\tfrac12\sum_i\lambda_i z_i^2$. The canonical harmonic distribution
+is a product of independent Gaussians; exact samples are
+$$
+\mathbf{u} = \mathbf{Q}\,\operatorname{diag}\!\left(\sqrt{\tfrac{k_B T}{\lambda_i}}\right)\mathbf{z},
+\qquad \mathbf{z}\sim\mathcal{N}(0,\mathbf{I}),
+$$
+with translation removed and mode $i$ scaled by
+$\sqrt{k_B T/\lambda_i}$. Because each normal mode is an independent
+quadratic harmonic oscillator, equipartition gives $\tfrac12 k_B T$ per
+mode, consistent with §*Atomic displacement probability distribution*
+above. This is an *exact* canonical draw from $p_0$, unlike uncorrelated
+per-atom Gaussians. The log proposal density in the $(3N-3)$-dimensional
+mode space is
+$$
+\log q(\mathbf{u}) = -\tfrac12\sum_i z_i^2
+-\tfrac12\sum_{i=1}^{3N-3}\log\!\left(2\pi\,k_B T/\lambda_i\right)
+= -\tfrac12\sum_i z_i^2 - \log Z_0 .
+$$
+
+### Importance reweighting
+
+For any proposal $q(\mathbf{u})$, canonical expectations are
+$\langle A\rangle = \mathbb{E}_q[A\,w]/\mathbb{E}_q[w]$ with
+$w(\mathbf{u}) = p(\mathbf{u})/q(\mathbf{u})$. With
+$q=p_0\propto e^{-\beta U_0}$ and $p\propto e^{-\beta U_\text{DFT}}$,
+$$
+w(\mathbf{u}) \propto \exp\!\big[-\beta\,((U_\text{DFT}(\mathbf{u}) - E_0) - U_0(\mathbf{u}))\big],
+$$
+i.e. reweight harmonic proposals by $\exp[-\beta(\Delta U - U_0)]$ with
+$\Delta U = U_\text{DFT} - E_0$.
+**Reweighting identity:** proposals from $p_0$ reweighted this way are
+distributed as $e^{-\beta U_\text{DFT}}$ — exact canonical sampling up to
+Monte Carlo error. The canonical log-weight is
+$\log w = -\Delta U/(k_B T) - \log q$ (the constant $E_0$ cancels in
+normalization); weights are made numerically stable (subtract
+$\max\log w$) and normalized to mean 1. Because each configuration's
+*own* `log_q` is retained, samples drawn from *different* proposals can
+be combined exactly. A `coverage` variant uses a tempered
+$\log w = -(\Delta U - U_0)/(k_B T\,\tau)$ (no `log q`, tempering factor
+$\tau$) to improve coverage; a `canonical-last` variant restricts to the
+most recent block. The variance of $\log w$ is
+$\operatorname{Var}(\Delta U)/(k_B T)^2$, so **model quality controls
+efficiency** (not correctness).
+
+### Effective sample size
+
+With normalized weights $w_i$ ($\sum_i w_i = N$, mean 1),
+$$
+\text{ESS} = \frac{(\sum_i w_i)^2}{\sum_i w_i^2},
+\qquad 1 \le \text{ESS} \le n .
+$$
+ESS measures how many independent samples the weighted ensemble is worth;
+equal weights give $\text{ESS}=n$, one dominant weight gives
+$\text{ESS}\to1$. It is sensitive to small changes in weights. ESS
+relative to the $n$ active (nonzero-weight) samples is used as a
+stopping/quality diagnostic; under `canonical-last` earlier blocks carry
+zero weight and do not count.
+
+### Force residual
+
+Since $\mathbf{f}_0=-\mathbf{\Phi}\mathbf{u}$, the harmonic force residual
+measures model inadequacy:
+$$
+\text{residual} = \frac{1}{n}\sum_{\text{configs}}
+\frac{\lVert \mathbf{f}_\text{DFT} + \mathbf{u}\,\mathbf{\Phi}\rVert}
+{\lVert \mathbf{f}_\text{DFT}\rVert}
+= \frac{1}{n}\sum \frac{\lVert \mathbf{f}_\text{DFT} - \mathbf{f}_0\rVert}
+{\lVert \mathbf{f}_\text{DFT}\rVert}.
+$$
+0 = harmonic model exact; larger = anharmonicity / poor fit. It does not
+enter the weights; it is a diagnostic and a stopping rule (with ESS).
+
+### Systematic resampling
+
+To produce an unweighted output, weights are converted to integer
+multiplicities $\{m_i\}$, $\sum_i m_i = M$, by **systematic (low-variance)
+resampling**: $M$ ordered uniform draws spaced $1/M$ mapped through the
+CDF of $w$. High-weight configurations get $m_i\ge1$, low-weight $m_i=0$;
+variance is lower than multinomial resampling.
+
+### Pipeline overview and adaptive refinement
+
+The pipeline instantiates the above (details in the manual):
+
+1. **Bootstrap** a minimal on-site harmonic model from one tiny
+   small-amplitude configuration, with $E_0$.
+2. **Fit short-range $\mathbf{\Phi}$** on a temperature-scaled training
+   batch.
+3. **Generate** exact canonical samples; evaluate; reweight; compute
+   ESS + force residual.
+4. **Adaptive refinement**: while ESS or force residual are unsatisfactory,
+   refit $\mathbf{\Phi}$ on *all* accumulated data, generate another block,
+   reweight, repeat. Refitting improves $q$ hence ESS, but each sample
+   keeps its own `log q`, so combining remains exact.
+5. **Systematic resampling** + output.
+
+### Efficiency, reproducibility, and scope
+
+Full force vectors are used; DFT calls are minimized; independent
+evaluations are parallelizable; every result is reused; nothing is
+discarded. **Exactness** (reweighting) is separate from **efficiency**
+(proposal quality → ESS → variance $\operatorname{Var}(\Delta U)/(k_BT)^2$).
+**Reproducibility** requires a fixed random seed and identical inputs;
+parallel and serial then coincide. With no seed, results are not
+reproducible. (Independently, an external DFT engine may not be
+bit-reproducible run-to-run; that is a numerical property of the engine,
+not of this reweighting.) Statistical requirements on cell size — a
+too-small cell under-determines $\mathbf{\Phi}$ and cannot represent
+non-Γ phonons, lowering ESS/efficiency without breaking exactness — and
+all practical details are in the
+[manual](tutorials/canonical-sampler.md).
+
+### Reference
+
+Physical foundation: [SciPost Phys. 10, 129 (2021)](https://scipost.org/SciPostPhys.10.6.129).

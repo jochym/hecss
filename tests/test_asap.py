@@ -53,7 +53,9 @@ def sampler(model):
 
 
 def test_select_asap_model(model):
-    assert "SiC" in model
+    cryst = bulk("SiC", crystalstructure="zincblende", a=4.38120844, cubic=True)
+    cryst.calc = create_asap_calculator(model)
+    assert np.isfinite(cryst.get_potential_energy())
 
 
 def test_samples_can_be_appended(sampler):

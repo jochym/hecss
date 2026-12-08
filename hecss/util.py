@@ -1,9 +1,10 @@
 """Helper functions"""
 
 
-__all__ = ['normalize_conf', 'load_dfset', 'get_dfset_len', 'write_dfset', 'calc_init_xscale']
+__all__ = ['calc_init_xscale', 'get_dfset_len', 'load_dfset', 'normalize_conf', 'write_dfset']
 
 import itertools
+from pathlib import Path
 
 from ase import units as un
 from numpy import array, dot, loadtxt
@@ -22,12 +23,12 @@ def select_asap_model(comp='SiC'):
     models = []
     for pot in [pot for pot in asap3.OpenKIMavailable() if comp in pot]:
         try :
-            calc = asap3.OpenKIMcalculator(pot)
+            asap3.OpenKIMcalculator(pot)
             models.append(pot)
         except asap3.AsapError :
             pass
     if models :
-        model = sorted(models, key=lambda m: m.split('_')[3])[-1]
+        model = max(models, key=lambda m: m.split('_')[3])
     else :
         model = None
     return model
@@ -76,13 +77,16 @@ def load_dfset(fn):
     Each tuple is `(number, configuration, positions, forces, energy)` with
     positions in Angstrom and forces in eV/Angstrom.
     """
+    # get_dfset_len() returns 0 for a missing file too; keep the public
+    # contract of load_dfset() so typos are not reported as empty ensembles.
+    if not Path(fn).exists():
+        raise FileNotFoundError(fn)
     N = get_dfset_len(fn)
+    if N == 0:
+        return []
     dfset = loadtxt(fn).reshape(N,-1,6)
-    nat=dfset.shape[1]
     
     confs = []
-    sets = []
-    es = []
     n = 0
     with open(fn) as dff:
         for l in dff:
@@ -158,11 +162,11 @@ def calc_init_xscale(cryst, xsl, skip=None):
 def get_cell_data(cell):
     """Convert an ASE cell to a spglib cell tuple.
 
-    Returns `(lattice, positions, numbers)` with the lattice rows in spglib
-    order, fractional positions and atomic numbers.
+    Returns `(lattice, positions, numbers)` with lattice vectors as rows (the
+    same convention as ASE), fractional positions and atomic numbers.
     """
     
-    lattice = array(cell.get_cell().T, dtype="double", order="C")
+    lattice = array(cell.get_cell(), dtype="double", order="C")
     positions = array(cell.get_scaled_positions(), dtype="double", order="C")
     numbers = array(cell.get_atomic_numbers(), dtype="intc")
     

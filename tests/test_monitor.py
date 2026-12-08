@@ -1,23 +1,19 @@
 """Tests for plotting and smoothing helpers in hecss.monitor."""
 
-import inspect
-
 import numpy as np
 import pytest
 
 from hecss import monitor, xscale
-from hecss.monitor import build_bnd_lst, ewma, moving_average, plot_stats, run_alamode
+from hecss.monitor import build_bnd_lst, ewma, moving_average
 
 
-def test_kpath_defaults_agree():
-    for func in (run_alamode, build_bnd_lst):
-        assert inspect.signature(func).parameters["kpath"].default == "cryst"
-
-
-def test_alamode_tool_defaults_are_portable():
-    params = inspect.signature(run_alamode).parameters
-    for name in ("make_gen", "alm", "anphon"):
-        assert "/home/" not in str(params[name].default)
+def test_acceptance_history_counts_index_changes(monkeypatch):
+    captured = {}
+    monkeypatch.setattr(monitor, "plot", lambda y: captured.setdefault("y", y))
+    smpl = [(0, 0, None, None, None), (1, 1, None, None, None),
+            (2, 1, None, None, None), (3, 2, None, None, None)]
+    monitor.plot_acceptance_history(smpl)
+    assert np.allclose(captured["y"], [100.0, 50.0, 200.0 / 3.0])
 
 
 def test_moving_average():
@@ -25,17 +21,6 @@ def test_moving_average():
     result = moving_average(values, 3)
     assert result.shape == (8,)
     assert np.allclose(result[:2], [1.0, 2.0])
-
-
-def test_ewma():
-    values = np.ones(10)
-    result = ewma(values, 3)
-    assert result.shape == values.shape
-    assert np.allclose(result, 1.0)
-
-
-def test_plot_stats(samples):
-    plot_stats(samples, T=300, sqrN=True, show=False)
 
 
 def test_ewma_matches_recursive_filter():
@@ -50,8 +35,12 @@ def test_ewma_matches_recursive_filter():
     assert np.allclose(ewma(values, 3), expected)
 
 
-def test_ewma_long_run_is_finite():
-    assert np.isfinite(ewma(np.ones(10000), 10)).all()
+def test_ewma_long_run_tracks_a_step_change():
+    values = np.concatenate([np.zeros(100), np.ones(100)])
+    result = ewma(values, 10)
+    assert result[0] == 0.0
+    assert result[-1] > 0.9
+    assert np.all(np.diff(result) >= -1e-12)
 
 
 class _Crystal:

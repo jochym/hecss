@@ -1,0 +1,4 @@
+INHERIT: ./mkdocs.yml
+
+site_name: HECSS (development)
+site_url: https://jochym.github.io/hecss/devel/
