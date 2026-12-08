@@ -4,6 +4,7 @@
 __all__ = ['normalize_conf', 'load_dfset', 'get_dfset_len', 'write_dfset', 'calc_init_xscale']
 
 import itertools
+from pathlib import Path
 
 from ase import units as un
 from numpy import array, dot, loadtxt
@@ -76,6 +77,10 @@ def load_dfset(fn):
     Each tuple is `(number, configuration, positions, forces, energy)` with
     positions in Angstrom and forces in eV/Angstrom.
     """
+    # get_dfset_len() returns 0 for a missing file too; keep the public
+    # contract of load_dfset() so typos are not reported as empty ensembles.
+    if not Path(fn).exists():
+        raise FileNotFoundError(fn)
     N = get_dfset_len(fn)
     if N == 0:
         return []

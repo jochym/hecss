@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import numpy as np
+import pytest
 from ase.build import bulk
 from numpy import allclose
 
@@ -32,6 +33,14 @@ def test_dfset_roundtrip(tmp_path):
 def test_get_dfset_len(tmp_path):
     assert get_dfset_len(tmp_path / "missing.dat") == 0
     assert get_dfset_len(EXAMPLE_DFSET) == len(load_dfset(EXAMPLE_DFSET))
+
+
+def test_load_dfset_rejects_a_missing_file(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        load_dfset(tmp_path / "missing.dat")
+    empty = tmp_path / "empty.dat"
+    empty.touch()
+    assert load_dfset(empty) == []
 
 
 def test_normalize_conf_unwraps_periodic_displacements():
