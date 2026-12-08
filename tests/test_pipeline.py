@@ -299,6 +299,50 @@ def test_resume_accepts_checkpoint_without_task_ids(resume_case, tmp_path):
     assert len(load_dfset(resumed['raw_output'])) == len(load_dfset(str(path / 'D_raw.dat')))
 
 
+def test_resume_rejects_wrong_atom_count(resume_case, tmp_path):
+    from ase.build import bulk
+
+    from hecss.pipeline import resume_from_checkpoint
+
+    cryst, calculator, _, checkpoint, _ = resume_case
+    two_atoms = bulk('Cu', 'fcc', a=3.6, cubic=True)
+    with pytest.raises(ValueError, match="32 atoms, but cryst has 4"):
+        resume_from_checkpoint(checkpoint, calculator, cryst=two_atoms,
+                               max_blocks=0, output=str(tmp_path / 'SHORT.dat'),
+                               verbose=False)
+
+
+def test_resume_rejects_different_structure_with_same_atom_count(resume_case, tmp_path):
+    from ase.build import bulk
+
+    from hecss.pipeline import resume_from_checkpoint
+
+    cryst, calculator, _, checkpoint, _ = resume_case
+    assert len(cryst) == 32
+    other = bulk('Au', 'fcc', a=4.08, cubic=True).repeat((2, 2, 2))
+    with pytest.raises(ValueError, match="atomic numbers or species order"):
+        resume_from_checkpoint(checkpoint, calculator, cryst=other,
+                               max_blocks=0, output=str(tmp_path / 'OTHER.dat'),
+                               verbose=False)
+
+
+def test_resume_warns_for_checkpoint_without_structure_fingerprint(resume_case, tmp_path):
+    from hecss.pipeline import resume_from_checkpoint
+
+    cryst, calculator, _, checkpoint, _ = resume_case
+    old_path = tmp_path / 'no-fingerprint.npz'
+    with np.load(checkpoint, allow_pickle=True) as data:
+        arrays = {key: data[key] for key in data.files
+                  if not key.startswith('structure_')}
+    np.savez_compressed(old_path, **arrays)
+    with pytest.warns(RuntimeWarning, match="no structure fingerprint"):
+        resumed = resume_from_checkpoint(old_path, calculator, cryst=cryst,
+                                         max_blocks=0,
+                                         output=str(tmp_path / 'OLD.dat'),
+                                         verbose=False)
+    assert len(load_dfset(resumed['output'])) == 2
+
+
 def test_adaptive_blocks_use_unique_ids(tmp_path):
     from ase.build import bulk
     from ase.calculators.emt import EMT

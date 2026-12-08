@@ -156,8 +156,9 @@ hecss_canonical FNAME -W WORK -C VASP -c ./run-calc \
   --resume WORK/DFSET.npz -k 3 -s 666
 ```
 
-`FNAME` is still required because the checkpoint stores only the atom count,
-not the structure. `-A/--max-ablocks` here means **additional** adaptive blocks; `0` disables them by default.
+`FNAME` is still required: the checkpoint stores a structure fingerprint
+(cell, atomic numbers and reference positions) and resume rejects a different
+atom count, cell, species order or positions before any DFT work. `-A/--max-ablocks` here means **additional** adaptive blocks; `0` disables them by default.
 `-N/--n-eval` is the target total production-block count: without it the
 checkpoint's actual `n_eval` is used; with a larger value, the missing
 production samples are added before adaptive refinement. `--energy0`

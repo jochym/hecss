@@ -46,6 +46,50 @@ def _needs_refinement(ess, count, ess_threshold, residual, force_threshold):
     return ess < ess_threshold * count or residual > force_threshold
 
 
+def _validate_resume_structure(cryst, nat, data):
+    """Fail before any DFT work if ``cryst`` is not the checkpoint structure."""
+    if cryst is None:
+        raise ValueError(
+            "cryst (structure) is required to resume; the checkpoint stores "
+            "only a fingerprint of it. Pass cryst=... (the CLI supplies it "
+            "from FNAME)."
+        )
+    if len(cryst) != nat:
+        raise ValueError(
+            f"checkpoint was created for {nat} atoms, but cryst has "
+            f"{len(cryst)}; the fitted force constants and E0 belong to the "
+            "original structure"
+        )
+    keys = ("structure_cell", "structure_numbers", "structure_positions")
+    if not all(key in data.files for key in keys):
+        warnings.warn(
+            "Checkpoint has no structure fingerprint; only the atom count "
+            "could be validated. Structural mismatches may corrupt the "
+            "resumed ensemble.",
+            RuntimeWarning,
+            stacklevel=2,
+        )
+        return
+    numbers = np.asarray(data["structure_numbers"], dtype=int)
+    cell = np.asarray(data["structure_cell"], dtype=float)
+    positions = np.asarray(data["structure_positions"], dtype=float)
+    if not np.array_equal(np.asarray(cryst.get_atomic_numbers(), dtype=int), numbers):
+        raise ValueError(
+            "checkpoint structure has different atomic numbers or species "
+            "order than cryst; use the original structure to resume"
+        )
+    if not np.allclose(cryst.get_cell().array, cell, rtol=0, atol=1e-5):
+        raise ValueError(
+            "checkpoint cell does not match cryst; use the original structure "
+            "to resume"
+        )
+    if not np.allclose(cryst.get_positions(), positions, rtol=0, atol=1e-5):
+        raise ValueError(
+            "checkpoint reference positions do not match cryst; use the "
+            "original structure to resume"
+        )
+
+
 def _append_raw_dataset(path, dataset, energy0, nat, comment, start=0):
     number = start
     for record in dataset:
@@ -64,7 +108,7 @@ def _append_raw_dataset(path, dataset, energy0, nat, comment, start=0):
 def _save_checkpoint(path, *, phi, fc, temperature, cutoff, nat, weight_policy,
                      tau, energy0, dataset, seed, n_train, n_eval, n_out,
                      ess_threshold, force_threshold, max_blocks, dft_budget,
-                     task_counter, rng):
+                     task_counter, rng, structure=None):
     """Write a resumable checkpoint atomically (temporary file + replace)."""
     u_ens = np.concatenate([record["u"] for record in dataset])
     f_ens = np.concatenate([record["f"] for record in dataset])
@@ -104,6 +148,14 @@ def _save_checkpoint(path, *, phi, fc, temperature, cutoff, nat, weight_policy,
         "task_counter": task_counter,
         "rng_state": np.array(rng.bit_generator.state, dtype=object),
     }
+    if structure is not None:
+        # Resume must fail loudly if a different structure is supplied: the
+        # fitted Phi, E0 and accumulated displacements belong to this one.
+        arrays["structure_cell"] = np.asarray(structure.get_cell(), dtype=float)
+        arrays["structure_numbers"] = np.asarray(
+            structure.get_atomic_numbers(), dtype=int)
+        arrays["structure_positions"] = np.asarray(
+            structure.get_positions(), dtype=float)
     path = Path(path)
     temporary = path.with_suffix(".tmp.npz")
     try:
@@ -252,6 +304,7 @@ def run(
             dft_budget=dft_budget,
             task_counter=task_counter,
             rng=rng,
+            structure=cryst,
         )
 
     def evaluate_batch(u, block, energy_model=None, log_q=None, save_state=True):
@@ -553,6 +606,9 @@ def resume_from_checkpoint(
     temperature = float(data["temperature"])
     cutoff = data["cutoff"].item()
     nat = int(data["nat"])
+    # Validate before seeding files or running any calculator: the model and
+    # all stored displacements describe the original structure only.
+    _validate_resume_structure(cryst, nat, data)
     weight_policy = weight_policy or str(data["weight_policy"])
     tau = float(data["tau"]) if tau is None else tau
     saved_energy0 = float(data["energy0"])
@@ -618,12 +674,6 @@ def resume_from_checkpoint(
             energy0, nat, raw_comment)
 
     # Compute current state
-    if cryst is None:
-        raise ValueError(
-            "cryst (structure) is required to resume; the checkpoint stores "
-            "only `nat`, not cell/positions/elements. Pass cryst=... "
-            "(CLI supplies it from FNAME)."
-        )
     if seed_supplied:
         rng = np.random.default_rng(seed)
     elif "rng_state" in data.files:
@@ -661,6 +711,7 @@ def resume_from_checkpoint(
             dft_budget=dft_budget,
             task_counter=task_counter,
             rng=rng,
+            structure=cryst,
         )
 
     def evaluate_batch(u, block, energy_model=None, log_q=None):

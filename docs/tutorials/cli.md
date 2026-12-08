@@ -256,10 +256,11 @@ resume_from_checkpoint(
   `seed`, `ess_threshold`, `force_threshold`, `max_blocks`, `dft_budget`,
   `task_counter` and the generator state, so a
   fixed-seed resume continues the proposal stream rather than replaying it.
-  **Only `nat`, not the structure**; `cryst`/FNAME is required. Omitted
-  options are restored; pass `--n-out` to override the stored ensemble size.
-  Checkpoints written before the RNG state was saved warn and fall back to
-  re-seeding.
+  The checkpoint also stores a structure fingerprint (cell, atomic numbers
+  and reference positions); `cryst`/FNAME is required and is validated before
+  any DFT work. Omitted options are restored; pass `--n-out` to override the
+  stored ensemble size. Checkpoints written before the fingerprint or RNG
+  state was saved warn and fall back to weaker checks or re-seeding.
 - `-A/--max-ablocks` on resume is the number of **additional** adaptive
   blocks for this call (default 0). `nwork` is supported;
   outputs are `DFSET.dat`, `DFSET_raw.dat`, `DFSET_burnin.dat` and a **new
