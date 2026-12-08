@@ -81,7 +81,10 @@ def fit(cryst, u, f, cutoff=-1.0, asr=True):
     """
     nkd = len(set(cryst.get_atomic_numbers()))
     if isinstance(cutoff, int) and cutoff > 0:
-        radii = _coordination_shells(cryst, n_shells=cutoff)
+        # ALM expects cutoff_radii with a leading order axis, even for a
+        # harmonic (maxorder=1) fit.  _coordination_shells returns the
+        # species-pair matrix, so add the order axis explicitly.
+        radii = _coordination_shells(cryst, n_shells=cutoff)[None, :, :]
     elif isinstance(cutoff, (int, float)) and cutoff > 0:
         radii = np.full((1, nkd, nkd), float(cutoff))
     else:

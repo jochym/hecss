@@ -310,3 +310,21 @@ def test_coordination_shells_follow_alm_kind_order():
     radii = _coordination_shells(sc, n_shells=1)
     assert radii[0, 0] == pytest.approx(3.905)       # Sr-Sr
     assert radii[2, 2] == pytest.approx(2.761, abs=1e-3)  # O-O
+
+
+def test_integer_cutoff_passes_the_order_axis_to_alm(sic, dfset, monkeypatch):
+    """Shell cutoffs use ALM's documented (order, nkd, nkd) shape."""
+    from hecss import alm
+
+    seen = []
+    original = alm.ALM.define
+
+    def spy(self, maxorder, cutoff_radii=None, **kwargs):
+        seen.append(np.asarray(cutoff_radii).shape)
+        return original(self, maxorder, cutoff_radii=cutoff_radii, **kwargs)
+
+    monkeypatch.setattr(alm.ALM, "define", spy)
+    u = np.stack([config[2] for config in dfset])
+    f = np.stack([config[3] for config in dfset])
+    alm.fit(sic, u, f, cutoff=2)
+    assert seen == [(1, 2, 2)]
