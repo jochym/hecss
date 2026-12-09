@@ -446,7 +446,9 @@ def plot_bands( bands, output, x, sixel, width, height, label, nodecor):
 
 
 @click.command()
-@click.argument('fname', type=click.Path(exists=True))
+@click.argument('fname', required=False, type=click.Path(exists=True))
+@click.option('--show-params', 'show_params', default=None, type=click.Path(exists=True),
+              help='Print the parameters saved in a checkpoint (.npz) and exit.')
 @click.option('-W', '--workdir', default='WORK', type=click.Path(), help='Work directory for calculator files.')
 @click.option('-T', '--temp', default=300.0, type=float, help='Target temperature in Kelvin.')
 @click.option('-C', '--calc', default='VASP',
@@ -491,24 +493,47 @@ def plot_bands( bands, output, x, sixel, width, height, label, nodecor):
 def hecss_canonical(fname, workdir, temp, calc, dfset, cutoff, n_train, nsamples,
                     n_out, seed, weight_policy, tau, dft_budget, max_blocks,
                     ess_threshold, force_threshold, command,
-                    tersoff_file, kim_model, quiet, energy0, recompute_e0, resume, nwork):
+                    tersoff_file, kim_model, quiet, energy0, recompute_e0, resume,
+                    nwork, show_params):
     """Run the fit → generate → reweight canonical sampler on FNAME.
 
     DFSET_raw.dat holds production samples only and is append-only: completed
     DFT batches are written immediately, and an existing file is never
     truncated. Bootstrap and training samples go to DFSET_burnin.dat and are
-    used only to build the interaction model. Appending warns because reruns
-    can duplicate samples.
+    used only to build the interaction model. A fresh run refuses to start
+    when any of these files already exist; use --resume to continue, or a
+    different -W/--workdir or -d/--dfset for a new calculation.
     """
+    from hecss.pipeline import checkpoint_parameters
+
+    if show_params:
+        print(f'Checkpoint: {show_params}')
+        for key, value in checkpoint_parameters(show_params).items():
+            print(f'{key}: {value}')
+        return
+    if fname is None:
+        raise click.UsageError('FNAME is required unless --show-params is used.')
     if not math.isfinite(temp) or temp <= 0:
         print(f'Invalid temperature {temp}. Use a finite value above 0 K.')
         return
-    from hecss.pipeline import run
+    from hecss.pipeline import ExistingRunError, run
+
+    ctx = click.get_current_context()
+    def supplied(name):
+        return ctx.get_parameter_source(name) == ParameterSource.COMMANDLINE
+
+    # On resume, an omitted -W means "the work directory saved in the
+    # checkpoint", not the default WORK directory of this invocation.
+    if resume and not supplied('workdir'):
+        saved_workdir = checkpoint_parameters(resume).get('directory')
+        if saved_workdir:
+            workdir = saved_workdir
 
     cryst = ase.io.read(fname)
     workdir = Path(workdir)
     workdir.mkdir(parents=True, exist_ok=True)
     src_path = Path(fname)
+    command_str = str(command)
     energy0_from_sc = None
     if calc == 'VASP':
         # Read the canonical supercell setup from the structure directory.
@@ -559,46 +584,50 @@ def hecss_canonical(fname, workdir, temp, calc, dfset, cutoff, n_train, nsamples
     else:
         energy0_effective = energy0_from_sc
 
-    if resume:
-        from hecss.pipeline import resume_from_checkpoint
-        # With no explicit -d, keep the resume lineage of the checkpoint:
-        # resume_from_checkpoint derives the output path from its stem.
-        dfset_supplied = (
-            click.get_current_context().get_parameter_source('dfset')
-            == ParameterSource.COMMANDLINE
-        )
-        result = resume_from_checkpoint(
-            resume, calculator, cryst=cryst,
-            n_eval=nsamples,
-            n_out=n_out,
-            seed=seed,
-            weight_policy=weight_policy,
-            tau=tau,
-            dft_budget=dft_budget,
-            max_blocks=max_blocks,
-            ess_threshold=ess_threshold,
-            force_threshold=force_threshold,
-            directory=str(workdir),
-            output=str(workdir / dfset) if dfset_supplied else None,
-            verbose=not quiet,
-            energy0=energy0_effective,
-            nwork=nwork,
-        )
-    else:
-        result = run(
-            cryst, calculator, temp,
-            cutoff=cutoff_val, n_train=n_train,
-            n_eval=nsamples if nsamples is not None else 10, n_out=n_out,
-            seed=seed, weight_policy=weight_policy or 'canonical',
-            tau=1.0 if tau is None else tau, dft_budget=dft_budget,
-            max_blocks=0 if max_blocks is None else max_blocks,
-            ess_threshold=ess_threshold if ess_threshold is not None else 0.5,
-            force_threshold=force_threshold if force_threshold is not None else 0.3,
-            directory=str(workdir), output=str(workdir / dfset),
-            verbose=not quiet,
-            energy0=energy0_effective,
-            nwork=nwork,
-        )
+    try:
+        if resume:
+            from hecss.pipeline import resume_from_checkpoint
+            # With no explicit -d, keep the resume lineage of the checkpoint:
+            # resume_from_checkpoint derives the output path from its stem.
+            # Unsupplied options must be None so the checkpoint values win.
+            result = resume_from_checkpoint(
+                resume, calculator, cryst=cryst,
+                n_eval=nsamples,
+                n_out=n_out,
+                seed=seed if supplied('seed') else None,
+                weight_policy=weight_policy if supplied('weight_policy') else None,
+                tau=tau if supplied('tau') else None,
+                dft_budget=dft_budget if supplied('dft_budget') else None,
+                max_blocks=max_blocks if supplied('max_blocks') else None,
+                ess_threshold=ess_threshold if supplied('ess_threshold') else None,
+                force_threshold=force_threshold if supplied('force_threshold') else None,
+                directory=str(workdir),
+                output=str(workdir / dfset) if supplied('dfset') else None,
+                verbose=not quiet,
+                energy0=energy0_effective,
+                nwork=nwork if supplied('nwork') else None,
+                command=command_str if supplied('command') else None,
+                calc=calc if supplied('calc') else None,
+                dfset=dfset if supplied('dfset') else None,
+            )
+        else:
+            result = run(
+                cryst, calculator, temp,
+                cutoff=cutoff_val, n_train=n_train,
+                n_eval=nsamples if nsamples is not None else 10, n_out=n_out,
+                seed=seed, weight_policy=weight_policy or 'canonical',
+                tau=1.0 if tau is None else tau, dft_budget=dft_budget,
+                max_blocks=0 if max_blocks is None else max_blocks,
+                ess_threshold=ess_threshold if ess_threshold is not None else 0.5,
+                force_threshold=force_threshold if force_threshold is not None else 0.3,
+                directory=str(workdir), output=str(workdir / dfset),
+                verbose=not quiet,
+                energy0=energy0_effective,
+                nwork=nwork,
+                command=command_str, calc=calc, dfset=dfset,
+            )
+    except ExistingRunError as exc:
+        raise click.ClickException(str(exc)) from exc
     print(f'Canonical run: ESS={result["ess"]:.2f}, '
           f'force residual={result["force_residual"]:.3f}, '
           f'DFT evaluations={result["evaluations"]}, output={result["output"]}')

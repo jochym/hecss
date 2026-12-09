@@ -31,6 +31,14 @@ work is done. Items marked "on request" are deliberately deferred.
       and PyPI still goes through the manual `release.yaml` workflow
       (`target=test`, then `target=production`).
 
+## Completed in 0.8.1
+
+- [x] Protect expensive calculation data: a fresh `hecss_canonical` run now
+      stops with a clear error when DFSET or checkpoint files from a previous
+      run are present, instead of appending or overwriting them. `--resume`
+      restores all saved invocation parameters including the work directory,
+      and `--show-params CHECKPOINT.npz` prints them read-only.
+
 ## 0.7 — API cleanup
 
 - [x] Merge the two `plot_virial_stat` implementations. `hecss.monitor` plots

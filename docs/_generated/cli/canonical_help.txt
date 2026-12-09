@@ -1,17 +1,20 @@
 ```text
 $ hecss_canonical --help
 
-Usage: hecss-canonical [OPTIONS] FNAME
+Usage: hecss-canonical [OPTIONS] [FNAME]
 
   Run the fit → generate → reweight canonical sampler on FNAME.
 
   DFSET_raw.dat holds production samples only and is append-only: completed DFT
   batches are written immediately, and an existing file is never truncated.
   Bootstrap and training samples go to DFSET_burnin.dat and are used only to
-  build the interaction model. Appending warns because reruns can duplicate
-  samples.
+  build the interaction model. A fresh run refuses to start when any of these
+  files already exist; use --resume to continue, or a different -W/--workdir or
+  -d/--dfset for a new calculation.
 
 Options:
+  --show-params PATH              Print the parameters saved in a checkpoint
+                                  (.npz) and exit.
   -W, --workdir PATH              Work directory for calculator files.
   -T, --temp FLOAT                Target temperature in Kelvin.
   -C, --calc [VASP|EMT|Tersoff|KIM]

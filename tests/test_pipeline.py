@@ -232,7 +232,7 @@ def test_resume_continues_block_numbering(resume_case):
     assert new == old + 3
 
 
-def test_raw_dfset_is_append_only_and_survives_failed_run(monkeypatch, tmp_path, capsys):
+def test_fresh_run_refuses_to_touch_existing_data(monkeypatch, tmp_path):
     from ase.build import bulk
 
     from hecss import pipeline
@@ -266,15 +266,16 @@ def test_raw_dfset_is_append_only_and_survives_failed_run(monkeypatch, tmp_path,
     zeros = np.zeros((len(cryst), 3))
     write_dfset(raw, (0, 0, zeros, zeros, 0.0), comment="existing")
 
-    with pytest.raises(RuntimeError, match="stop"):
+    with pytest.raises(pipeline.ExistingRunError, match="Refusing to start"):
         pipeline.run(cryst, lambda: None, 300.0, n_train=1, n_eval=1,
                      max_blocks=0, output=str(output), verbose=True)
 
-    assert get_dfset_len(str(raw)) == 1          # pre-existing entry untouched
+    assert calls == []                            # no calculator work at all
+    assert get_dfset_len(str(raw)) == 1           # pre-existing entry untouched
     assert "existing" in raw.read_text()
-    # The completed bootstrap result went to the separate burn-in file.
-    assert get_dfset_len(str(output.with_stem("CRASH_burnin"))) == 1
-    assert "Appending to existing DFSET_raw" in capsys.readouterr().out
+    assert not output.exists()
+    assert not output.with_stem("CRASH_burnin").exists()
+    assert not output.with_suffix(".npz").exists()
 
 
 def test_resume_honours_budget_override(resume_case):
@@ -957,3 +958,42 @@ def test_requested_empty_ensemble_is_not_reported_as_missing_samples(resume_case
     message = Path(resumed['output']).read_text()
     assert 'an empty ensemble was requested (--n-out 0)' in message
     assert 'no production samples were available' not in message
+
+
+def test_checkpoint_stores_invocation_parameters(resume_case):
+    from hecss.pipeline import checkpoint_parameters
+
+    _, _, result, checkpoint, _ = resume_case
+    params = checkpoint_parameters(checkpoint)
+    assert params['temperature'] == 300.0
+    assert params['nwork'] == 1
+    assert 'dataset_u' not in params
+    assert 'phi' not in params
+
+
+def test_resume_restores_workdir_and_nwork_from_checkpoint(resume_case, tmp_path):
+    from hecss.pipeline import checkpoint_parameters, resume_from_checkpoint
+
+    cryst, calculator, _, checkpoint, _ = resume_case
+    workdir = tmp_path / 'original-work'
+    workdir.mkdir()
+    with np.load(checkpoint, allow_pickle=True) as data:
+        arrays = {key: data[key] for key in data.files}
+    arrays['directory'] = np.array(str(workdir))
+    arrays['nwork'] = np.array(4)
+    patched = tmp_path / 'WD.npz'
+    np.savez_compressed(patched, **arrays)
+
+    resumed = resume_from_checkpoint(
+        patched, calculator, cryst=cryst, max_blocks=0,
+        output=str(tmp_path / 'WD_res.dat'), verbose=False)
+    stored = checkpoint_parameters(resumed['checkpoint_output'])
+    assert stored['directory'] == str(workdir)
+    assert stored['nwork'] == 4
+
+    explicit = resume_from_checkpoint(
+        patched, calculator, cryst=cryst, max_blocks=0, directory=str(tmp_path),
+        nwork=2, output=str(tmp_path / 'WD_other.dat'), verbose=False)
+    stored = checkpoint_parameters(explicit['checkpoint_output'])
+    assert stored['directory'] == str(tmp_path)
+    assert stored['nwork'] == 2

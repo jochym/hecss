@@ -505,3 +505,58 @@ def test_cli_import_does_not_require_the_kim_runtime():
                             capture_output=True, text=True, check=False)
     assert result.returncode == 0, result.stderr
     assert "imported" in result.stdout
+
+
+def test_canonical_show_params_reads_checkpoint_without_structure(tmp_path):
+    checkpoint = tmp_path / 'RUN.npz'
+    np.savez_compressed(checkpoint, directory=np.array('/tmp/work'),
+                        temperature=np.array(300.0), nwork=np.array(2))
+    result = CliRunner().invoke(hecss_canonical, ['--show-params', str(checkpoint)])
+    assert result.exit_code == 0, result.output
+    assert 'directory: /tmp/work' in result.output
+    assert 'temperature: 300.0' in result.output
+    assert 'nwork: 2' in result.output
+
+
+def test_canonical_resume_restores_workdir_from_checkpoint(monkeypatch, tmp_path):
+    captured = {}
+
+    def fake_resume(checkpoint, calculator, **kwargs):
+        captured.update(kwargs)
+        return {"ess": 1.0, "force_residual": 0.0,
+                "evaluations": 1, "output": "DFSET.dat"}
+
+    monkeypatch.setattr("hecss.pipeline.resume_from_checkpoint", fake_resume)
+    saved = tmp_path / 'saved-work'
+    saved.mkdir()
+    np.savez_compressed(tmp_path / 'RUN.npz', directory=np.array(str(saved)))
+    structure = tmp_path / 'CONTCAR'
+    write(structure, bulk("Cu"))
+    result = CliRunner().invoke(
+        hecss_canonical, [str(structure), '-C', 'EMT',
+                          '--resume', str(tmp_path / 'RUN.npz')])
+    assert result.exit_code == 0, result.output
+    assert captured['directory'] == str(saved)
+
+
+def test_canonical_refuses_existing_data(monkeypatch, tmp_path):
+    from hecss import pipeline
+
+    calls = []
+
+    def fake_evaluate(*args, **kwargs):
+        calls.append(1)
+        raise AssertionError('calculator must not run')
+
+    monkeypatch.setattr(pipeline, 'evaluate', fake_evaluate)
+    structure = tmp_path / 'CONTCAR'
+    write(structure, bulk("Cu"))
+    workdir = tmp_path / 'WORK'
+    workdir.mkdir()
+    (workdir / 'DFSET.dat').write_text('expensive data')
+    result = CliRunner().invoke(
+        hecss_canonical, [str(structure), '-C', 'EMT', '-W', str(workdir)])
+    assert result.exit_code != 0
+    assert 'Refusing to start' in result.output
+    assert calls == []
+    assert (workdir / 'DFSET.dat').read_text() == 'expensive data'

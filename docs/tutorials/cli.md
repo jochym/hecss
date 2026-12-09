@@ -206,17 +206,16 @@ hecss_canonical FNAME -T 300 -W WORK -N 10 --cutoff 3 -C VASP -c ./run-calc -s 6
   **additional adaptive blocks** — a fresh run also takes one production
   batch, and a resume adds up to that many new adaptive batches. Production
   top-up is controlled by `-N/--n-eval`, independently of `max_blocks`.
-  Most defaults are restored from the checkpoint on resume, but
-  `-A/--max-ablocks` defaults to 0 in the CLI. Stage 4 is skipped if already
-  converged, `max_blocks` is 0, or the DFT budget is spent.
+  All omitted options are restored from the checkpoint on resume, including
+  `-A/--max-ablocks`, `-W/--workdir` and `-k/--nwork`. Stage 4 is skipped if
+  already converged, `max_blocks` is 0, or the DFT budget is spent.
 
 ### Outputs
 
 `WORK/DFSET.dat` (reweighted + multiplicities; `n_out`; per-atom `E/nat`;
 `## workdir:`), `WORK/DFSET_raw.dat` (production/adaptive samples only;
 append-only: each successful DFT evaluation is written as soon as it finishes;
-existing files are never truncated and a rerun emits a warning about possible
-duplicate samples), `WORK/DFSET_burnin.dat` (bootstrap + `n_train` training
+existing files are never truncated), `WORK/DFSET_burnin.dat` (bootstrap + `n_train` training
 samples; append-only; excluded from weighting, resampling and statistics),
 `WORK/DFSET.npz` (checkpoint; rewritten atomically after the short-range fit
 and after every successful production/adaptive evaluation), `WORK/NNNN/`,
@@ -224,6 +223,16 @@ progress
 `[STAGE]/[BLOCK]/[DECIDE]/[INFO]`. Final `ESS`, `force residual`,
 `DFT evaluations` (count of completed calculator calls, not reserved task
 IDs). Legacy `hecss_sampler` unaffected.
+
+A fresh run never reuses an existing `DFSET.dat`, `DFSET_raw.dat`,
+`DFSET_burnin.dat` or `DFSET.npz`: if any of them is present it stops with a
+clear message before any calculator call or file write. Use `--resume` to
+continue the calculation, or a new `-W/--workdir` / `-d/--dfset` to start a
+different one. Inspect the saved parameters without touching the data with:
+
+```bash
+hecss_canonical --show-params WORK/DFSET.npz
+```
 
 If a DFT evaluation fails, successful samples from the same batch remain in
 `DFSET_raw.dat` and the checkpoint, and the run raises with the failed task
@@ -261,9 +270,10 @@ resume_from_checkpoint(
   dataset, `temperature`, `cutoff`, `nat`, `energy0`, `weight_policy`,
   `tau`, `n_eval` (target production-block count), `n_out`, `n_train`,
   `seed`, `ess_threshold`, `force_threshold`, `max_blocks`, `dft_budget`,
-  `task_counter` and the generator state, so a
-  fixed-seed resume continues the proposal stream rather than replaying it.
-  The checkpoint also stores a structure fingerprint (cell, atomic numbers
+  `directory`, `nwork`, `calc`, `command`, `dfset`, `task_counter` and the
+  generator state, so a fixed-seed resume continues the proposal stream
+  rather than replaying it. `--show-params CHECKPOINT.npz` prints all stored
+  parameters. The checkpoint also stores a structure fingerprint (cell, atomic numbers
   and reference positions); `cryst`/FNAME is required and is validated before
   any DFT work. Omitted options are restored; pass `--n-out` to override the
   stored ensemble size. Checkpoints written before the fingerprint or RNG

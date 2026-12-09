@@ -14,9 +14,43 @@ from hecss.generator import clipped_count, log_proposal_density, sample
 from hecss.reweight import accumulate, systematic_resample, weights
 from hecss.util import get_dfset_len, write_dfset
 
-__all__ = ["resume_from_checkpoint", "run"]
+__all__ = [
+    "ExistingRunError", "checkpoint_parameters", "resume_from_checkpoint", "run",
+]
 
 BOOTSTRAP_SIGMA = 0.015
+
+
+class ExistingRunError(RuntimeError):
+    """A fresh run would overwrite or append to existing calculation data."""
+
+
+# Data arrays and state details are not run parameters: they are not shown by
+# checkpoint_parameters().
+_NON_PARAMETERS = frozenset({
+    "phi", "fc", "rng_state", "structure_cell", "structure_numbers",
+    "structure_positions",
+})
+
+
+def checkpoint_parameters(path):
+    """Return the saved invocation parameters from a checkpoint, read-only.
+
+    Nothing is written and no calculator is created, so this is safe to call
+    on a checkpoint belonging to an expensive calculation.
+    """
+    with np.load(path, allow_pickle=True) as data:
+        params = {}
+        for key in data.files:
+            if key.startswith("dataset_") or key in _NON_PARAMETERS:
+                continue
+            value = data[key]
+            if isinstance(value, np.ndarray):
+                value = value.item() if value.shape == () else value.tolist()
+            if key == "n_out" and value == -1:
+                value = None
+            params[key] = value
+    return params
 
 
 def _flatten(dataset):
@@ -127,7 +161,8 @@ def _save_checkpoint(path, *, phi, fc, temperature, cutoff, nat, weight_policy,
                      tau, energy0, dataset, seed, n_train, n_eval, n_out,
                      ess_threshold, force_threshold, max_blocks, dft_budget,
                      task_counter, completed_evaluations, production_count,
-                     rng, structure=None):
+                     rng, structure=None, directory=None, command=None,
+                     calc=None, dfset=None, nwork=None):
     """Write a resumable checkpoint atomically (temporary file + replace)."""
     u_ens = np.concatenate([record["u"] for record in dataset])
     f_ens = np.concatenate([record["f"] for record in dataset])
@@ -168,6 +203,12 @@ def _save_checkpoint(path, *, phi, fc, temperature, cutoff, nat, weight_policy,
         "completed_evaluations": int(completed_evaluations),
         "production_count": int(production_count),
         "rng_state": np.array(rng.bit_generator.state, dtype=object),
+        # Absolute so --resume finds the original workdir from any cwd.
+        "directory": "" if directory is None else str(Path(directory).resolve()),
+        "command": "" if command is None else str(command),
+        "calc": "" if calc is None else str(calc),
+        "dfset": "" if dfset is None else str(dfset),
+        "nwork": None if nwork is None else int(nwork),
     }
     if structure is not None:
         # Resume must fail loudly if a different structure is supplied: the
@@ -444,6 +485,9 @@ def run(
     verbose=True,
     energy0=None,
     nwork=1,
+    command=None,
+    calc=None,
+    dfset=None,
 ):
     """Run the complete canonical sampling pipeline.
 
@@ -483,20 +527,22 @@ def run(
     raw_output = output_path.with_stem(output_path.stem + "_raw")
     burnin_output = output_path.with_stem(output_path.stem + "_burnin")
     checkpoint_output = output_path.with_suffix(".npz")
+    # Data is expensive: a fresh run must never append to or truncate an
+    # existing calculation. Stop before any calculator or file write.
+    existing = [p for p in (output_path, raw_output, burnin_output,
+                            checkpoint_output) if p.exists()]
+    if existing:
+        names = ", ".join(str(p) for p in existing)
+        raise ExistingRunError(
+            f"Refusing to start: calculation data already exists ({names}). "
+            "No files were changed. Use --resume with the checkpoint to "
+            "continue this calculation, or choose a fresh -d/--dfset and "
+            "-W/--workdir."
+        )
     workdir_str = str(directory) if directory else "unknown"
     raw_comment = f"workdir: {workdir_str}"
     raw_number = get_dfset_len(raw_output)
     burnin_number = get_dfset_len(burnin_output)
-    if raw_number:
-        reporter.warn(
-            f"Appending to existing DFSET_raw ({raw_output}, {raw_number} entries); "
-            "reruns can duplicate samples"
-        )
-    if burnin_number:
-        reporter.warn(
-            f"Appending to existing DFSET_burnin ({burnin_output}, "
-            f"{burnin_number} entries); reruns can duplicate samples"
-        )
 
     def save_checkpoint():
         _save_checkpoint(
@@ -523,6 +569,11 @@ def run(
             production_count=state.production_count,
             rng=rng,
             structure=cryst,
+            directory=directory,
+            command=command,
+            calc=calc,
+            dfset=Path(output).name,
+            nwork=nwork,
         )
 
     state = _run_state(
@@ -647,7 +698,10 @@ def resume_from_checkpoint(
     output=None,
     verbose=True,
     energy0=None,
-    nwork=1,
+    nwork=None,
+    command=None,
+    calc=None,
+    dfset=None,
 ):
     """Resume canonical sampling from a checkpoint file.
 
@@ -682,7 +736,8 @@ def resume_from_checkpoint(
     force_threshold : float, optional
         New force threshold (overrides checkpoint).
     directory : str or Path, optional
-        Work directory for DFT calculations. Not stored in the checkpoint.
+        Work directory for DFT calculations. Restored from the checkpoint when
+        omitted; pass this explicitly to move the calculation.
     output : str or Path, optional
         Output DFSET path. Defaults to the checkpoint path with a ``.dat``
         suffix.
@@ -694,6 +749,24 @@ def resume_from_checkpoint(
     dict
         Same as :func:`run`.
     """
+    data = np.load(checkpoint_path, allow_pickle=True)
+
+    # Restore the invocation parameters the checkpoint knows about. An
+    # explicit argument always wins; this is what makes --resume usable from
+    # any directory, including the original work directory.
+    if directory is None and "directory" in data.files:
+        directory = str(data["directory"]) or None
+    if nwork is None and "nwork" in data.files:
+        saved = data["nwork"]
+        nwork = None if saved.shape == () and saved.item() is None else int(saved)
+    nwork = 1 if nwork is None else nwork
+    if command is None and "command" in data.files:
+        command = str(data["command"])
+    if calc is None and "calc" in data.files:
+        calc = str(data["calc"])
+    if dfset is None and "dfset" in data.files:
+        dfset = str(data["dfset"])
+
     output = str(output or Path(checkpoint_path).with_suffix(".dat"))
     output_path = Path(output)
     raw_output = output_path.with_stem(output_path.stem + "_raw")
@@ -704,18 +777,6 @@ def resume_from_checkpoint(
     reporter = ProgressReporter(verbose=verbose)
     raw_number = get_dfset_len(raw_output)
     burnin_number = get_dfset_len(burnin_output)
-    if raw_number:
-        reporter.warn(
-            f"Appending to existing DFSET_raw ({raw_output}, {raw_number} entries); "
-            "reruns can duplicate samples"
-        )
-    if burnin_number:
-        reporter.warn(
-            f"Appending to existing DFSET_burnin ({burnin_output}, "
-            f"{burnin_number} entries); reruns can duplicate samples"
-        )
-
-    data = np.load(checkpoint_path, allow_pickle=True)
 
     # Load checkpoint data
     phi = data["phi"]
@@ -765,6 +826,12 @@ def resume_from_checkpoint(
     if dft_budget is None:
         saved = data["dft_budget"].item() if data["dft_budget"].shape == () else data["dft_budget"]
         dft_budget = int(saved) if saved is not None else None
+
+    reporter.info(
+        f"Restored parameters: workdir={workdir_str}, T={temperature:g} K, "
+        f"cutoff={cutoff}, n_train={n_train}, n_eval={n_eval}, seed={seed}, "
+        f"policy={weight_policy}, tau={tau}, nwork={nwork}, E0={energy0:.6f}"
+    )
 
     # Restore dataset
     u_ens = data["dataset_u"]
@@ -857,6 +924,11 @@ def resume_from_checkpoint(
             production_count=state.production_count,
             rng=rng,
             structure=cryst,
+            directory=directory,
+            command=command,
+            calc=calc,
+            dfset=Path(output).name,
+            nwork=nwork,
         )
 
     state = _run_state(
