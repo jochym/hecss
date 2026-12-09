@@ -1488,7 +1488,7 @@ when running from an installation.</p>
 <p>The sampler is installed as the <code>hecss_sampler</code> command:</p>
 <div class="language-text highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>$ hecss_sampler -V
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>HECSS, version 0.8.0
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>HECSS, version 0.8.1
 <a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>High Efficiency Configuration Space Sampler
 <a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>(C) 2021-2024 by Paweł T. Jochym
 <a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>    License: GPL v3 or later
@@ -1712,74 +1712,77 @@ sampler (<code>hecss.pipeline</code>). It replaces the legacy <code>hecss_sample
 amplitude-feedback loop (<code>hecss.core.HECSS</code>, deprecated).</p>
 <div class="language-text highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>$ hecss_canonical -V
 <a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>
-<a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a>HECSS, version 0.8.0
+<a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a>HECSS, version 0.8.1
 <a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a>High Efficiency Configuration Space Sampler
 <a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a>(C) 2021-2024 by Paweł T. Jochym
 <a id="__codelineno-17-6" name="__codelineno-17-6" href="#__codelineno-17-6"></a>    License: GPL v3 or later
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a>$ hecss_canonical --help
 <a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a>
-<a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a>Usage: hecss-canonical [OPTIONS] FNAME
+<a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a>Usage: hecss-canonical [OPTIONS] [FNAME]
 <a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a>
 <a id="__codelineno-18-5" name="__codelineno-18-5" href="#__codelineno-18-5"></a>  Run the fit → generate → reweight canonical sampler on FNAME.
 <a id="__codelineno-18-6" name="__codelineno-18-6" href="#__codelineno-18-6"></a>
 <a id="__codelineno-18-7" name="__codelineno-18-7" href="#__codelineno-18-7"></a>  DFSET_raw.dat holds production samples only and is append-only: completed DFT
 <a id="__codelineno-18-8" name="__codelineno-18-8" href="#__codelineno-18-8"></a>  batches are written immediately, and an existing file is never truncated.
 <a id="__codelineno-18-9" name="__codelineno-18-9" href="#__codelineno-18-9"></a>  Bootstrap and training samples go to DFSET_burnin.dat and are used only to
-<a id="__codelineno-18-10" name="__codelineno-18-10" href="#__codelineno-18-10"></a>  build the interaction model. Appending warns because reruns can duplicate
-<a id="__codelineno-18-11" name="__codelineno-18-11" href="#__codelineno-18-11"></a>  samples.
-<a id="__codelineno-18-12" name="__codelineno-18-12" href="#__codelineno-18-12"></a>
-<a id="__codelineno-18-13" name="__codelineno-18-13" href="#__codelineno-18-13"></a>Options:
-<a id="__codelineno-18-14" name="__codelineno-18-14" href="#__codelineno-18-14"></a>  -W, --workdir PATH              Work directory for calculator files.
-<a id="__codelineno-18-15" name="__codelineno-18-15" href="#__codelineno-18-15"></a>  -T, --temp FLOAT                Target temperature in Kelvin.
-<a id="__codelineno-18-16" name="__codelineno-18-16" href="#__codelineno-18-16"></a>  -C, --calc [VASP|EMT|Tersoff|KIM]
-<a id="__codelineno-18-17" name="__codelineno-18-17" href="#__codelineno-18-17"></a>                                  Calculator: VASP, EMT, Tersoff, or KIM
-<a id="__codelineno-18-18" name="__codelineno-18-18" href="#__codelineno-18-18"></a>                                  (OpenKIM).
-<a id="__codelineno-18-19" name="__codelineno-18-19" href="#__codelineno-18-19"></a>  -d, --dfset TEXT                Output DFSET file name.
-<a id="__codelineno-18-20" name="__codelineno-18-20" href="#__codelineno-18-20"></a>  --cutoff TEXT                   Interaction cutoff: integer = coordination
-<a id="__codelineno-18-21" name="__codelineno-18-21" href="#__codelineno-18-21"></a>                                  shells, float = Angstrom. Default: 2 (first
-<a id="__codelineno-18-22" name="__codelineno-18-22" href="#__codelineno-18-22"></a>                                  two shells).
-<a id="__codelineno-18-23" name="__codelineno-18-23" href="#__codelineno-18-23"></a>  --n-train INTEGER               Training samples in block 0; production
-<a id="__codelineno-18-24" name="__codelineno-18-24" href="#__codelineno-18-24"></a>                                  samples are controlled by -N/--n-eval.
-<a id="__codelineno-18-25" name="__codelineno-18-25" href="#__codelineno-18-25"></a>  -N, --nsamples, --n-eval INTEGER
-<a id="__codelineno-18-26" name="__codelineno-18-26" href="#__codelineno-18-26"></a>                                  Target total production samples; on resume,
-<a id="__codelineno-18-27" name="__codelineno-18-27" href="#__codelineno-18-27"></a>                                  adds missing samples up to this target.
-<a id="__codelineno-18-28" name="__codelineno-18-28" href="#__codelineno-18-28"></a>  --n-out, --ensemble-size INTEGER
-<a id="__codelineno-18-29" name="__codelineno-18-29" href="#__codelineno-18-29"></a>                                  Number of reweighted entries in DFSET.dat;
-<a id="__codelineno-18-30" name="__codelineno-18-30" href="#__codelineno-18-30"></a>                                  does not change DFSET_raw.dat or
-<a id="__codelineno-18-31" name="__codelineno-18-31" href="#__codelineno-18-31"></a>                                  DFSET_burnin.dat.
-<a id="__codelineno-18-32" name="__codelineno-18-32" href="#__codelineno-18-32"></a>  -k, --nwork INTEGER             Number of parallel workers for DFT evaluations
-<a id="__codelineno-18-33" name="__codelineno-18-33" href="#__codelineno-18-33"></a>                                  (default: 1).
-<a id="__codelineno-18-34" name="__codelineno-18-34" href="#__codelineno-18-34"></a>  -s, --seed INTEGER              Random seed.
-<a id="__codelineno-18-35" name="__codelineno-18-35" href="#__codelineno-18-35"></a>  --weight-policy [canonical|coverage|canonical-last]
-<a id="__codelineno-18-36" name="__codelineno-18-36" href="#__codelineno-18-36"></a>                                  Ensemble weighting policy (default: canonical;
-<a id="__codelineno-18-37" name="__codelineno-18-37" href="#__codelineno-18-37"></a>                                  resume keeps checkpoint).
-<a id="__codelineno-18-38" name="__codelineno-18-38" href="#__codelineno-18-38"></a>  --tau FLOAT                     Tempering factor for the coverage policy
-<a id="__codelineno-18-39" name="__codelineno-18-39" href="#__codelineno-18-39"></a>                                  (default: 1.0; resume keeps checkpoint).
-<a id="__codelineno-18-40" name="__codelineno-18-40" href="#__codelineno-18-40"></a>  --dft-budget INTEGER            Maximum number of DFT evaluations.
-<a id="__codelineno-18-41" name="__codelineno-18-41" href="#__codelineno-18-41"></a>  -A, --max-ablocks, --max-blocks, --max-adaptive-blocks INTEGER
-<a id="__codelineno-18-42" name="__codelineno-18-42" href="#__codelineno-18-42"></a>                                  Additional adaptive blocks only; default 0.
-<a id="__codelineno-18-43" name="__codelineno-18-43" href="#__codelineno-18-43"></a>                                  Production top-up is controlled by -N.
-<a id="__codelineno-18-44" name="__codelineno-18-44" href="#__codelineno-18-44"></a>  --ess-threshold FLOAT           ESS stopping fraction (default: 0.5 /
-<a id="__codelineno-18-45" name="__codelineno-18-45" href="#__codelineno-18-45"></a>                                  checkpoint).
-<a id="__codelineno-18-46" name="__codelineno-18-46" href="#__codelineno-18-46"></a>  --force-threshold FLOAT         Force-residual stopping threshold (default:
-<a id="__codelineno-18-47" name="__codelineno-18-47" href="#__codelineno-18-47"></a>                                  0.3 / checkpoint).
-<a id="__codelineno-18-48" name="__codelineno-18-48" href="#__codelineno-18-48"></a>  -c, --command TEXT              Command to run VASP.
-<a id="__codelineno-18-49" name="__codelineno-18-49" href="#__codelineno-18-49"></a>  --tersoff-file PATH             Path to Tersoff potential file (required for
-<a id="__codelineno-18-50" name="__codelineno-18-50" href="#__codelineno-18-50"></a>                                  Tersoff calculator).
-<a id="__codelineno-18-51" name="__codelineno-18-51" href="#__codelineno-18-51"></a>  --kim-model TEXT                OpenKIM model ID (required for KIM
-<a id="__codelineno-18-52" name="__codelineno-18-52" href="#__codelineno-18-52"></a>                                  calculator).
-<a id="__codelineno-18-53" name="__codelineno-18-53" href="#__codelineno-18-53"></a>  -q, --quiet                     Suppress progress output.
-<a id="__codelineno-18-54" name="__codelineno-18-54" href="#__codelineno-18-54"></a>  --energy0 FLOAT                 Reference energy E0 (eV/cell); overrides E0
-<a id="__codelineno-18-55" name="__codelineno-18-55" href="#__codelineno-18-55"></a>                                  read from the complete `sc` calculation. If
-<a id="__codelineno-18-56" name="__codelineno-18-56" href="#__codelineno-18-56"></a>                                  not provided, E0 is taken from `sc`.
-<a id="__codelineno-18-57" name="__codelineno-18-57" href="#__codelineno-18-57"></a>  -R, --recompute-e0              Recompute E0 (step 0) instead of using the
-<a id="__codelineno-18-58" name="__codelineno-18-58" href="#__codelineno-18-58"></a>                                  converged energy from the complete `sc`
-<a id="__codelineno-18-59" name="__codelineno-18-59" href="#__codelineno-18-59"></a>                                  calculation.
-<a id="__codelineno-18-60" name="__codelineno-18-60" href="#__codelineno-18-60"></a>  --resume PATH                   Resume from checkpoint file (.npz) to continue
-<a id="__codelineno-18-61" name="__codelineno-18-61" href="#__codelineno-18-61"></a>                                  adaptive refinement.
-<a id="__codelineno-18-62" name="__codelineno-18-62" href="#__codelineno-18-62"></a>  -V, --version                   Show the version and exit.
-<a id="__codelineno-18-63" name="__codelineno-18-63" href="#__codelineno-18-63"></a>  -h, --help                      Show this message and exit.
+<a id="__codelineno-18-10" name="__codelineno-18-10" href="#__codelineno-18-10"></a>  build the interaction model. A fresh run refuses to start when any of these
+<a id="__codelineno-18-11" name="__codelineno-18-11" href="#__codelineno-18-11"></a>  files already exist; use --resume to continue, or a different -W/--workdir or
+<a id="__codelineno-18-12" name="__codelineno-18-12" href="#__codelineno-18-12"></a>  -d/--dfset for a new calculation.
+<a id="__codelineno-18-13" name="__codelineno-18-13" href="#__codelineno-18-13"></a>
+<a id="__codelineno-18-14" name="__codelineno-18-14" href="#__codelineno-18-14"></a>Options:
+<a id="__codelineno-18-15" name="__codelineno-18-15" href="#__codelineno-18-15"></a>  --show-params PATH              Print the parameters saved in a checkpoint
+<a id="__codelineno-18-16" name="__codelineno-18-16" href="#__codelineno-18-16"></a>                                  (.npz) and exit.
+<a id="__codelineno-18-17" name="__codelineno-18-17" href="#__codelineno-18-17"></a>  -W, --workdir PATH              Work directory for calculator files.
+<a id="__codelineno-18-18" name="__codelineno-18-18" href="#__codelineno-18-18"></a>  -T, --temp FLOAT                Target temperature in Kelvin.
+<a id="__codelineno-18-19" name="__codelineno-18-19" href="#__codelineno-18-19"></a>  -C, --calc [VASP|EMT|Tersoff|KIM]
+<a id="__codelineno-18-20" name="__codelineno-18-20" href="#__codelineno-18-20"></a>                                  Calculator: VASP, EMT, Tersoff, or KIM
+<a id="__codelineno-18-21" name="__codelineno-18-21" href="#__codelineno-18-21"></a>                                  (OpenKIM).
+<a id="__codelineno-18-22" name="__codelineno-18-22" href="#__codelineno-18-22"></a>  -d, --dfset TEXT                Output DFSET file name.
+<a id="__codelineno-18-23" name="__codelineno-18-23" href="#__codelineno-18-23"></a>  --cutoff TEXT                   Interaction cutoff: integer = coordination
+<a id="__codelineno-18-24" name="__codelineno-18-24" href="#__codelineno-18-24"></a>                                  shells, float = Angstrom. Default: 2 (first
+<a id="__codelineno-18-25" name="__codelineno-18-25" href="#__codelineno-18-25"></a>                                  two shells).
+<a id="__codelineno-18-26" name="__codelineno-18-26" href="#__codelineno-18-26"></a>  --n-train INTEGER               Training samples in block 0; production
+<a id="__codelineno-18-27" name="__codelineno-18-27" href="#__codelineno-18-27"></a>                                  samples are controlled by -N/--n-eval.
+<a id="__codelineno-18-28" name="__codelineno-18-28" href="#__codelineno-18-28"></a>  -N, --nsamples, --n-eval INTEGER
+<a id="__codelineno-18-29" name="__codelineno-18-29" href="#__codelineno-18-29"></a>                                  Target total production samples; on resume,
+<a id="__codelineno-18-30" name="__codelineno-18-30" href="#__codelineno-18-30"></a>                                  adds missing samples up to this target.
+<a id="__codelineno-18-31" name="__codelineno-18-31" href="#__codelineno-18-31"></a>  --n-out, --ensemble-size INTEGER
+<a id="__codelineno-18-32" name="__codelineno-18-32" href="#__codelineno-18-32"></a>                                  Number of reweighted entries in DFSET.dat;
+<a id="__codelineno-18-33" name="__codelineno-18-33" href="#__codelineno-18-33"></a>                                  does not change DFSET_raw.dat or
+<a id="__codelineno-18-34" name="__codelineno-18-34" href="#__codelineno-18-34"></a>                                  DFSET_burnin.dat.
+<a id="__codelineno-18-35" name="__codelineno-18-35" href="#__codelineno-18-35"></a>  -k, --nwork INTEGER             Number of parallel workers for DFT evaluations
+<a id="__codelineno-18-36" name="__codelineno-18-36" href="#__codelineno-18-36"></a>                                  (default: 1).
+<a id="__codelineno-18-37" name="__codelineno-18-37" href="#__codelineno-18-37"></a>  -s, --seed INTEGER              Random seed.
+<a id="__codelineno-18-38" name="__codelineno-18-38" href="#__codelineno-18-38"></a>  --weight-policy [canonical|coverage|canonical-last]
+<a id="__codelineno-18-39" name="__codelineno-18-39" href="#__codelineno-18-39"></a>                                  Ensemble weighting policy (default: canonical;
+<a id="__codelineno-18-40" name="__codelineno-18-40" href="#__codelineno-18-40"></a>                                  resume keeps checkpoint).
+<a id="__codelineno-18-41" name="__codelineno-18-41" href="#__codelineno-18-41"></a>  --tau FLOAT                     Tempering factor for the coverage policy
+<a id="__codelineno-18-42" name="__codelineno-18-42" href="#__codelineno-18-42"></a>                                  (default: 1.0; resume keeps checkpoint).
+<a id="__codelineno-18-43" name="__codelineno-18-43" href="#__codelineno-18-43"></a>  --dft-budget INTEGER            Maximum number of DFT evaluations.
+<a id="__codelineno-18-44" name="__codelineno-18-44" href="#__codelineno-18-44"></a>  -A, --max-ablocks, --max-blocks, --max-adaptive-blocks INTEGER
+<a id="__codelineno-18-45" name="__codelineno-18-45" href="#__codelineno-18-45"></a>                                  Additional adaptive blocks only; default 0.
+<a id="__codelineno-18-46" name="__codelineno-18-46" href="#__codelineno-18-46"></a>                                  Production top-up is controlled by -N.
+<a id="__codelineno-18-47" name="__codelineno-18-47" href="#__codelineno-18-47"></a>  --ess-threshold FLOAT           ESS stopping fraction (default: 0.5 /
+<a id="__codelineno-18-48" name="__codelineno-18-48" href="#__codelineno-18-48"></a>                                  checkpoint).
+<a id="__codelineno-18-49" name="__codelineno-18-49" href="#__codelineno-18-49"></a>  --force-threshold FLOAT         Force-residual stopping threshold (default:
+<a id="__codelineno-18-50" name="__codelineno-18-50" href="#__codelineno-18-50"></a>                                  0.3 / checkpoint).
+<a id="__codelineno-18-51" name="__codelineno-18-51" href="#__codelineno-18-51"></a>  -c, --command TEXT              Command to run VASP.
+<a id="__codelineno-18-52" name="__codelineno-18-52" href="#__codelineno-18-52"></a>  --tersoff-file PATH             Path to Tersoff potential file (required for
+<a id="__codelineno-18-53" name="__codelineno-18-53" href="#__codelineno-18-53"></a>                                  Tersoff calculator).
+<a id="__codelineno-18-54" name="__codelineno-18-54" href="#__codelineno-18-54"></a>  --kim-model TEXT                OpenKIM model ID (required for KIM
+<a id="__codelineno-18-55" name="__codelineno-18-55" href="#__codelineno-18-55"></a>                                  calculator).
+<a id="__codelineno-18-56" name="__codelineno-18-56" href="#__codelineno-18-56"></a>  -q, --quiet                     Suppress progress output.
+<a id="__codelineno-18-57" name="__codelineno-18-57" href="#__codelineno-18-57"></a>  --energy0 FLOAT                 Reference energy E0 (eV/cell); overrides E0
+<a id="__codelineno-18-58" name="__codelineno-18-58" href="#__codelineno-18-58"></a>                                  read from the complete `sc` calculation. If
+<a id="__codelineno-18-59" name="__codelineno-18-59" href="#__codelineno-18-59"></a>                                  not provided, E0 is taken from `sc`.
+<a id="__codelineno-18-60" name="__codelineno-18-60" href="#__codelineno-18-60"></a>  -R, --recompute-e0              Recompute E0 (step 0) instead of using the
+<a id="__codelineno-18-61" name="__codelineno-18-61" href="#__codelineno-18-61"></a>                                  converged energy from the complete `sc`
+<a id="__codelineno-18-62" name="__codelineno-18-62" href="#__codelineno-18-62"></a>                                  calculation.
+<a id="__codelineno-18-63" name="__codelineno-18-63" href="#__codelineno-18-63"></a>  --resume PATH                   Resume from checkpoint file (.npz) to continue
+<a id="__codelineno-18-64" name="__codelineno-18-64" href="#__codelineno-18-64"></a>                                  adaptive refinement.
+<a id="__codelineno-18-65" name="__codelineno-18-65" href="#__codelineno-18-65"></a>  -V, --version                   Show the version and exit.
+<a id="__codelineno-18-66" name="__codelineno-18-66" href="#__codelineno-18-66"></a>  -h, --help                      Show this message and exit.
 </code></pre></div>
 <div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a>hecss_canonical<span class="w"> </span>FNAME<span class="w"> </span>-T<span class="w"> </span><span class="m">300</span><span class="w"> </span>-W<span class="w"> </span>WORK<span class="w"> </span>-N<span class="w"> </span><span class="m">10</span><span class="w"> </span>--cutoff<span class="w"> </span><span class="m">3</span><span class="w"> </span>-C<span class="w"> </span>VASP<span class="w"> </span>-c<span class="w"> </span>./run-calc<span class="w"> </span>-s<span class="w"> </span><span class="m">666</span>
 </code></pre></div>
@@ -1821,16 +1824,15 @@ amplitude-feedback loop (<code>hecss.core.HECSS</code>, deprecated).</p>
   <strong>additional adaptive blocks</strong> — a fresh run also takes one production
   batch, and a resume adds up to that many new adaptive batches. Production
   top-up is controlled by <code>-N/--n-eval</code>, independently of <code>max_blocks</code>.
-  Most defaults are restored from the checkpoint on resume, but
-  <code>-A/--max-ablocks</code> defaults to 0 in the CLI. Stage 4 is skipped if already
-  converged, <code>max_blocks</code> is 0, or the DFT budget is spent.</li>
+  All omitted options are restored from the checkpoint on resume, including
+  <code>-A/--max-ablocks</code>, <code>-W/--workdir</code> and <code>-k/--nwork</code>. Stage 4 is skipped if
+  already converged, <code>max_blocks</code> is 0, or the DFT budget is spent.</li>
 </ul>
 <h3 id="outputs">Outputs<a class="headerlink" href="#outputs" title="Permanent link">&para;</a></h3>
 <p><code>WORK/DFSET.dat</code> (reweighted + multiplicities; <code>n_out</code>; per-atom <code>E/nat</code>;
 <code>## workdir:</code>), <code>WORK/DFSET_raw.dat</code> (production/adaptive samples only;
 append-only: each successful DFT evaluation is written as soon as it finishes;
-existing files are never truncated and a rerun emits a warning about possible
-duplicate samples), <code>WORK/DFSET_burnin.dat</code> (bootstrap + <code>n_train</code> training
+existing files are never truncated), <code>WORK/DFSET_burnin.dat</code> (bootstrap + <code>n_train</code> training
 samples; append-only; excluded from weighting, resampling and statistics),
 <code>WORK/DFSET.npz</code> (checkpoint; rewritten atomically after the short-range fit
 and after every successful production/adaptive evaluation), <code>WORK/NNNN/</code>,
@@ -1838,6 +1840,13 @@ progress
 <code>[STAGE]/[BLOCK]/[DECIDE]/[INFO]</code>. Final <code>ESS</code>, <code>force residual</code>,
 <code>DFT evaluations</code> (count of completed calculator calls, not reserved task
 IDs). Legacy <code>hecss_sampler</code> unaffected.</p>
+<p>A fresh run never reuses an existing <code>DFSET.dat</code>, <code>DFSET_raw.dat</code>,
+<code>DFSET_burnin.dat</code> or <code>DFSET.npz</code>: if any of them is present it stops with a
+clear message before any calculator call or file write. Use <code>--resume</code> to
+continue the calculation, or a new <code>-W/--workdir</code> / <code>-d/--dfset</code> to start a
+different one. Inspect the saved parameters without touching the data with:</p>
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a>hecss_canonical<span class="w"> </span>--show-params<span class="w"> </span>WORK/DFSET.npz
+</code></pre></div>
 <p>If a DFT evaluation fails, successful samples from the same batch remain in
 <code>DFSET_raw.dat</code> and the checkpoint, and the run raises with the failed task
 IDs. A resume with a working calculator tops up the missing production
@@ -1849,28 +1858,29 @@ reserved task IDs for configurations that never ran are not charged. If no
 production sample survived, resume writes an empty ensemble with an
 explanatory comment instead of failing during output.</p>
 <h3 id="continue-a-previous-calculation-npz-resume">Continue a previous calculation (<code>.npz</code>, <code>--resume</code>)<a class="headerlink" href="#continue-a-previous-calculation-npz-resume" title="Permanent link">&para;</a></h3>
-<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a>hecss_canonical<span class="w"> </span>FNAME<span class="w"> </span>-W<span class="w"> </span>WORK<span class="w"> </span>-C<span class="w"> </span>VASP<span class="w"> </span>-c<span class="w"> </span>./run-calc<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a><span class="w">  </span>--resume<span class="w"> </span>WORK/DFSET.npz<span class="w"> </span>-k<span class="w"> </span><span class="m">3</span><span class="w"> </span>-s<span class="w"> </span><span class="m">666</span>
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a>hecss_canonical<span class="w"> </span>FNAME<span class="w"> </span>-W<span class="w"> </span>WORK<span class="w"> </span>-C<span class="w"> </span>VASP<span class="w"> </span>-c<span class="w"> </span>./run-calc<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a><span class="w">  </span>--resume<span class="w"> </span>WORK/DFSET.npz<span class="w"> </span>-k<span class="w"> </span><span class="m">3</span><span class="w"> </span>-s<span class="w"> </span><span class="m">666</span>
 </code></pre></div>
 <p>or Python:</p>
-<div class="language-python highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">hecss.pipeline</span><span class="w"> </span><span class="kn">import</span> <span class="n">resume_from_checkpoint</span>
-<a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a><span class="kn">import</span><span class="w"> </span><span class="nn">ase.io</span>
-<a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a>
-<a id="__codelineno-21-4" name="__codelineno-21-4" href="#__codelineno-21-4"></a><span class="n">resume_from_checkpoint</span><span class="p">(</span>
-<a id="__codelineno-21-5" name="__codelineno-21-5" href="#__codelineno-21-5"></a>    <span class="s2">"WORK/DFSET.npz"</span><span class="p">,</span> <span class="n">calculator</span><span class="p">,</span>
-<a id="__codelineno-21-6" name="__codelineno-21-6" href="#__codelineno-21-6"></a>    <span class="n">cryst</span><span class="o">=</span><span class="n">ase</span><span class="o">.</span><span class="n">io</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="s2">"sc/CONTCAR"</span><span class="p">),</span>     <span class="c1"># required; checked against the stored fingerprint</span>
-<a id="__codelineno-21-7" name="__codelineno-21-7" href="#__codelineno-21-7"></a>    <span class="n">n_eval</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">nwork</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">666</span><span class="p">,</span>
-<a id="__codelineno-21-8" name="__codelineno-21-8" href="#__codelineno-21-8"></a>    <span class="n">output</span><span class="o">=</span><span class="s2">"WORK/DFSET.dat"</span><span class="p">,</span> <span class="n">directory</span><span class="o">=</span><span class="s2">"WORK"</span><span class="p">,</span>
-<a id="__codelineno-21-9" name="__codelineno-21-9" href="#__codelineno-21-9"></a><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">hecss.pipeline</span><span class="w"> </span><span class="kn">import</span> <span class="n">resume_from_checkpoint</span>
+<a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a><span class="kn">import</span><span class="w"> </span><span class="nn">ase.io</span>
+<a id="__codelineno-22-3" name="__codelineno-22-3" href="#__codelineno-22-3"></a>
+<a id="__codelineno-22-4" name="__codelineno-22-4" href="#__codelineno-22-4"></a><span class="n">resume_from_checkpoint</span><span class="p">(</span>
+<a id="__codelineno-22-5" name="__codelineno-22-5" href="#__codelineno-22-5"></a>    <span class="s2">"WORK/DFSET.npz"</span><span class="p">,</span> <span class="n">calculator</span><span class="p">,</span>
+<a id="__codelineno-22-6" name="__codelineno-22-6" href="#__codelineno-22-6"></a>    <span class="n">cryst</span><span class="o">=</span><span class="n">ase</span><span class="o">.</span><span class="n">io</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="s2">"sc/CONTCAR"</span><span class="p">),</span>     <span class="c1"># required; checked against the stored fingerprint</span>
+<a id="__codelineno-22-7" name="__codelineno-22-7" href="#__codelineno-22-7"></a>    <span class="n">n_eval</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">nwork</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">666</span><span class="p">,</span>
+<a id="__codelineno-22-8" name="__codelineno-22-8" href="#__codelineno-22-8"></a>    <span class="n">output</span><span class="o">=</span><span class="s2">"WORK/DFSET.dat"</span><span class="p">,</span> <span class="n">directory</span><span class="o">=</span><span class="s2">"WORK"</span><span class="p">,</span>
+<a id="__codelineno-22-9" name="__codelineno-22-9" href="#__codelineno-22-9"></a><span class="p">)</span>
 </code></pre></div>
 <ul>
 <li>Checkpoint auto-saved as <code>DFSET.npz</code>. Restores <code>phi</code>, <code>fc</code>, accumulated
   dataset, <code>temperature</code>, <code>cutoff</code>, <code>nat</code>, <code>energy0</code>, <code>weight_policy</code>,
   <code>tau</code>, <code>n_eval</code> (target production-block count), <code>n_out</code>, <code>n_train</code>,
   <code>seed</code>, <code>ess_threshold</code>, <code>force_threshold</code>, <code>max_blocks</code>, <code>dft_budget</code>,
-  <code>task_counter</code> and the generator state, so a
-  fixed-seed resume continues the proposal stream rather than replaying it.
-  The checkpoint also stores a structure fingerprint (cell, atomic numbers
+  <code>directory</code>, <code>nwork</code>, <code>calc</code>, <code>command</code>, <code>dfset</code>, <code>task_counter</code> and the
+  generator state, so a fixed-seed resume continues the proposal stream
+  rather than replaying it. <code>--show-params CHECKPOINT.npz</code> prints all stored
+  parameters. The checkpoint also stores a structure fingerprint (cell, atomic numbers
   and reference positions); <code>cryst</code>/FNAME is required and is validated before
   any DFT work. Omitted options are restored; pass <code>--n-out</code> to override the
   stored ensemble size. Checkpoints written before the fingerprint or RNG
