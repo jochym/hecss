@@ -50,6 +50,15 @@ work is done. Items marked "on request" are deliberately deferred.
       release, then remove it and update `docs/api/{monitor,xscale}.md`.
       Alias removal is deferred to 0.8.
 
+## Production ensemble fix
+
+- [x] Shape `DFSET.dat` with the legacy energy-histogram algorithm used by
+      `reshape_sample`, keeping every production sample. On real VASP runs
+      (2x2x2 SiC, 100 production samples) the old systematic resampling left
+      43/10 unique energies at 300/1500 K (ESS 6.0/2.5); the shaped ensemble
+      keeps all 100 and matches the target distribution. Canonical weights
+      remain the ESS diagnostic.
+
 ## On request (deferred)
 
 - [ ] Make the bootstrap/training phase resumable. A failure there preserves

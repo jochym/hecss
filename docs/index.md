@@ -72,7 +72,8 @@ hecss_canonical sc/CONTCAR -W WORK -C VASP -c ./run-calc --resume WORK/DFSET.npz
 Exact canonical `p(u) ∝ exp(-U_DFT/k_BT)` via harmonic Φ fit (ALM),
 exact normal-mode Gaussian proposal, rigorous importance reweighting
 (`canonical`/`coverage`/`canonical-last`), ESS + force-residual
-adaptive refinement, systematic resampling, `nwork` parallel DFT with
+adaptive refinement, energy-histogram ensemble shaping as in
+`reshape_sample`, `nwork` parallel DFT with
 parallel-safe calculator cloning, `.npz` checkpoint + `resume_from_checkpoint`.
 Reproducible with fixed `-s`. See
 [Background: canonical sampler](background.md#canonical-configuration-sampler-fit-generate-reweight),

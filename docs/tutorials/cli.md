@@ -212,11 +212,13 @@ hecss_canonical FNAME -T 300 -W WORK -N 10 --cutoff 3 -C VASP -c ./run-calc -s 6
 
 ### Outputs
 
-`WORK/DFSET.dat` (reweighted + multiplicities; `n_out`; per-atom `E/nat`;
-`## workdir:`), `WORK/DFSET_raw.dat` (production/adaptive samples only;
-append-only: each successful DFT evaluation is written as soon as it finishes;
-existing files are never truncated), `WORK/DFSET_burnin.dat` (bootstrap + `n_train` training
-samples; append-only; excluded from weighting, resampling and statistics),
+`WORK/DFSET.dat` (histogram-shaped ensemble + multiplicities; `n_out` entries
+when set, otherwise about 4× the production batch with every sample kept;
+per-atom `E/nat`; `## workdir:`), `WORK/DFSET_raw.dat` (production/adaptive
+samples only; append-only: each successful DFT evaluation is written as soon as
+it finishes; existing files are never truncated), `WORK/DFSET_burnin.dat`
+(bootstrap + `n_train` training samples; append-only; excluded from ensemble
+shaping, weighting and statistics),
 `WORK/DFSET.npz` (checkpoint; rewritten atomically after the short-range fit
 and after every successful production/adaptive evaluation), `WORK/NNNN/`,
 progress

@@ -399,11 +399,17 @@ enter the weights; it is a diagnostic and a stopping rule (with ESS).
 
 ### Systematic resampling
 
-To produce an unweighted output, weights are converted to integer
+When an exact output size is requested, weights are converted to integer
 multiplicities $\{m_i\}$, $\sum_i m_i = M$, by **systematic (low-variance)
 resampling**: $M$ ordered uniform draws spaced $1/M$ mapped through the
 CDF of $w$. High-weight configurations get $m_i\ge1$, low-weight $m_i=0$;
-variance is lower than multinomial resampling.
+variance is lower than multinomial resampling. The default ensemble instead
+uses the legacy energy-histogram shaping of `reshape_sample` (`make_sampling`):
+every configuration is kept at least once and extra copies are assigned to
+match the Gaussian energy target. With small production batches the canonical
+weights have a low ESS, so plain resampling would leave most configurations
+with $m_i=0$ and produce an empty, spiky histogram; ESS remains the diagnostic
+of reweighting quality, not of the written ensemble.
 
 ### Pipeline overview and adaptive refinement
 
@@ -419,7 +425,8 @@ The pipeline instantiates the above (details in the manual):
    refit $\mathbf{\Phi}$ on *all* accumulated data, generate another block,
    reweight, repeat. Refitting improves $q$ hence ESS, but each sample
    keeps its own `log q`, so combining remains exact.
-5. **Systematic resampling** + output.
+5. **Energy-histogram ensemble shaping** + output (systematic resampling is
+   retained only for exact-size `--n-out` requests).
 
 ### Efficiency, reproducibility, and scope
 

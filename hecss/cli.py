@@ -461,7 +461,7 @@ def plot_bands( bands, output, x, sixel, width, height, label, nodecor):
 @click.option('-N', '--nsamples', '--n-eval', 'nsamples', default=None, type=int,
               help='Target total production samples; on resume, adds missing samples up to this target.')
 @click.option('--n-out', '--ensemble-size', 'n_out', default=None, type=int,
-              help='Number of reweighted entries in DFSET.dat; does not change DFSET_raw.dat or DFSET_burnin.dat.')
+              help='Number of entries in DFSET.dat; default: about 4x the production batch, keeping every sample. Does not change DFSET_raw.dat or DFSET_burnin.dat.')
 @click.option('-k', '--nwork', default=1, type=int, help='Number of parallel workers for DFT evaluations (default: 1).')
 @click.option('-s', '--seed', default=None, type=int, help='Random seed.')
 @click.option('--weight-policy', default=None,

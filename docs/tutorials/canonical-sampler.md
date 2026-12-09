@@ -59,7 +59,7 @@ The result dict contains `phi`, `force_constants`, `dataset`, `weights`, `ess`,
 | `--cutoff` | `2` | integer shells or float Å (see above) |
 | `--n-train` | `2` | training samples in block 0 (`1 + n_train` records) |
 | `-N/--nsamples/--n-eval` | unset | target total production samples; on resume, adds missing samples up to this target |
-| `--n-out/--ensemble-size` | all candidates | entries in `DFSET.dat`; does not change `DFSET_raw.dat` or `DFSET_burnin.dat` |
+| `--n-out/--ensemble-size` | ~4× production batch | entries in `DFSET.dat`; every sample kept by default; does not change `DFSET_raw.dat` or `DFSET_burnin.dat` |
 | `-s/--seed` | `None` | random seed |
 | `-k/--nwork` | `1` | parallel DFT workers |
 | `--weight-policy` | `canonical` | `canonical`, `coverage`, `canonical-last` |
@@ -98,14 +98,20 @@ smearing, convergence) belong in the wrapper script.
    refitted from **all** accumulated data and another batch is generated and
    evaluated. This repeats up to `max_blocks` times or until `dft_budget` is
    reached; exhausting the budget warns and still writes the ensemble.
-6. **Ensemble selection**: weights are converted to integer multiplicities
-   by systematic resampling (equally spaced points on the weight CDF) and
-   written as a DFSET. No DFT result is discarded: production samples stay in
-   `DFSET_raw.dat` and burn-in samples in `DFSET_burnin.dat`, and both stay in
-   the fit dataset.
+6. **Ensemble selection**: the output ensemble is shaped by the same
+   energy-histogram algorithm as `reshape_sample` (`get_sample_weights` and
+   `make_sampling`): every production sample is kept and extra copies are
+   assigned to match the Gaussian energy distribution at `T`. Without
+   `--n-out` the ensemble is about four times the production batch; with an
+   explicit `--n-out` it has exactly that many entries. Canonical weights
+   still give the reported ESS, which now describes reweighting quality
+   rather than the written ensemble. No DFT result is discarded: production
+   samples stay in `DFSET_raw.dat` and burn-in samples in
+   `DFSET_burnin.dat`, and both stay in the fit dataset.
 
    Burn-in configurations (block 0) build the interaction model only. They are
-   never weighted, resampled or written to `DFSET.dat`/`DFSET_raw.dat`, so the
+   never weighted, shaped into the ensemble or written to
+    `DFSET.dat`/`DFSET_raw.dat`, so the
    energy histogram and its Gaussian fit describe canonical samples only.
 
 ## Weighting policies
@@ -126,12 +132,15 @@ smearing, convergence) belong in the wrapper script.
   `-N` top-ups are added to the active block so they are not zeroed.
 
 The full weight vector is normalised to mean 1 and ESS is `(Σw)²/Σw²`. Set a
-fixed seed for reproducible weights.
+fixed seed for reproducible weights. ESS is a diagnostic only: the written
+ensemble is shaped by the legacy histogram algorithm above, so a low ESS
+does not translate into an empty or spiky `DFSET.dat`.
 
 ## Outputs
 
-- `WORK/DFSET.dat` — `n_out` entries with integer multiplicities; energies
-  are `(E_DFT − E₀)/nat` in eV/atom.
+- `WORK/DFSET.dat` — exactly `n_out` entries when specified, otherwise about
+  four times the production batch, with every production sample kept at least
+  once; energies are `(E_DFT − E₀)/nat` in eV/atom.
 - `WORK/DFSET_raw.dat` — every production and adaptive sample once, appended
   as soon as its DFT result arrives. Its length need not equal `n_eval` or
   `n_out`. The file is never truncated or overwritten; appending to an existing

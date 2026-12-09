@@ -11,6 +11,7 @@ import numpy as np
 from hecss.alm import fit
 from hecss.evaluate import evaluate
 from hecss.generator import clipped_count, log_proposal_density, sample
+from hecss.optimize import get_sample_weights, make_sampling
 from hecss.reweight import accumulate, systematic_resample, weights
 from hecss.util import get_dfset_len, write_dfset
 
@@ -334,14 +335,17 @@ def _evaluate_batch(state, u, block, *, energy_model=None, log_q=None,
     return energies, forces
 
 
-def _finalize(state, phi, fc, w, ess, residual, *, comment, resumed=False):
-    """Resample, write the ensemble, save the checkpoint and report."""
+def _finalize(state, phi, fc, w, ess, residual, *, temperature, comment,
+              resumed=False):
+    """Shape the ensemble, write it, save the checkpoint and report.
+
+    Output uses the energy-histogram shaping of ``reshape_sample``: with a
+    small production batch the canonical weights alone have a low ESS and
+    systematic resampling would drop most configurations. Canonical weights
+    remain in the report as the ESS diagnostic.
+    """
     reporter = state.reporter
     reporter.stage_start("Ensemble selection", f"policy={state.weight_policy}")
-    multiplicities = systematic_resample(
-        w, len(w) if state.n_out is None else state.n_out, rng=state.rng)
-    reporter.info(
-        f"Selected {multiplicities.sum()} configurations from {len(w)} candidates")
 
     production = _production(state.dataset)
     if production:
@@ -351,22 +355,59 @@ def _finalize(state, phi, fc, w, ess, residual, *, comment, resumed=False):
         task_ids_ens = np.concatenate([
             record.get("task_ids", np.arange(len(record["u"])))
             for record in production])
-        selected = np.repeat(np.arange(len(u_ens)), multiplicities)
+        configs = [
+            (number, int(task_id), u.reshape(state.nat, 3),
+             f.reshape(state.nat, 3), (e - state.energy0) / state.nat)
+            for number, (task_id, u, f, e) in enumerate(
+                zip(task_ids_ens, u_ens, f_ens, e_ens))
+        ]
+        if state.n_out is None:
+            # probTH=0 keeps every configuration at least once.
+            ensemble = make_sampling(
+                configs, temperature, probTH=0.0, nonzero_w=True)
+            kept = {int(sample[1]) for sample in ensemble}
+            ensemble += [config for config in configs
+                         if int(config[1]) not in kept]
+            ensemble = [(number,) + sample[1:]
+                        for number, sample in enumerate(ensemble)]
+        else:
+            count = int(state.n_out)
+            if len(configs) < 2:
+                shape = np.ones(len(configs))
+            else:
+                shaped, order = get_sample_weights(configs, temperature)
+                shape = np.empty(len(configs), dtype=float)
+                shape[order] = shaped
+            if count >= len(configs):
+                mult = np.ones(len(configs), dtype=int)
+                if count > len(configs):
+                    mult += systematic_resample(
+                        shape, count - len(configs), rng=state.rng)
+            else:
+                mult = systematic_resample(shape, count, rng=state.rng)
+            selected = np.repeat(np.arange(len(configs)), mult)
+            ensemble = [(number,) + configs[index][1:]
+                        for number, index in enumerate(selected)]
+        task_index = {int(task_id): i
+                      for i, task_id in enumerate(task_ids_ens)}
+        multiplicities = np.zeros(len(configs), dtype=int)
+        for sample in ensemble:
+            multiplicities[task_index[int(sample[1])]] += 1
+        reporter.info(
+            f"Selected {len(ensemble)} configurations from {len(configs)} candidates")
     else:
         # A crash before the first production result can leave an empty
         # dataset with a depleted budget. Do not fail in np.concatenate.
+        ensemble = []
         u_ens = np.zeros(0)
-        f_ens = np.zeros(0)
-        e_ens = np.zeros(0)
-        task_ids_ens = np.zeros(0, dtype=int)
-        selected = np.zeros(0, dtype=int)
+        multiplicities = np.zeros(0, dtype=int)
         reporter.warn(
             "No production samples are available; writing an empty ensemble. "
             "Resume with a larger -N and a sufficient DFT budget."
         )
 
     state.output_path.write_text("")
-    if len(selected) == 0:
+    if not ensemble:
         if production:
             reason = "an empty ensemble was requested (--n-out 0)"
         else:
@@ -375,16 +416,9 @@ def _finalize(state, phi, fc, w, ess, residual, *, comment, resumed=False):
         state.output_path.write_text(
             f"## {comment}\n## Empty ensemble: {reason}.\n"
         )
-    for number, index in enumerate(selected):
-        write_dfset(
-            state.output,
-            (number, int(task_ids_ens[index]),
-             u_ens[index].reshape(state.nat, 3),
-             f_ens[index].reshape(state.nat, 3),
-             (e_ens[index] - state.energy0) / state.nat),
-            comment=comment,
-        )
-    reporter.info(f"Reweighted DFSET saved: {state.output} ({len(selected)} entries)")
+    for sample in ensemble:
+        write_dfset(state.output, sample, comment=comment)
+    reporter.info(f"Reweighted DFSET saved: {state.output} ({len(ensemble)} entries)")
     reporter.info(f"Raw DFSET saved incrementally: {state.raw_path} "
                   f"({len(u_ens)} unique entries)")
     reporter.info(f"Burn-in DFSET saved incrementally: {state.burnin_path} "
@@ -677,8 +711,9 @@ def run(
         reporter.info(f"After block {block}: ESS={ess:.2f}/{active} active, "
                       f"residual={residual:.3f}")
 
-    # Stage 5: systematic resampling and output
-    return _finalize(state, phi, fc, w, ess, residual, comment=raw_comment)
+    # Stage 5: ensemble shaping and output
+    return _finalize(state, phi, fc, w, ess, residual,
+                     temperature=temperature, comment=raw_comment)
 
 
 def resume_from_checkpoint(
@@ -1000,6 +1035,7 @@ def resume_from_checkpoint(
         adaptive_blocks += 1
         block += 1
 
-    # Stage 5: systematic resampling and output
+    # Stage 5: ensemble shaping and output
     return _finalize(state, phi, fc, w, ess, residual,
-                     comment=raw_comment, resumed=True)
+                     temperature=temperature, comment=raw_comment,
+                     resumed=True)

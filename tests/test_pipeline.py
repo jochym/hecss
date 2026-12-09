@@ -109,7 +109,10 @@ def test_canonical_last_top_up_joins_the_active_block(resume_case, tmp_path):
     assert len(resumed['weights']) == 8
     assert _active_count(resumed['weights']) == 5
     assert resumed['ess'] != initial['ess']
-    assert len(load_dfset(resumed['output'])) == 8
+    ensemble = load_dfset(resumed['output'])
+    assert len(ensemble) > 8
+    assert {c[1] for c in load_dfset(resumed['raw_output'])} <= {
+        c[1] for c in ensemble}
 
 
 def test_end_to_end_pipeline(tmp_path):
@@ -143,6 +146,35 @@ def test_end_to_end_pipeline(tmp_path):
     assert result["ess"] > 1.0
     assert result["evaluations"] == 1 + 1 + 2 + 10
     assert np.all(np.isfinite(result["weights"]))
+
+
+def test_ensemble_keeps_every_production_sample(tmp_path):
+    """The default ensemble must not drop samples like plain resampling does."""
+    from ase.build import bulk
+    from ase.calculators.emt import EMT
+
+    cryst = bulk('Cu', 'fcc', a=3.6, cubic=True).repeat((2, 2, 2))
+    result = run(cryst, EMT, 300.0, cutoff=3.0, n_train=1, n_eval=6,
+                 seed=1, output=str(tmp_path / 'ENS.dat'), verbose=False)
+    raw = load_dfset(result['raw_output'])
+    ensemble = load_dfset(result['output'])
+    assert len(raw) == 6
+    assert len(ensemble) > len(raw)
+    assert {c[1] for c in raw} <= {c[1] for c in ensemble}
+    assert sum(result['multiplicities']) == len(ensemble)
+    assert [c[-1] for c in ensemble] == sorted(c[-1] for c in ensemble)
+
+
+def test_explicit_n_out_is_honoured(tmp_path):
+    from ase.build import bulk
+    from ase.calculators.emt import EMT
+
+    cryst = bulk('Cu', 'fcc', a=3.6, cubic=True).repeat((2, 2, 2))
+    result = run(cryst, EMT, 300.0, cutoff=3.0, n_train=1, n_eval=6,
+                 n_out=3, seed=1, output=str(tmp_path / 'SMALL.dat'),
+                 verbose=False)
+    assert len(load_dfset(result['output'])) == 3
+    assert sum(result['multiplicities']) == 3
 
 
 def test_burnin_samples_are_separate_from_production(tmp_path):
@@ -890,7 +922,7 @@ def test_crash_resume_does_not_charge_reserved_task_ids(tmp_path):
     )
     assert resumed['evaluations'] == 6
     assert len(load_dfset(resumed['raw_output'])) == 3
-    assert len(load_dfset(resumed['output'])) == 3
+    assert len(load_dfset(resumed['output'])) > 3
 
 
 def test_crash_at_first_production_with_minimum_budget(tmp_path):
@@ -963,7 +995,7 @@ def test_requested_empty_ensemble_is_not_reported_as_missing_samples(resume_case
 def test_checkpoint_stores_invocation_parameters(resume_case):
     from hecss.pipeline import checkpoint_parameters
 
-    _, _, result, checkpoint, _ = resume_case
+    _, _, _result, checkpoint, _ = resume_case
     params = checkpoint_parameters(checkpoint)
     assert params['temperature'] == 300.0
     assert params['nwork'] == 1
