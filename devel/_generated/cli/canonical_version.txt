@@ -1,7 +1,7 @@
 ```text
 $ hecss_canonical -V
 
-HECSS, version 0.8.1
+HECSS, version 0.8.2
 High Efficiency Configuration Space Sampler
 (C) 2021-2024 by Paweł T. Jochym
     License: GPL v3 or later
