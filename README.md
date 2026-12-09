@@ -51,6 +51,28 @@ Python 3.11 or newer is required: the `ifc` extra depends on
 `alamode-python` wheel; conda-forge's `hecss` package currently trails these
 releases, so use pip or a source checkout for the canonical sampler.
 
+### Development release as a `uv` tool
+
+Development wheels are published on TestPyPI. Download the 0.8.2 wheel, either
+from the [TestPyPI files page](https://test.pypi.org/project/hecss/0.8.2/#files)
+or with pip:
+
+```bash
+python -m pip download --index-url https://test.pypi.org/simple/ --no-deps hecss==0.8.2
+```
+
+Install it as an isolated tool, adding the ALM module needed by the harmonic
+fit:
+
+```bash
+uv tool install -P hecss --with alamode-python hecss-0.8.2-py3-none-any.whl
+```
+
+`-P hecss` permits upgrading the `hecss` package during resolution; add
+`--force` if the `hecss` tool is already installed. The tool provides
+`hecss_canonical`, `hecss_sampler`, `reshape_sample` and the other CLI
+commands. Check it with `uv tool list` and `hecss_canonical --version`.
+
 ## Development
 
 The project uses a local `uv` environment:

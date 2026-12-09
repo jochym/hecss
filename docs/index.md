@@ -36,6 +36,20 @@ plot_stats(distribution, 300, sqrN=True)
 pip install hecss
 ```
 
+The development release can be installed as an isolated `uv` tool instead.
+Download its wheel from the
+[TestPyPI files page](https://test.pypi.org/project/hecss/0.8.2/#files), or
+with `python -m pip download --index-url https://test.pypi.org/simple/ --no-deps hecss==0.8.2`,
+then install it together with the ALM module used by the harmonic fit:
+
+```bash
+uv tool install -P hecss --with alamode-python hecss-0.8.2-py3-none-any.whl
+```
+
+`-P hecss` permits upgrading the package during resolution; use `--force` to
+replace an existing tool install. The stable `hecss[ifc]` installation is
+described in the [README](https://github.com/jochym/hecss#installation).
+
 See the [LAMMPS tutorial](tutorials/lammps.md) for a worked example and the
 [CLI tutorial](tutorials/cli.md) for command line usage. The
 [API reference](api/core.md) documents the public functions and classes.
