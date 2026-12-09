@@ -1281,6 +1281,16 @@ summarised on the <a href="background/">Background</a> page.</p>
 <h2 id="installation">Installation<a class="headerlink" href="#installation" title="Permanent link">&para;</a></h2>
 <div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>pip<span class="w"> </span>install<span class="w"> </span>hecss
 </code></pre></div>
+<p>The development release can be installed as an isolated <code>uv</code> tool instead.
+Download its wheel from the
+<a href="https://test.pypi.org/project/hecss/0.8.2/#files">TestPyPI files page</a>, or
+with <code>python -m pip download --index-url https://test.pypi.org/simple/ --no-deps hecss==0.8.2</code>,
+then install it together with the ALM module used by the harmonic fit:</p>
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>uv<span class="w"> </span>tool<span class="w"> </span>install<span class="w"> </span>-P<span class="w"> </span>hecss<span class="w"> </span>--with<span class="w"> </span>alamode-python<span class="w"> </span>hecss-0.8.2-py3-none-any.whl
+</code></pre></div>
+<p><code>-P hecss</code> permits upgrading the package during resolution; use <code>--force</code> to
+replace an existing tool install. The stable <code>hecss[ifc]</code> installation is
+described in the <a href="https://github.com/jochym/hecss#installation">README</a>.</p>
 <p>See the <a href="tutorials/lammps/">LAMMPS tutorial</a> for a worked example and the
 <a href="tutorials/cli/">CLI tutorial</a> for command line usage. The
 <a href="api/core/">API reference</a> documents the public functions and classes.</p>
@@ -1288,20 +1298,20 @@ summarised on the <a href="background/">Background</a> page.</p>
 <p>The new <strong>fit → generate → reweight</strong> canonical sampler
 (<code>hecss.pipeline</code>, CLI <code>hecss_canonical</code>) replaces the legacy
 amplitude-feedback <code>HECSS</code> (deprecated):</p>
-<div class="language-python highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">ase.io</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">hecss.pipeline</span><span class="w"> </span><span class="kn">import</span> <span class="n">run</span>
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="n">cryst</span> <span class="o">=</span> <span class="n">ase</span><span class="o">.</span><span class="n">io</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="s2">"sc/CONTCAR"</span><span class="p">)</span>          <span class="c1"># converged supercell (&gt;= 2x2x2)</span>
-<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="n">calculator</span> <span class="o">=</span> <span class="o">...</span>                           <span class="c1"># ASE calculator or factory callable</span>
-<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="n">result</span> <span class="o">=</span> <span class="n">run</span><span class="p">(</span>
-<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>    <span class="n">cryst</span><span class="p">,</span> <span class="n">calculator</span><span class="p">,</span> <span class="n">temperature</span><span class="o">=</span><span class="mf">300.0</span><span class="p">,</span>
-<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>    <span class="n">cutoff</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">n_train</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">n_eval</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">666</span><span class="p">,</span> <span class="n">nwork</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
-<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>    <span class="n">output</span><span class="o">=</span><span class="s2">"DFSET.dat"</span><span class="p">,</span>                    <span class="c1"># + DFSET_raw.dat + DFSET_burnin.dat + DFSET.npz</span>
-<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="p">)</span>
-<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="c1"># result: ess, force_residual, weights, dataset, evaluations, checkpoint_output, ...</span>
+<div class="language-python highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">ase.io</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">hecss.pipeline</span><span class="w"> </span><span class="kn">import</span> <span class="n">run</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="n">cryst</span> <span class="o">=</span> <span class="n">ase</span><span class="o">.</span><span class="n">io</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="s2">"sc/CONTCAR"</span><span class="p">)</span>          <span class="c1"># converged supercell (&gt;= 2x2x2)</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="n">calculator</span> <span class="o">=</span> <span class="o">...</span>                           <span class="c1"># ASE calculator or factory callable</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="n">result</span> <span class="o">=</span> <span class="n">run</span><span class="p">(</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>    <span class="n">cryst</span><span class="p">,</span> <span class="n">calculator</span><span class="p">,</span> <span class="n">temperature</span><span class="o">=</span><span class="mf">300.0</span><span class="p">,</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>    <span class="n">cutoff</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">n_train</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">n_eval</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">666</span><span class="p">,</span> <span class="n">nwork</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>    <span class="n">output</span><span class="o">=</span><span class="s2">"DFSET.dat"</span><span class="p">,</span>                    <span class="c1"># + DFSET_raw.dat + DFSET_burnin.dat + DFSET.npz</span>
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="p">)</span>
+<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="c1"># result: ess, force_residual, weights, dataset, evaluations, checkpoint_output, ...</span>
 </code></pre></div>
-<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>hecss_canonical<span class="w"> </span>sc/CONTCAR<span class="w"> </span>-T<span class="w"> </span><span class="m">300</span><span class="w"> </span>-W<span class="w"> </span>WORK<span class="w"> </span>-N<span class="w"> </span><span class="m">10</span><span class="w"> </span>--cutoff<span class="w"> </span><span class="m">3</span><span class="w"> </span>-C<span class="w"> </span>VASP<span class="w"> </span>-c<span class="w"> </span>./run-calc<span class="w"> </span>-s<span class="w"> </span><span class="m">666</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>hecss_canonical<span class="w"> </span>sc/CONTCAR<span class="w"> </span>-W<span class="w"> </span>WORK<span class="w"> </span>-C<span class="w"> </span>VASP<span class="w"> </span>-c<span class="w"> </span>./run-calc<span class="w"> </span>--resume<span class="w"> </span>WORK/DFSET.npz
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>hecss_canonical<span class="w"> </span>sc/CONTCAR<span class="w"> </span>-T<span class="w"> </span><span class="m">300</span><span class="w"> </span>-W<span class="w"> </span>WORK<span class="w"> </span>-N<span class="w"> </span><span class="m">10</span><span class="w"> </span>--cutoff<span class="w"> </span><span class="m">3</span><span class="w"> </span>-C<span class="w"> </span>VASP<span class="w"> </span>-c<span class="w"> </span>./run-calc<span class="w"> </span>-s<span class="w"> </span><span class="m">666</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>hecss_canonical<span class="w"> </span>sc/CONTCAR<span class="w"> </span>-W<span class="w"> </span>WORK<span class="w"> </span>-C<span class="w"> </span>VASP<span class="w"> </span>-c<span class="w"> </span>./run-calc<span class="w"> </span>--resume<span class="w"> </span>WORK/DFSET.npz
 </code></pre></div>
 <p><code>sc/CONTCAR</code> and <code>./run-calc</code> are paths in your own project (see the
 <a href="tutorials/cli/">CLI tutorial</a>); the example structures live under
