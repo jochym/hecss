@@ -30,8 +30,9 @@ Options:
                                   Target total production samples; on resume,
                                   adds missing samples up to this target.
   --n-out, --ensemble-size INTEGER
-                                  Number of reweighted entries in DFSET.dat;
-                                  does not change DFSET_raw.dat or
+                                  Number of entries in DFSET.dat; default: about
+                                  4x the production batch, keeping every sample.
+                                  Does not change DFSET_raw.dat or
                                   DFSET_burnin.dat.
   -k, --nwork INTEGER             Number of parallel workers for DFT evaluations
                                   (default: 1).

@@ -1465,8 +1465,8 @@ distance produces no force constants and is rejected with an error.</p>
 </tr>
 <tr>
 <td><code>--n-out/--ensemble-size</code></td>
-<td>all candidates</td>
-<td>entries in <code>DFSET.dat</code>; does not change <code>DFSET_raw.dat</code> or <code>DFSET_burnin.dat</code></td>
+<td>~4× production batch</td>
+<td>entries in <code>DFSET.dat</code>; every sample kept by default; does not change <code>DFSET_raw.dat</code> or <code>DFSET_burnin.dat</code></td>
 </tr>
 <tr>
 <td><code>-s/--seed</code></td>
@@ -1558,14 +1558,20 @@ smearing, convergence) belong in the wrapper script.</p>
    refitted from <strong>all</strong> accumulated data and another batch is generated and
    evaluated. This repeats up to <code>max_blocks</code> times or until <code>dft_budget</code> is
    reached; exhausting the budget warns and still writes the ensemble.</li>
-<li><strong>Ensemble selection</strong>: weights are converted to integer multiplicities
-   by systematic resampling (equally spaced points on the weight CDF) and
-   written as a DFSET. No DFT result is discarded: production samples stay in
-   <code>DFSET_raw.dat</code> and burn-in samples in <code>DFSET_burnin.dat</code>, and both stay in
-   the fit dataset.</li>
+<li><strong>Ensemble selection</strong>: the output ensemble is shaped by the same
+   energy-histogram algorithm as <code>reshape_sample</code> (<code>get_sample_weights</code> and
+   <code>make_sampling</code>): every production sample is kept and extra copies are
+   assigned to match the Gaussian energy distribution at <code>T</code>. Without
+   <code>--n-out</code> the ensemble is about four times the production batch; with an
+   explicit <code>--n-out</code> it has exactly that many entries. Canonical weights
+   still give the reported ESS, which now describes reweighting quality
+   rather than the written ensemble. No DFT result is discarded: production
+   samples stay in <code>DFSET_raw.dat</code> and burn-in samples in
+   <code>DFSET_burnin.dat</code>, and both stay in the fit dataset.</li>
 </ol>
 <p>Burn-in configurations (block 0) build the interaction model only. They are
-   never weighted, resampled or written to <code>DFSET.dat</code>/<code>DFSET_raw.dat</code>, so the
+   never weighted, shaped into the ensemble or written to
+    <code>DFSET.dat</code>/<code>DFSET_raw.dat</code>, so the
    energy histogram and its Gaussian fit describe canonical samples only.</p>
 <h2 id="weighting-policies">Weighting policies<a class="headerlink" href="#weighting-policies" title="Permanent link">&para;</a></h2>
 <ul>
@@ -1585,11 +1591,14 @@ smearing, convergence) belong in the wrapper script.</p>
   <code>-N</code> top-ups are added to the active block so they are not zeroed.</li>
 </ul>
 <p>The full weight vector is normalised to mean 1 and ESS is <code>(Σw)²/Σw²</code>. Set a
-fixed seed for reproducible weights.</p>
+fixed seed for reproducible weights. ESS is a diagnostic only: the written
+ensemble is shaped by the legacy histogram algorithm above, so a low ESS
+does not translate into an empty or spiky <code>DFSET.dat</code>.</p>
 <h2 id="outputs">Outputs<a class="headerlink" href="#outputs" title="Permanent link">&para;</a></h2>
 <ul>
-<li><code>WORK/DFSET.dat</code> — <code>n_out</code> entries with integer multiplicities; energies
-  are <code>(E_DFT − E₀)/nat</code> in eV/atom.</li>
+<li><code>WORK/DFSET.dat</code> — exactly <code>n_out</code> entries when specified, otherwise about
+  four times the production batch, with every production sample kept at least
+  once; energies are <code>(E_DFT − E₀)/nat</code> in eV/atom.</li>
 <li><code>WORK/DFSET_raw.dat</code> — every production and adaptive sample once, appended
   as soon as its DFT result arrives. Its length need not equal <code>n_eval</code> or
   <code>n_out</code>. The file is never truncated or overwritten; appending to an existing

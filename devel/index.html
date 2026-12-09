@@ -1309,7 +1309,8 @@ amplitude-feedback <code>HECSS</code> (deprecated):</p>
 <p>Exact canonical <code>p(u) ∝ exp(-U_DFT/k_BT)</code> via harmonic Φ fit (ALM),
 exact normal-mode Gaussian proposal, rigorous importance reweighting
 (<code>canonical</code>/<code>coverage</code>/<code>canonical-last</code>), ESS + force-residual
-adaptive refinement, systematic resampling, <code>nwork</code> parallel DFT with
+adaptive refinement, energy-histogram ensemble shaping as in
+<code>reshape_sample</code>, <code>nwork</code> parallel DFT with
 parallel-safe calculator cloning, <code>.npz</code> checkpoint + <code>resume_from_checkpoint</code>.
 Reproducible with fixed <code>-s</code>. See
 <a href="background/#canonical-configuration-sampler-fit-generate-reweight">Background: canonical sampler</a>,

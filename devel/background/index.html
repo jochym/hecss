@@ -1893,11 +1893,17 @@ $$
 0 = harmonic model exact; larger = anharmonicity / poor fit. It does not
 enter the weights; it is a diagnostic and a stopping rule (with ESS).</p>
 <h3 id="systematic-resampling">Systematic resampling<a class="headerlink" href="#systematic-resampling" title="Permanent link">&para;</a></h3>
-<p>To produce an unweighted output, weights are converted to integer
+<p>When an exact output size is requested, weights are converted to integer
 multiplicities <span class="arithmatex">\(\{m_i\}\)</span>, <span class="arithmatex">\(\sum_i m_i = M\)</span>, by <strong>systematic (low-variance)
 resampling</strong>: <span class="arithmatex">\(M\)</span> ordered uniform draws spaced <span class="arithmatex">\(1/M\)</span> mapped through the
 CDF of <span class="arithmatex">\(w\)</span>. High-weight configurations get <span class="arithmatex">\(m_i\ge1\)</span>, low-weight <span class="arithmatex">\(m_i=0\)</span>;
-variance is lower than multinomial resampling.</p>
+variance is lower than multinomial resampling. The default ensemble instead
+uses the legacy energy-histogram shaping of <code>reshape_sample</code> (<code>make_sampling</code>):
+every configuration is kept at least once and extra copies are assigned to
+match the Gaussian energy target. With small production batches the canonical
+weights have a low ESS, so plain resampling would leave most configurations
+with <span class="arithmatex">\(m_i=0\)</span> and produce an empty, spiky histogram; ESS remains the diagnostic
+of reweighting quality, not of the written ensemble.</p>
 <h3 id="pipeline-overview-and-adaptive-refinement">Pipeline overview and adaptive refinement<a class="headerlink" href="#pipeline-overview-and-adaptive-refinement" title="Permanent link">&para;</a></h3>
 <p>The pipeline instantiates the above (details in the manual):</p>
 <ol>
@@ -1911,7 +1917,8 @@ variance is lower than multinomial resampling.</p>
    refit <span class="arithmatex">\(\mathbf{\Phi}\)</span> on <em>all</em> accumulated data, generate another block,
    reweight, repeat. Refitting improves <span class="arithmatex">\(q\)</span> hence ESS, but each sample
    keeps its own <code>log q</code>, so combining remains exact.</li>
-<li><strong>Systematic resampling</strong> + output.</li>
+<li><strong>Energy-histogram ensemble shaping</strong> + output (systematic resampling is
+   retained only for exact-size <code>--n-out</code> requests).</li>
 </ol>
 <h3 id="efficiency-reproducibility-and-scope">Efficiency, reproducibility, and scope<a class="headerlink" href="#efficiency-reproducibility-and-scope" title="Permanent link">&para;</a></h3>
 <p>Full force vectors are used; DFT calls are minimized; independent
