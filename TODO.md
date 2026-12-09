@@ -50,7 +50,7 @@ work is done. Items marked "on request" are deliberately deferred.
       release, then remove it and update `docs/api/{monitor,xscale}.md`.
       Alias removal is deferred to 0.8.
 
-## Production ensemble fix
+## Completed in 0.8.2
 
 - [x] Shape `DFSET.dat` with the legacy energy-histogram algorithm used by
       `reshape_sample`, keeping every production sample. On real VASP runs
@@ -58,6 +58,8 @@ work is done. Items marked "on request" are deliberately deferred.
       43/10 unique energies at 300/1500 K (ESS 6.0/2.5); the shaped ensemble
       keeps all 100 and matches the target distribution. Canonical weights
       remain the ESS diagnostic.
+- [x] Version bumped to 0.8.2; Test PyPI release via the manual
+      `release.yaml` workflow (`target=test`).
 
 ## On request (deferred)
 
