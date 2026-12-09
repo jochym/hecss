@@ -300,4 +300,4 @@ resume_from_checkpoint(
   the checkpoint; `--recompute-e0`/`-R` has no effect
   (`resume_from_checkpoint` has no E₀ reference step), and E₀ from `sc` is
   not re-applied. Stage 4 then Stage 5 are re-run.
-- Background notes: [Canonical configuration sampler](../background.md#canonical-configuration-sampler-fit-generate-reweight).
+- Background notes: [Canonical configuration sampler](../background.md#part-i-canonical-configuration-sampler).

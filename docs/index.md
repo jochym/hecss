@@ -76,6 +76,6 @@ adaptive refinement, energy-histogram ensemble shaping as in
 `reshape_sample`, `nwork` parallel DFT with
 parallel-safe calculator cloning, `.npz` checkpoint + `resume_from_checkpoint`.
 Reproducible with fixed `-s`. See
-[Background: canonical sampler](background.md#canonical-configuration-sampler-fit-generate-reweight),
+[Background: canonical sampler](background.md#part-i-canonical-configuration-sampler),
 [CLI](tutorials/cli.md#canonical-configuration-sampler-hecss_canonical),
 [hecss.pipeline](api/pipeline.md). Legacy `hecss_sampler` still available.

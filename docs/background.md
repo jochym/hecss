@@ -1,7 +1,30 @@
 # Background
 >HECSS is a Monte-Carlo configuration space sampler. It provides an alternative way to create representations of systems at thermal equilibrium without running a very expensive molecular dynamics simulation. The physical background of HECSS is presented in [SciPost Phys. 10, 129 (2021)](https://scipost.org/SciPostPhys.10.6.129), which should be cited in every work using this code. Here is just a short overview of the foundations of the approach used in the code.
 
-## General idea of HECSS
+## Map of this document
+
+This page is organised as follows. Both samplers share the physical
+foundations below, but they equilibrate degrees of freedom in different
+spaces.
+
+- [Shared foundations](#shared-foundations) — why static configuration sampling works
+  - [General idea of HECSS](#general-idea-of-hecss) — equipartition, Taylor expansion, CLT
+  - [Atomic displacement probability distribution](#atomic-displacement-probability-distribution) — arcsin → Rayleigh → Gaussian
+- [Part I: Canonical configuration sampler](#part-i-canonical-configuration-sampler) — current code, priority of the 0.8 release
+  - [Goal](#goal), [notation](#notation), [harmonic surrogate model](#harmonic-surrogate-model)
+  - [Normal-mode proposal](#exact-canonical-proposal-in-normal-modes), [equilibration in normal modes](#equilibration-of-degrees-of-freedom-in-normal-modes)
+  - [Importance reweighting](#importance-reweighting), [ESS](#effective-sample-size), [force residual](#force-residual)
+  - [Ensemble selection and output shaping](#ensemble-selection-and-output-shaping)
+    - [Systematic resampling](#alternative-algorithm-systematic-resampling) — default in 0.8.0/0.8.1, replaced in 0.8.2
+    - [Energy-histogram weighting](#default-algorithm-energy-histogram-weighting) — restored default
+  - [Pipeline](#pipeline-overview-and-adaptive-refinement), [efficiency and parallelism](#efficiency-reproducibility-and-scope)
+- [Part II: Legacy sampler](#part-ii-legacy-sampler-hecss_sampler) — deprecated
+  - [Cartesian prior sampling](#cartesian-prior-sampling-with-feedback), [Cartesian DOF equilibration](#equilibration-between-degrees-of-freedom-in-cartesian-coordinates)
+  - [Metropolis-Hastings origins](#from-metropolis-hastings-to-histogram-weighting), [comparison](#what-changed-in-the-canonical-sampler)
+
+## Shared foundations
+
+### General idea of HECSS
 
 To reproduce the thermal equilibrium in the system, independent configurations of displacements consistent with a desired non-zero temperature should be selected. 
 Having any initial approximations for the lattice dynamics of the system (e.g. standard harmonic approach) one can estimate temperature-dependent atomic mean-square-displacements (MSD) using a small set of force-displacement relations. Using these MSD data as a first approximation, the atomic displacements with normal distribution around equilibrium positions can be easily generated. 
@@ -52,7 +75,7 @@ As shown above, one can approximate the $\langle E \rangle$ with the first term 
 
 However, we need to consider that the CLT is true *asymptotically*. At this point we need to decide if this relation has any practical use for *finite*, and preferably not too large, $N$? The common wisdom in statistical community states that for $N \gtrapprox 50$ the distribution of the average is practically indistinguishable from the true normal distribution, and even for smaller $N$ if the starting distribution is not too wild the convergence is usually very quick.
 
-## Atomic displacement probability distribution
+### Atomic displacement probability distribution
 
 The individual atomic displacements need to be generated from some probability distribution. The normal distribution of energy does not imply the same distribution of positions of individual atoms. The *average* distribution of large number of atoms tends to normal distribution, thanks to the CLT - in the same way as average energy distribution described above. However, there is no such rule for *individual* atomic displacements. These displacements may be governed by the distributions, which are very far from the normal distribution. In fact, the probability density $p(u|A)$ of the displacement $u$ of the *individual* harmonic oscillator with amplitude $A$ is the $\arcsin$ distribution:
 $$
@@ -114,151 +137,22 @@ which is proportional to the normal distribution.
 
 The above derivation justifies use of the normal distribution in the displacement generation in HECSS sampler. Note, however, that the deviations from the quadratic shape of the energy surface may skew the ${\cal P}(u)$ distribution. This is mitigated by the fact that the ${\cal P}(u)$ is used for generation of the *prior* distribution, which is later morphed into the target distribution by the later stages of the HECSS procedure. The prior distribution should be just *close* to the target. Small discrepancies have only minor impact on the effectiveness of the process.
 
-## Equilibration between degrees of freedom
+## Part I: Canonical configuration sampler
 
-The procedure described above leads to the statistical ensemble with correctly distributed total energy. This is equivalent to the correct temperature of the system  but not necessarily to the *thermodynamic equilibrium*, since different degrees of freedom (DOF) may carry different portion of the total energy. To make the temperature of each DOF the same, the sampling procedure employs a similar scheme to each set of symmetry-connected DOFs as is used for total energy - making each averaged virial the same for these DOFs. This procedure is particularly effective for systems with many DOFs connected by symmetry (e.g. regular crystals). It seems less effective for systems with very low symmetry (e.g. decorated surfaces or molecules). The principle still works, only the large number of DOFs makes for large statistical fluctuations for each DOF - due to the low statistics and less effective averaging.
+The **fit → generate → reweight** pipeline implemented in `hecss.pipeline`
+(CLI `hecss_canonical`) is the current sampler and the priority of the 0.8
+release. It replaces the amplitude-feedback sampler with an exact canonical
+proposal and importance reweighting.
 
-In detail, at each step the virial for each DOF is calculated with relation to temperature:
-
-$$
-\mu = \frac{\left|f x \right|}{k_B T}
-$$
-
-where $f, x$ are newly generated displacements and forces for each DOF. This quantity gets averaged over all images of the particular DOF in the supercell/structure: $\bar\mu = \langle \mu \rangle_{DOF} $.
-The amplitude correction is calculated using sigmoid function $g(x)=1/(1+\exp(-x))$ similar to the one used for the total energy step. The value of the computed function is used to multiply the actual amplitude correction factors $s_n$ to get the factor for the next step in the procedure (at the start $s_0=1$):
-$$
-s_{n+1} = s_{n} \left( 1 - 2 \delta_{eq} 
-                \left( g
-                     \left( \frac{\sqrt{\bar\mu}-1}{\sigma_{eq}}
-                     \right) - 0.5
-                \right)
-           \right) 
-$$
-
-where $\delta_{eq}, \sigma_{eq}$ define the maximum size of the correction and the half-width of the approximately linear part of the $g$ function, respectively. The calculated values are further normalised in the following way:
-$$
-    s_{n+1} \leftarrow \frac{s_{n+1}}{\sqrt{\langle s_{n+1}^2 \rangle_{DOF}}},
-$$
-to keep the total energy unchanged. We denote here $\langle \rangle_{DOF}$ the mean calculated over all images of the same DOF in the system. Finally $s_{n+1}$ are mixed with the $s_n$ values from the previous step, with the mixing factor $\chi\in[0,1]$ (by default $\chi=1$, i.e. no mixing):
-$$
-    s_{n+1} \leftarrow \chi s_{n+1} + (\chi - 1)s_n.
-$$
-These coefficients are calculated for each DOF separately and used in the next step to scale generated displacements of all images of the particular DOF.
-
-## Distribution fitting
-
-The previous version of HECSS used Metropolis-Hastings Markow chain Monte-Carlo (M-H MCMC) to generate the samples. This algorithm is a well-known, proven approach to sampling of the general, not-explicitly defined probability distributions. Fortunately, in our case we have a very simple, explicitly defined target distribution. Namely, the normal distribution from the equation above is our target.
-
-This target is generated in M-H MCMC by shaping of the prior distribution using weighting of the samples. M-H algorithm achieves this goal by repeating higher probability samples while skipping lower probability ones. Effectively, this is equivalent to assigning integer weights to all samples in the prior distribution. In our case the distributions are particularly simple - being one-dimensional probability distributions. Thus we can obtain proper weighting in much more straight-forward and effective way. The details are described in [Sampling optimizer](api/optimize.md) section. The general idea is to calculate weights for any given prior distribution by adjusting the histogram of the prior distribution. The algorithm implemented in `make_sampling` goes one step further by defining non-uniform binning for the prior distribution (with one sample per bin) and calculating desired weights to match probabilities of samples to the target distribution (see  [Sampling optimizer](api/optimize.md) for technical details).
-The result is a set of weights for the samples which realises the target distribution. This procedure may be applied, in principle, to any prior and target distribution (cf. the figure below and the figure below). In practice, it works best if both distributions share a common support - since we cannot generate data in empty places by weighting data in other places. The procedure works even for small samples as the figures below demonstrate. Note a large difference between prior and target distribution (cf. the figure below).
-
-Many programs (e.g. alamode) cannot use weighted data and require integer weights (i.e. repeated data points) on input. This form can be generated by scaling and rounding of weights to obtain any desired accuracy. The implementation in `make_sampling` makes such a sample with default multiplier of 4. To not exclude low-probability samples the weights may be forced to be non-zero.
-
-```python
-# You can try uniform distribution as your prior
-# prior = stats.uniform(0, 100)
-# Or some peaked distribution like logistic
-prior = stats.logistic(70, 50)
-
-# Generate N samples
-N = 50
-d = np.sort(prior.rvs(size=N))
-
-# Let us see our initial sample
-plt.hist(d, bins='auto', density=True);
-skip = len(d)//2000
-skip = int(max(0, skip))
-for s in d[::skip] if skip else d:
-    plt.axvline(s, ymin=0.96, ymax=0.98, ls='-', 
-                color='r', alpha=np.sqrt(1/len(d)))
-plt.ylabel('Probability density');
-plt.xlabel('Data value');
-```
-
-![](figures/10_Background-3.png)
-
-```python
-# Helper function
-flatten = itertools.chain.from_iterable
-
-# Proof of concept - floating point waighted data
-# Target distribution, you can select any reasonable
-# function which covers the data range
-target = stats.logistic
-m = 40
-s = 20
-g = target(m, s)
-
-# Cumulative distribution function for data bins
-cdf = np.zeros(len(d)+1)
-cdf[1:-1] = g.cdf((d[:-1]+d[1:])/2)
-
-# boundary cdf values for the data domain
-cdf[0] = g.cdf(d[0]-(d[1]-d[0])/2)
-cdf[-1] = g.cdf(d[-1]+(d[-1]-d[-2])/2)
-
-# Data weights as change in cdf in data bin
-w = cdf[1:]-cdf[:-1]
-
-# Integer weights/data multipliers
-# We will produce Nmul times the data to simulate 
-# real-valued weighting
-Nmul = 4
-iw = Nmul*len(d)*w
-
-# Never remove the data, block zero weights
-# This will deform (rise) the wings of the histogram
-iw[np.logical_and(0.25<iw, iw<1)]=1
-iw = np.round(iw)
-
-## This is a visualisation part
-# Bin boundaries for data weighting
-# This is for visualization only
-bb = np.zeros(len(d)+1)
-bb[1:-1] = (d[:-1]+d[1:])/2
-bb[0] = d[0]-(d[1]-d[0])/2
-bb[-1] = d[-1]+(d[-1]-d[-2])/2
-
-# bin widths
-bw = bb[1:]-bb[:-1]
-
-plt.title(f'{iw.sum():.0f} ({len(d)} unique) samples')
-
-x = np.linspace(d[0], d[-1], 300)
-
-plt.plot(x, prior.pdf(x), label='Prior distribution')
-
-plt.plot(x, g.pdf(x)/(g.cdf(bb[-1])-g.cdf(bb[0])), 
-         '-', lw=1, label='Target distribution', zorder=1);
-
-plt.stairs(w/bw/w.sum(), bb, fill=False, lw=1,
-           label='Float weighted samples')
-# plt.stairs(iw/bw/iw.sum(), bb, label='integer weighted samples')
-
-Nb = max(20, len(d)//10)
-plt.hist(d, weights=iw, bins=Nb, density=True, color='C1', alpha=0.4,
-         label='Integer weighted histogram')
-
-# Fit and plot target distribution to integer weighted data
-fit = target.fit(list(flatten([int(wv)*[v] for v, wv in zip(d, iw)])))
-plt.plot(x, target.pdf(x, *fit)*(target.cdf(bb[-1], *fit) - target.cdf(bb[0], *fit)),
-                                             '--', label='Fitted target distribution')
-    
-skip = len(d)//2000
-skip = int(max(0, skip))
-for v in d[::skip] if skip else d:
-    plt.axvline(v, ymin=0.96, ymax=0.98, ls='-', 
-                color='r', alpha=np.sqrt(1/len(d)))
-
-plt.ylabel('Probability density');
-plt.xlabel('Data value')
-plt.xlim(m-6*s, m+6*s)
-plt.legend(loc='upper left', bbox_to_anchor=(0.65, 0.95));
-```
-
-![](figures/10_Background-4.png)
-
-## Canonical configuration sampler: fit → generate → reweight
+This is the systematic development of an idea already present after the
+SciPost paper: replace the original Metropolis-Hastings chain by direct
+sampling from a *known* distribution. Here that distribution is the exact
+canonical distribution of the fitted harmonic crystal model — the random
+generator has the explicit shape
+$\mathbf u = \mathbf Q\,\mathrm{diag}(\sqrt{k_B T/\lambda_i})\,\mathbf z$,
+importance weights remove the residual difference from the true potential,
+and the final stage only shapes the ensemble written to `DFSET.dat`. Nothing
+is accepted or rejected on the basis of a previous configuration.
 
 The legacy HECSS sampler (`hecss.core.HECSS`) uses an *amplitude-feedback*
 loop: it corrects one marginal (the energy histogram) of the distribution,
@@ -299,7 +193,7 @@ proposal; $E_0$ — undistorted-cell energy; $\Delta U = U_\text{DFT}-E_0$.
 ### Harmonic surrogate model
 
 The potential is expanded to second order (consistent with §*Atomic
-displacement probability distribution* above, $E_p(q)=\sum_n C_n q^n$,
+displacement probability distribution*, $E_p(q)=\sum_n C_n q^n$,
 keeping $n=2$ and dropping $n\ge3$ anharmonic terms):
 $U_\text{DFT}(\mathbf{u}) \approx E_0 + \tfrac12\mathbf{u}^\top\mathbf{\Phi}\,\mathbf{u}$.
 $\mathbf{\Phi}$ is fit from a few displacement–force pairs by least squares
@@ -307,13 +201,15 @@ $\mathbf{f} = -\mathbf{\Phi}\mathbf{u}$ on a short-range model, with the
 acoustic sum rule $\sum_b\mathbf{\Phi}_{ab}=0$ (translational invariance).
 For the proposal, $\mathbf{\Phi}$ is projected to positive semidefiniteness:
 eigendecompose; set the **three acoustic translational modes** to zero;
-floor remaining eigenvalues; use the symmetric scaling below. The harmonic
+floor the remaining eigenvalues at a positive value; the resulting
+spectrum is used for the mode scaling below. The harmonic
 approximation is expected to be effective for weakly anharmonic crystals
-(§*Atomic displacement probability distribution* above); any residual
+(§*Atomic displacement probability distribution*); any residual
 anharmonicity is removed by reweighting. The model is only as good as the
 data: a too-small cell or insufficient training makes $\mathbf{\Phi}$
 underdetermined, which lowers efficiency (not correctness, since
-reweighting still applies). The legacy argument above — uncorrelated
+reweighting still applies). The legacy argument in
+§*General idea of HECSS* — uncorrelated
 independent per-atom displacements are insufficient; inter-atomic
 correlations must be included; equipartition
 $k_B T=\langle q\,\partial H/\partial q\rangle$; harmonic $k_B T/2$ per
@@ -332,17 +228,40 @@ $$
 \qquad \mathbf{z}\sim\mathcal{N}(0,\mathbf{I}),
 $$
 with translation removed and mode $i$ scaled by
-$\sqrt{k_B T/\lambda_i}$. Because each normal mode is an independent
-quadratic harmonic oscillator, equipartition gives $\tfrac12 k_B T$ per
-mode, consistent with §*Atomic displacement probability distribution*
-above. This is an *exact* canonical draw from $p_0$, unlike uncorrelated
-per-atom Gaussians. The log proposal density in the $(3N-3)$-dimensional
-mode space is
+$\sqrt{k_B T/\lambda_i}$. Each mode is an independent quadratic oscillator,
+so temperature is equilibrated mode by mode (§*Equilibration of degrees of
+freedom in normal modes*); this is an *exact* canonical draw from $p_0$,
+unlike uncorrelated per-atom Gaussians. The log proposal density in the
+$(3N-3)$-dimensional mode space is
 $$
 \log q(\mathbf{u}) = -\tfrac12\sum_i z_i^2
 -\tfrac12\sum_{i=1}^{3N-3}\log\!\left(2\pi\,k_B T/\lambda_i\right)
 = -\tfrac12\sum_i z_i^2 - \log Z_0 .
 $$
+
+### Equilibration of degrees of freedom in normal modes
+
+Equilibrating the degrees of freedom is the main algorithmic change in the
+canonical sampler. The legacy sampler does it in Cartesian space: it averages
+$\mu = |f x|/(k_B T)$ over symmetry-connected images of each DOF and
+iteratively multiplies the displacement widths by a sigmoid-controlled factor
+(§*Equilibration between degrees of freedom in Cartesian coordinates*). The
+canonical proposal does it exactly, in one step, in normal-mode space.
+
+Diagonalising $\mathbf{\Phi}=\mathbf{Q\Lambda Q}^\top$ gives $3N-3$ independent
+quadratic modes after the three translations are removed. Drawing
+$z_i\sim\mathcal{N}(0,1)$ and scaling mode $i$ by $\sqrt{k_B T/\lambda_i}$
+gives $\langle\tfrac12\lambda_i u_i^2\rangle = \tfrac12 k_B T$ for every mode
+by construction: no feedback loop, no width search, no mixing factor $\chi$
+and no symmetry averaging are needed. The inter-atomic correlations of the
+legacy argument (§*General idea of HECSS*) are carried by the eigenvectors
+$\mathbf Q$, so the uncorrelated per-atom Gaussian is replaced by a correctly
+correlated proposal already at the proposal stage.
+
+Residual anharmonic redistribution of energy between modes is not treated by
+amplitude feedback. It is corrected by the importance weight
+$\exp[-\beta(\Delta U-U_0)]$ described below; ESS and the force residual only
+diagnose how well the harmonic model reproduces the true forces.
 
 ### Importance reweighting
 
@@ -366,8 +285,9 @@ be combined exactly. A `coverage` variant uses a tempered
 $\log w = -(\Delta U - U_0)/(k_B T\,\tau)$ (no `log q`, tempering factor
 $\tau$) to improve coverage; a `canonical-last` variant restricts to the
 most recent block. The variance of $\log w$ is
-$\operatorname{Var}(\Delta U)/(k_B T)^2$, so **model quality controls
-efficiency** (not correctness).
+$\operatorname{Var}(\Delta U - U_0)/(k_B T)^2$ (and
+$\operatorname{Var}(\Delta U-U_0)/(k_B T\,\tau)^2$ under `coverage`), so
+**model quality controls efficiency** (not correctness).
 
 ### Effective sample size
 
@@ -397,26 +317,167 @@ $$
 0 = harmonic model exact; larger = anharmonicity / poor fit. It does not
 enter the weights; it is a diagnostic and a stopping rule (with ESS).
 
-### Systematic resampling
+### Ensemble selection and output shaping
 
-When an exact output size is requested, weights are converted to integer
+The canonical weights are real valued and define the exact target ensemble.
+Programs that read DFSET files (e.g. alamode) need a list of configurations
+with integer multiplicities instead. Two algorithms have been used for this
+conversion; neither changes the weights themselves.
+
+#### Alternative algorithm: systematic resampling
+
+In versions 0.8.0 and 0.8.1 the weights were converted to integer
 multiplicities $\{m_i\}$, $\sum_i m_i = M$, by **systematic (low-variance)
-resampling**: $M$ ordered uniform draws spaced $1/M$ mapped through the
-CDF of $w$. High-weight configurations get $m_i\ge1$, low-weight $m_i=0$;
-variance is lower than multinomial resampling. The default ensemble instead
-uses the legacy energy-histogram shaping of `reshape_sample` (`make_sampling`):
-every configuration is kept at least once and extra copies are assigned to
-match the Gaussian energy target. With small production batches the canonical
-weights have a low ESS, so plain resampling would leave most configurations
-with $m_i=0$ and produce an empty, spiky histogram; ESS remains the diagnostic
-of reweighting quality, not of the written ensemble.
+resampling**: $M$ ordered uniform draws spaced $1/M$ mapped through the CDF
+of $w$. High-weight configurations get $m_i\ge1$, low-weight $m_i=0$, and the
+variance is lower than with multinomial resampling.
+
+**Why it was replaced.** On real VASP runs (2x2x2 SiC, 100 production
+configurations) this left only 43 and 10 unique energies at 300 K and 1500 K
+(ESS 6.0 and 2.5): most configurations received $m_i=0$, producing an empty,
+spiky `DFSET.dat` even though the weighted ensemble itself was correct.
+Version 0.8.2 therefore replaced systematic resampling as the default with
+the older energy-histogram algorithm below, which keeps every configuration.
+The routine is retained only for explicit exact-size `--n-out` requests; ESS
+still describes reweighting quality, not the written ensemble.
+
+#### Default algorithm: energy-histogram weighting
+
+Restored as the default in 0.8.2, this is the **previous** weighting algorithm
+of the legacy sampler (`HECSS.generate`, CLI `reshape_sample`) and of the
+`hecss.optimize` module. It is documented here in full because it is still
+used to shape the output ensemble, and because it explains the origin and the
+limits of integer-weight sampling.
+
+The previous version of HECSS used Metropolis-Hastings Markov chain Monte-Carlo (M-H MCMC) to generate the samples. This algorithm is a well-known, proven approach to sampling of the general, not-explicitly defined probability distributions. Fortunately, in our case we have a very simple, explicitly defined target distribution: the normal energy distribution derived in
+§*General idea of HECSS*.
+
+This target is generated in M-H MCMC by shaping of the prior distribution using weighting of the samples. M-H algorithm achieves this goal by repeating higher probability samples while skipping lower probability ones. Effectively, this is equivalent to assigning integer weights to all samples in the prior distribution. In our case the distributions are particularly simple - being one-dimensional probability distributions. Thus we can obtain proper weighting in much more straight-forward and effective way. The details are described in [Sampling optimizer](api/optimize.md) section. The general idea is to calculate weights for any given prior distribution by adjusting the histogram of the prior distribution. The algorithm implemented in `make_sampling` goes one step further by defining non-uniform binning for the prior distribution (with one sample per bin) and calculating desired weights to match probabilities of samples to the target distribution (see  [Sampling optimizer](api/optimize.md) for technical details).
+The result is a set of weights for the samples which realises the target distribution. This procedure may be applied, in principle, to any prior and target distribution (cf. the figures below). In practice, it works best if both distributions share a common support - since we cannot generate data in empty places by weighting data in other places. The procedure works even for small samples as the figures below demonstrate. Note a large difference between prior and target distribution (cf. the figure below).
+
+Many programs (e.g. alamode) cannot use weighted data and require integer weights (i.e. repeated data points) on input. This form can be generated by scaling and rounding of weights to obtain any desired accuracy. The implementation in `make_sampling` makes such a sample with default multiplier of 4. To not exclude low-probability samples the weights may be forced to be non-zero.
+
+```python
+# You can try uniform distribution as your prior
+# prior = stats.uniform(0, 100)
+# Or some peaked distribution like logistic
+prior = stats.logistic(70, 50)
+
+# Generate N samples
+N = 50
+d = np.sort(prior.rvs(size=N))
+
+# Let us see our initial sample
+plt.hist(d, bins='auto', density=True);
+skip = len(d)//2000
+skip = int(max(0, skip))
+for s in d[::skip] if skip else d:
+    plt.axvline(s, ymin=0.96, ymax=0.98, ls='-',
+                color='r', alpha=np.sqrt(1/len(d)))
+plt.ylabel('Probability density');
+plt.xlabel('Data value');
+```
+
+![](figures/10_Background-3.png)
+
+```python
+# Helper function
+flatten = itertools.chain.from_iterable
+
+# Proof of concept - floating point waighted data
+# Target distribution, you can select any reasonable
+# function which covers the data range
+target = stats.logistic
+m = 40
+s = 20
+g = target(m, s)
+
+# Cumulative distribution function for data bins
+cdf = np.zeros(len(d)+1)
+cdf[1:-1] = g.cdf((d[:-1]+d[1:])/2)
+
+# boundary cdf values for the data domain
+cdf[0] = g.cdf(d[0]-(d[1]-d[0])/2)
+cdf[-1] = g.cdf(d[-1]+(d[-1]-d[-2])/2)
+
+# Data weights as change in cdf in data bin
+w = cdf[1:]-cdf[:-1]
+
+# Integer weights/data multipliers
+# We will produce Nmul times the data to simulate
+# real-valued weighting
+Nmul = 4
+iw = Nmul*len(d)*w
+
+# Never remove the data, block zero weights
+# This will deform (rise) the wings of the histogram
+iw[np.logical_and(0.25<iw, iw<1)]=1
+iw = np.round(iw)
+
+## This is a visualisation part
+# Bin boundaries for data weighting
+# This is for visualization only
+bb = np.zeros(len(d)+1)
+bb[1:-1] = (d[:-1]+d[1:])/2
+bb[0] = d[0]-(d[1]-d[0])/2
+bb[-1] = d[-1]+(d[-1]-d[-2])/2
+
+# bin widths
+bw = bb[1:]-bb[:-1]
+
+plt.title(f'{iw.sum():.0f} ({len(d)} unique) samples')
+
+x = np.linspace(d[0], d[-1], 300)
+
+plt.plot(x, prior.pdf(x), label='Prior distribution')
+
+plt.plot(x, g.pdf(x)/(g.cdf(bb[-1])-g.cdf(bb[0])),
+         '-', lw=1, label='Target distribution', zorder=1);
+
+plt.stairs(w/bw/w.sum(), bb, fill=False, lw=1,
+           label='Float weighted samples')
+# plt.stairs(iw/bw/iw.sum(), bb, label='integer weighted samples')
+
+Nb = max(20, len(d)//10)
+plt.hist(d, weights=iw, bins=Nb, density=True, color='C1', alpha=0.4,
+         label='Integer weighted histogram')
+
+# Fit and plot target distribution to integer weighted data
+fit = target.fit(list(flatten([int(wv)*[v] for v, wv in zip(d, iw)])))
+plt.plot(x, target.pdf(x, *fit)*(target.cdf(bb[-1], *fit) - target.cdf(bb[0], *fit)),
+                                             '--', label='Fitted target distribution')
+
+skip = len(d)//2000
+skip = int(max(0, skip))
+for v in d[::skip] if skip else d:
+    plt.axvline(v, ymin=0.96, ymax=0.98, ls='-',
+                color='r', alpha=np.sqrt(1/len(d)))
+
+plt.ylabel('Probability density');
+plt.xlabel('Data value')
+plt.xlim(m-6*s, m+6*s)
+plt.legend(loc='upper left', bbox_to_anchor=(0.65, 0.95));
+```
+
+![](figures/10_Background-4.png)
+
+In the canonical sampler this algorithm shapes only the written ensemble:
+`make_sampling(..., probTH=0.0, nonzero_w=True)` keeps every production
+configuration at least once and adds copies to match the Gaussian energy
+target at $T$; `get_sample_weights` provides the same shape for the exact-size
+`--n-out` path. Burn-in configurations are excluded. These weights do not
+replace the canonical importance weights: the latter remain exact and supply
+the reported ESS. See the [Canonical sampler](tutorials/canonical-sampler.md)
+manual for outputs and options.
 
 ### Pipeline overview and adaptive refinement
 
 The pipeline instantiates the above (details in the manual):
 
-1. **Bootstrap** a minimal on-site harmonic model from one tiny
-   small-amplitude configuration, with $E_0$.
+1. **Reference energy and bootstrap**: obtain $E_0$ (from the converged
+   calculation in the VASP CLI, or from a single-point calculation or an
+   explicit value in the Python API), then bootstrap a minimal on-site
+   harmonic model from one tiny small-amplitude configuration.
 2. **Fit short-range $\mathbf{\Phi}$** on a temperature-scaled training
    batch.
 3. **Generate** exact canonical samples; evaluate; reweight; compute
@@ -425,15 +486,34 @@ The pipeline instantiates the above (details in the manual):
    refit $\mathbf{\Phi}$ on *all* accumulated data, generate another block,
    reweight, repeat. Refitting improves $q$ hence ESS, but each sample
    keeps its own `log q`, so combining remains exact.
-5. **Energy-histogram ensemble shaping** + output (systematic resampling is
-   retained only for exact-size `--n-out` requests).
+5. **Ensemble shaping** with the legacy energy-histogram algorithm, then
+   output (§*Ensemble selection and output shaping*); systematic resampling
+   is retained only for exact-size `--n-out` requests.
+
+Bootstrap and training configurations (block 0) are quarantined in
+`DFSET_burnin.dat` and used for fitting only; production and adaptive
+results are appended to `DFSET_raw.dat` as they arrive. Checkpoints permit
+`--resume`, while `--dft-budget` and `--max-blocks` limit the adaptive work.
+The ESS stopping test counts active (nonzero-weight) samples.
 
 ### Efficiency, reproducibility, and scope
 
-Full force vectors are used; DFT calls are minimized; independent
-evaluations are parallelizable; every result is reused; nothing is
-discarded. **Exactness** (reweighting) is separate from **efficiency**
-(proposal quality → ESS → variance $\operatorname{Var}(\Delta U)/(k_BT)^2$).
+Full force vectors are used; DFT calls are minimized; every result is
+reused; nothing is discarded.
+
+The decisive practical benefit is **full parallelism**. A Metropolis-Hastings
+chain is strictly serial: the next state is defined from the current one. The
+earlier variant of the new idea (0.7.x) still had that limitation — in legacy
+`HECSS.sample` the `nwork` argument was reserved for future parallel sampling
+and only affected width estimation. Since 0.8, independent proposals are
+generated for a whole batch and evaluated concurrently (`nwork` worker
+threads, each with its own calculator copy and working directory); at a fixed
+seed serial and parallel runs produce the same ensemble. The independence
+already implicit in direct sampling becomes a practical gain only after the
+serial feedback loop is removed.
+
+**Exactness** (reweighting) is separate from **efficiency**
+(proposal quality → ESS → variance $\operatorname{Var}(\Delta U-U_0)/(k_BT)^2$).
 **Reproducibility** requires a fixed random seed and identical inputs;
 parallel and serial then coincide. With no seed, results are not
 reproducible. (Independently, an external DFT engine may not be
@@ -444,6 +524,98 @@ non-Γ phonons, lowering ESS/efficiency without breaking exactness — and
 all practical details are in the
 [manual](tutorials/canonical-sampler.md).
 
-### Reference
+## Part II: Legacy sampler (hecss_sampler)
+
+The amplitude-feedback sampler (`hecss.core.HECSS`, CLI `hecss_sampler`) is
+deprecated and kept for comparison; see the [CLI tutorial](tutorials/cli.md).
+It shapes a Gaussian
+prior by feedback and by histogram weighting instead of sampling the exact
+canonical distribution of a fitted harmonic model.
+
+### Cartesian prior sampling with feedback
+
+The sampler described in the SciPost paper and still available as
+`hecss.core.HECSS` is based on a **fixed prior** in Cartesian displacement
+space; it does not fit an interaction model. Each configuration is drawn as
+
+$$
+\mathbf{x}^\star = \mathbf{s}\odot\mathbf{r},\qquad r_i\sim Q(0,w),
+$$
+
+where $\mathbf r$ has independent components from a chosen one-dimensional
+distribution $Q$ (`stats.norm` by default; logistic, hypsecant, Laplace and
+Cauchy are also available), and $w=\eta\,w_\text{scale}\sqrt{T}$ is calibrated
+from the temperature-dependent mean-square displacements estimated with a few
+force-displacement relations (§*Atomic displacement probability
+distribution*). The width is found by a search loop and the per-atom
+amplitude vector $\mathbf s$ (`xscale`) is modified after every evaluation by
+the feedback described below. Only after this burn-in/width search
+(`maxburn`) are `nsamples` configurations collected and reshaped to the
+target energy distribution by the histogram algorithm
+(§*Default algorithm: energy-histogram weighting*).
+
+The Cartesian displacements of different atoms are independent by
+construction, apart from the shared amplitude corrections: inter-atomic
+correlations are absent from the generator itself and have to be inferred
+from the measured virials. This is the legacy "fixed prior corrected by
+feedback" scheme from which the canonical sampler departs.
+
+### Equilibration between degrees of freedom in Cartesian coordinates
+
+The procedure described in §*General idea of HECSS* leads to the statistical ensemble with correctly distributed total energy. This is equivalent to the correct temperature of the system  but not necessarily to the *thermodynamic equilibrium*, since different degrees of freedom (DOF) may carry different portion of the total energy. To make the temperature of each DOF the same, the sampling procedure employs a similar scheme to each set of symmetry-connected DOFs as is used for total energy - making each averaged virial the same for these DOFs. This procedure is particularly effective for systems with many DOFs connected by symmetry (e.g. regular crystals). It seems less effective for systems with very low symmetry (e.g. decorated surfaces or molecules). The principle still works, only the large number of DOFs makes for large statistical fluctuations for each DOF - due to the low statistics and less effective averaging.
+
+In detail, at each step the virial for each DOF is calculated with relation to temperature:
+
+$$
+\mu = \frac{\left|f x \right|}{k_B T}
+$$
+
+where $f, x$ are newly generated displacements and forces for each DOF. This quantity gets averaged over all images of the particular DOF in the supercell/structure: $\bar\mu = \langle \mu \rangle_{DOF} $.
+The amplitude correction is calculated using sigmoid function $g(x)=1/(1+\exp(-x))$ similar to the one used for the total energy step. The value of the computed function is used to multiply the actual amplitude correction factors $s_n$ to get the factor for the next step in the procedure (at the start $s_0=1$):
+$$
+s_{n+1} = s_{n} \left( 1 - 2 \delta_{eq}
+                \left( g
+                     \left( \frac{\sqrt{\bar\mu}-1}{\sigma_{eq}}
+                     \right) - 0.5
+                \right)
+           \right)
+$$
+
+where $\delta_{eq}, \sigma_{eq}$ define the maximum size of the correction and the half-width of the approximately linear part of the $g$ function, respectively. The calculated values are further normalised in the following way:
+$$
+    s_{n+1} \leftarrow \frac{s_{n+1}}{\sqrt{\langle s_{n+1}^2 \rangle_{DOF}}},
+$$
+to keep the total energy unchanged. We denote here $\langle \rangle_{DOF}$ the mean calculated over all images of the same DOF in the system. Finally $s_{n+1}$ are mixed with the $s_n$ values from the previous step, with the mixing factor $\chi\in[0,1]$ (by default $\chi=1$, i.e. no mixing):
+$$
+    s_{n+1} \leftarrow \chi s_{n+1} + (\chi - 1)s_n.
+$$
+These coefficients are calculated for each DOF separately and used in the next step to scale generated displacements of all images of the particular DOF.
+
+### From Metropolis-Hastings to histogram weighting
+
+The pre-0.6 sampler generated configurations with Metropolis-Hastings MCMC
+and replaced its crude integer weights with weights computed directly from
+the target energy distribution (§*Default algorithm: energy-histogram
+weighting*). The M-H code is no longer part of the public API — it is kept in
+`archive/` for reference — but the argument is recorded here because it
+explains where the histogram algorithm came from and why it is not, on its
+own, an exact canonical sampler.
+
+### What changed in the canonical sampler
+
+| Aspect | `hecss_sampler` (legacy) | `hecss canonical` (0.8+) |
+|---|---|---|
+| Proposal | Fixed Cartesian prior with width from MSD; atoms drawn independently | Exact canonical Gaussian of the fitted harmonic model in normal modes |
+| Equilibration | Sigmoid feedback on per-DOF Cartesian amplitudes, iterated to `maxburn` | $\tfrac12 k_B T$ per quadratic mode by construction |
+| Reaching the target | Histogram shaping of the sampled energy distribution | Importance reweighting of the harmonic proposal; shaping only for the written ensemble |
+| Output step | `make_sampling` histogram weighting | Histogram weighting restored in 0.8.2; `systematic_resample` only for explicit `--n-out` |
+| Execution | Serial sampling; `nwork` reserved for future use | Independent batches evaluated concurrently with `nwork` |
+
+Details and rationale are in [equilibration in normal modes](#equilibration-of-degrees-of-freedom-in-normal-modes),
+[importance reweighting](#importance-reweighting),
+[systematic resampling](#alternative-algorithm-systematic-resampling) and
+[efficiency and parallelism](#efficiency-reproducibility-and-scope).
+
+## Reference
 
 Physical foundation: [SciPost Phys. 10, 129 (2021)](https://scipost.org/SciPostPhys.10.6.129).

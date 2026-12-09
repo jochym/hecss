@@ -2,7 +2,7 @@
 
 User manual for the **fit → generate → reweight** canonical sampler
 (`hecss.pipeline`, CLI `hecss_canonical`). The theory is on the
-[Background](../background.md#canonical-configuration-sampler-fit-generate-reweight)
+[Background](../background.md#part-i-canonical-configuration-sampler)
 page. The older amplitude-feedback sampler (`hecss.core.HECSS`, CLI
 `hecss_sampler`) is deprecated but still available; its documentation stays in
 the [CLI tutorial](cli.md).
