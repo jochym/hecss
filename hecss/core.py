@@ -118,10 +118,10 @@ def __get_calculator(self: HECSS):
 def _estimate_width_scale_ser(self: HECSS, n=1, Tmin=0, Tmax=600, set_scale=True, pbar=None):
     r'''
     Serial version of w-estimator.
-    Estimate coefficient between temperature and displacement scale (eta).
+    Estimate the coefficient between temperature and the displacement scale (eta).
     Calculate energy increase from the `n` temperatures uniformly 
-    distributed between 0 and `Tmax` and calculate avarage $\sqrt{E-E0/T}$
-    which is a width scale for a given temperature:
+    distributed between 0 and `Tmax` and calculate the average $\sqrt{(E-E_0)/T}$
+    which gives the width scale at a given temperature:
 
     $$
         w = \eta\sqrt{T}
@@ -193,10 +193,10 @@ def _estimate_width_scale_ser(self: HECSS, n=1, Tmin=0, Tmax=600, set_scale=True
 def estimate_width_scale(self: HECSS, n=1, Tmin=0, Tmax=600, 
                          set_scale=True, pbar=None, nwork=None):
     r'''
-    Estimate coefficient between temperature and displacement scale (eta).
+    Estimate the coefficient between temperature and the displacement scale (eta).
     Calculate energy increase from the `n` temperatures uniformly 
-    distributed between 0 and `Tmax` and calculate avarage $\sqrt{E-E0/T}$
-    which is a width scale for a given temperature:
+    distributed between 0 and `Tmax` and calculate the average $\sqrt{(E-E_0)/T}$
+    which gives the width scale at a given temperature:
 
     $$
         w = \eta\sqrt{T}
@@ -320,7 +320,7 @@ def _sampler_ser(self: HECSS, T_goal, N=None, delta_sample=0.01, sigma=2,
                    before calculation. The function must return a  (e, f) tuple
                    with energy of the structure (e, scalar) and forces (f, array).
     modify_args  : tuple of extra positional arguments for modify function
-    symprec      : symmetry detection treshold for spglib functions
+    symprec      : symmetry detection threshold for spglib functions
     directory    : (only for VASP calculator) directory for calculations and generated samples. 
                    If left as None, the `calc/{T_goal:.1f}K/` will be used and the generated 
                    samples will be stored in the `smpl/{i:04d}` subdirectories.
@@ -449,7 +449,7 @@ def _sampler_ser(self: HECSS, T_goal, N=None, delta_sample=0.01, sigma=2,
                 e_star = cr.get_potential_energy()
                 f_star = cr.get_forces()
         except calculator.CalculatorError:
-            print(f"Calculator in {cr.calc.directory} faild.\n", file=sys.stderr)
+            print(f"Calculator in {cr.calc.directory} failed.\n", file=sys.stderr)
             print("Replacing with next displacement.", file=sys.stderr)
             continue
         if modify is None:
@@ -479,7 +479,7 @@ def _sampler_ser(self: HECSS, T_goal, N=None, delta_sample=0.01, sigma=2,
         mu = np.abs(f_star*x_star)/(un.kB*T_goal)
         # mu = np.abs(f_star*x_star)/(np.abs(f_star*x_star).mean())
         
-        # Avarage mu over images of the atom in the P.U.C.
+        # Average mu over images of the atom in the P.U.C.
         dofmu = np.array([mu[dofmap==d,:].mean(axis=0) for d in dof])
 
         # We use sqrt(mu) since the energy is quadratic in position
@@ -583,7 +583,7 @@ def sample(self: HECSS, T, N, sentinel=None, sentinel_args=None, nwork=None, **k
                    before calculation. The function must return a  (e, f) tuple
                    with energy of the structure (e, scalar) and forces (f, array).
     * modify_args  : tuple of extra positional arguments passed to `modify`
-    * symprec      : symmetry detection treshold for spglib functions
+    * symprec      : symmetry detection threshold for spglib functions
     * directory    : (only for VASP calculator) directory for calculations and generated samples. 
                    If left as None, the `calc/{T_goal:.1f}K/` will be used and the generated 
                    samples will be stored in the `smpl/{i:04d}` subdirectories.
@@ -750,7 +750,7 @@ async def __sampler_aio(self: HECSS, T_goal, N=None, delta_sample=0.01, sigma=2,
                    before calculation. The function must return a  (e, f) tuple
                    with energy of the structure (e, scalar) and forces (f, array).
     modify_args  : tuple of extra positional arguments for modify function
-    symprec      : symmetry detection treshold for spglib functions
+    symprec      : symmetry detection threshold for spglib functions
     directory    : (only for VASP calculator) directory for calculations and generated samples. 
                    If left as None, the `calc/{T_goal:.1f}K/` will be used and the generated 
                    samples will be stored in the `smpl/{i:04d}` subdirectories.
@@ -879,7 +879,7 @@ async def __sampler_aio(self: HECSS, T_goal, N=None, delta_sample=0.01, sigma=2,
                 e_star = cr.get_potential_energy()
                 f_star = cr.get_forces()
         except calculator.CalculatorError:
-            print(f"Calculator in {cr.calc.directory} faild.\n", file=sys.stderr)
+            print(f"Calculator in {cr.calc.directory} failed.\n", file=sys.stderr)
             print("Ignoring. Generating next displacement.", file=sys.stderr)
             continue
 
@@ -899,7 +899,7 @@ async def __sampler_aio(self: HECSS, T_goal, N=None, delta_sample=0.01, sigma=2,
         mu = np.abs(f_star*x_star)/(un.kB*T_goal)
         # mu = np.abs(f_star*x_star)/(np.abs(f_star*x_star).mean())
         
-        # Avarage mu over images of the atom in the P.U.C.
+        # Average mu over images of the atom in the P.U.C.
         dofmu = np.array([mu[dofmap==d,:].mean(axis=0) for d in dof])
 
         # We use sqrt(mu) since the energy is quadratic in position
@@ -975,10 +975,10 @@ async def __estimate_width_scale_aio(self: HECSS, n=1, Tmin=0, Tmax=600,
                                      set_scale=True, pbar=None, nwork=5):
     r'''
     Async/parallel version of w-estimator. Only supported for VASP.
-    Estimate coefficient between temperature and displacement scale (eta).
+    Estimate the coefficient between temperature and the displacement scale (eta).
     Calculate energy increase from the `n` temperatures uniformly 
-    distributed between 0 and `Tmax` and calculate avarage $\sqrt{E-E0/T}$
-    which is a width scale for a given temperature:
+    distributed between 0 and `Tmax` and calculate the average $\sqrt{(E-E_0)/T}$
+    which gives the width scale at a given temperature:
 
     $$
         w = \eta\sqrt{T}

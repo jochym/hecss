@@ -1,6 +1,6 @@
 # Phonon convergence monitoring
 
-> Phonon monitoring is a more complicated issue and requires additional external tools. Here we include only few examples to guide you how it could be done using tools provided in `dxutils` and `alamode` and to show the kind of physical results which could be obtained with the help of HECSS. For more examples see the [SciPost Phys. 10, 129 (2021)](https://scipost.org/SciPostPhys.10.6.129) paper and the works citing it (list avaliable on the SciPost page).
+> Phonon monitoring is a more complicated issue and requires additional external tools. Here we include only a few examples to guide you how it could be done using tools provided in `dxutils` and `alamode` and to show the kind of physical results which could be obtained with the help of HECSS. For more examples see the [SciPost Phys. 10, 129 (2021)](https://scipost.org/SciPostPhys.10.6.129) paper and the works citing it (list available on the SciPost page).
 
 **Note:** *The phonon monitoring functions are not complete and are at the **alpha** level. Thus, they may not work as described or at all.*
 

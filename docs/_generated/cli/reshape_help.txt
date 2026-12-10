@@ -12,9 +12,9 @@ Usage: reshape-sample [OPTIONS] DFSET [T]
 
 Options:
   -N, --nmul INTEGER  Sample length multiplier (default: 4)
-  -p, --prob FLOAT    Probability treshold (default: 0.25)
+  -p, --prob FLOAT    Probability threshold (default: 0.25)
   -w                  Force non-zero weights for samples above probability
-                      treshold. (default: True)
+                      threshold. (default: True)
   -b                  Border samples account for the rest of domain
   -c, --check PATH    Check and skip unconverged samples in calc directory.
   -o, --output PATH   Write output to the file.  [required]

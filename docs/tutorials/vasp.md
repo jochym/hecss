@@ -44,7 +44,7 @@ base_dir = f'example/VASP_3C-SiC/{supercell}/'
 ## Calculator setup
 
 You need to configure your own environment for VASP. The `run-calc` script located in the root directory is an example from my own system. You need to modify it to fit your system.
-Running `run-calc` in a given directory should submit a VASP job to your cluster *and* wait for it to end. Example of such job script from my system (small cluster with SLURM job menager) is included in `example/scripts` directory.
+Running `run-calc` in a given directory should submit a VASP job to your cluster *and* wait for it to end. Example of such job script from my system (small cluster with SLURM job manager) is included in `example/scripts` directory.
 
 ```python
 # Read the structure (previously calculated unit(super) cell)

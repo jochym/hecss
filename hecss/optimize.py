@@ -122,7 +122,7 @@ def make_sampling(data, T, sigma_scale=1.0, border=False, probTH=0.25,
     
     '''
     if len(data)<2:
-        print('WARNING: You need at least 2 samples to generate waighted sampling.')
+        print('WARNING: You need at least 2 samples to generate weighted sampling.')
         print('Returning unchanged data')
         return data
     

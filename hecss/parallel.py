@@ -1,4 +1,4 @@
-"""Support for parallel/async calulations."""
+"""Support for parallel/async calculations."""
 
 
 # Only private methods are patched onto ASE's Vasp class; no public names.

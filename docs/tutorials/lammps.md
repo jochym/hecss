@@ -49,9 +49,9 @@ cryst.calc = create_asap_calculator(model)
 
 ### The HECSS sampler object
 
-In the next step we create object of the `HECSS` class, which encapsulates all of the configuration space functionality. By default, you can provide just the crystal object and either the calculator object (if it can be re-used) or the calculator generation function.
+In the next step we create object of the `HECSS` class, which encapsulates all of the configuration space functionality. By default, you can provide just the crystal object and either the calculator object (if it can be reused) or the calculator generation function.
 
-In the case of ASAP calculator we need to provide a generator, since, due to the peculiarities of the ASAP implementation of the ASE calculator which cannot be re-used when the sampler is re-executed. This is achieved with the second parameter with the `lambda` anonymous function. This construct is probably not required for all calculators (e.g. for VASP we can use just calculator object).
+In the case of ASAP calculator we need to provide a generator, since, due to the peculiarities of the ASAP implementation of the ASE calculator which cannot be reused when the sampler is re-executed. This is achieved with the second parameter with the `lambda` anonymous function. This construct is probably not required for all calculators (e.g. for VASP we can use just calculator object).
 
 The last parameter (`pbar`) specifies that we want to have progress bar indicating the progress of the calculation.
 
