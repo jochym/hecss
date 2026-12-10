@@ -67,6 +67,7 @@ To sum up, MD provides a representation of the system with the properly distribu
 for the potential energy we have a quantity approximately close to temperature if the system is not too far from a harmonic one. Nevertheless, we do not know, in general, the form of the distribution of the potential energy. That constitutes substantial difficulty, which fortunately can be overcome by application of the CLT to calculate distribution of potential energy.
 
 The CLT states that for any reasonable probability distribution, the distribution of the mean of the sample of the independent random variable drawn from it, tends to the normal distribution with the same mean and variance scaled by the square root of the number of samples. The *reasonable* class is fairly broad here, including many physically interesting cases by virtue of requiring only a finite variance and a well-defined mean. Obviously, this excludes important case of systems close to phase transitions with divergent specific heat (i.e. divergent energy variance, e.g. melting). Thus, for potential energy per degree of freedom we can expect the probability distribution to asymptotically converge to the normal distribution:
+
 $$
     \sqrt{3N}\left(\frac{1}{N} \sum_i E_i -\langle E\rangle \right) \xrightarrow{d}\mathcal{N}(0, \sigma).
 $$ 
@@ -170,7 +171,7 @@ reproducibility, tuning) is on the
 Select independent configurations distributed as the canonical ensemble at
 temperature $T$:
 $$
-p(\mathbf{u}) \propto \exp\!\left(-\frac{U_\text{DFT}(\mathbf{u})}{k_B T}\right),
+p(\mathbf{u}) \propto \exp\left(-\frac{U_\text{DFT}(\mathbf{u})}{k_B T}\right),
 $$
 where $\mathbf{u}\in\mathbb{R}^{3N}$ is the displacement of all $N$ atoms
 from the equilibrium supercell, $U_\text{DFT}(\mathbf{u})$ is the true
@@ -224,7 +225,7 @@ remove translations. In the $3N-3$ non-translational normal modes,
 $U_0=\tfrac12\sum_i\lambda_i z_i^2$. The canonical harmonic distribution
 is a product of independent Gaussians; exact samples are
 $$
-\mathbf{u} = \mathbf{Q}\,\operatorname{diag}\!\left(\sqrt{\tfrac{k_B T}{\lambda_i}}\right)\mathbf{z},
+\mathbf{u} = \mathbf{Q}\,\operatorname{diag}\left(\sqrt{\tfrac{k_B T}{\lambda_i}}\right)\mathbf{z},
 \qquad \mathbf{z}\sim\mathcal{N}(0,\mathbf{I}),
 $$
 with translation removed and mode $i$ scaled by
@@ -235,7 +236,7 @@ unlike uncorrelated per-atom Gaussians. The log proposal density in the
 $(3N-3)$-dimensional mode space is
 $$
 \log q(\mathbf{u}) = -\tfrac12\sum_i z_i^2
--\tfrac12\sum_{i=1}^{3N-3}\log\!\left(2\pi\,k_B T/\lambda_i\right)
+-\tfrac12\sum_{i=1}^{3N-3}\log\left(2\pi\,k_B T/\lambda_i\right)
 = -\tfrac12\sum_i z_i^2 - \log Z_0 .
 $$
 
@@ -274,6 +275,7 @@ w(\mathbf{u}) \propto \exp\!\big[-\beta\,((U_\text{DFT}(\mathbf{u}) - E_0) - U_0
 $$
 i.e. reweight harmonic proposals by $\exp[-\beta(\Delta U - U_0)]$ with
 $\Delta U = U_\text{DFT} - E_0$.
+
 **Reweighting identity:** proposals from $p_0$ reweighted this way are
 distributed as $e^{-\beta U_\text{DFT}}$ — exact canonical sampling up to
 Monte Carlo error. The canonical log-weight is
@@ -307,6 +309,7 @@ zero weight and do not count.
 
 Since $\mathbf{f}_0=-\mathbf{\Phi}\mathbf{u}$, the harmonic force residual
 measures model inadequacy:
+
 $$
 \text{residual} = \frac{1}{n}\sum_{\text{configs}}
 \frac{\lVert \mathbf{f}_\text{DFT} + \mathbf{u}\,\mathbf{\Phi}\rVert}
@@ -314,6 +317,7 @@ $$
 = \frac{1}{n}\sum \frac{\lVert \mathbf{f}_\text{DFT} - \mathbf{f}_0\rVert}
 {\lVert \mathbf{f}_\text{DFT}\rVert}.
 $$
+
 0 = harmonic model exact; larger = anharmonicity / poor fit. It does not
 enter the weights; it is a diagnostic and a stopping rule (with ESS).
 
