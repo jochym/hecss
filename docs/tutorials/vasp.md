@@ -1,6 +1,11 @@
 # VASP Tutorial
 > This example uses VASP to calculate forces and energies. This is a non-free calculator which needs to be installed/setup separately. This example can be easily adapted to some other DFT calculator (e.g. QuantumEspresso, AbInit etc.)
 
+> This tutorial uses the deprecated amplitude-feedback sampler. For new VASP
+> work use the [canonical sampler](canonical-sampler.md) and the
+> [VASP workflow](vasp-workflow.md).
+
+
 !!! note "Source of the results"
     The code below requires VASP and a site-specific `run-calc` wrapper. The
     numerical output and plots shown here come from the archived notebook run

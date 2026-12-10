@@ -64,13 +64,14 @@ The result dict contains `phi`, `force_constants`, `dataset`, `weights`, `ess`,
 | `-k/--nwork` | `1` | parallel DFT workers |
 | `--weight-policy` | `canonical` | `canonical`, `coverage`, `canonical-last` |
 | `--tau` | `1.0` | tempering factor for `coverage` (must be finite and > 0) |
-| `--dft-budget` | unlimited | maximum number of DFT evaluations |
+| `--dft-budget` | unlimited | hard maximum covering E₀, bootstrap, training and production; too small fails at startup |
 | `-A/--max-ablocks` | `0` | additional adaptive blocks only; aliases: `--max-blocks`, `--max-adaptive-blocks` |
 | `--ess-threshold` | `0.5` | stop when ESS is at least this fraction |
 | `--force-threshold` | `0.3` | stop when the relative force residual is below this |
 | `--energy0` | E₀ from `sc` | reference cell energy in eV; overrides E₀ read from `sc`; skips the E₀ calculation |
 | `--recompute-e0`, `-R` | off | recompute E₀ (step 0) instead of taking E₀ from the complete `sc` calculation |
 | `--resume` | none | continue from a `.npz` checkpoint |
+| `--show-params CHECKPOINT.npz` | none | print saved invocation parameters read-only |
 | `-q/--quiet` | off | suppress progress output |
 | `-V`, `-h` | | version, help |
 
@@ -78,6 +79,10 @@ An explicit `--energy0` takes precedence over `--recompute-e0`. For VASP,
 the complete `sc` calculation is always read and E₀ is taken from it by
 default; `--recompute-e0`/`-R` recomputes E₀ instead. VASP settings (setups,
 smearing, convergence) belong in the wrapper script.
+
+A complete VASP `sc` calculation is required even with `--energy0`, `-R` or
+`--resume`: the calculator reads its `INCAR`, `KPOINTS`, `POTCAR`, `CONTCAR`,
+`OUTCAR` and `vasprun.xml` to reproduce the DFT setup and structure.
 
 ## How the pipeline works
 
@@ -136,6 +141,10 @@ fixed seed for reproducible weights. ESS is a diagnostic only: the written
 ensemble is shaped by the legacy histogram algorithm above, so a low ESS
 does not translate into an empty or spiky `DFSET.dat`.
 
+With local calculators, the same seed, code, structure and inputs give an
+identical `DFSET.dat` for any `nwork`. VASP runs may still vary with `EDIFF`,
+`NPAR`, k-points and the wrapper; tighten those for reproducibility.
+
 ## Outputs
 
 - `WORK/DFSET.dat` — exactly `n_out` entries when specified, otherwise about
@@ -162,6 +171,24 @@ Progress lines are tagged `[STAGE]`, `[DETAIL]`, `[BLOCK]`, `[DECIDE]`,
 `[INFO]`, `[WARN]` and `[DONE]`; `-q` suppresses them. The final line reports
 ESS, force residual, DFT evaluations and output path.
 
+## Data safety and failures
+
+A fresh run stops with a clear error before any calculator call or file write
+if `DFSET.dat`, `DFSET_raw.dat`, `DFSET_burnin.dat` or `DFSET.npz` already
+exists. Use `--resume` to continue, or a new `-W`/`-d` to start elsewhere.
+`hecss_canonical --show-params WORK/DFSET.npz` prints the stored parameters
+without creating a calculator or touching the data.
+
+If one DFT evaluation fails, successful samples from the same batch remain in
+`DFSET_raw.dat` and the checkpoint, and the run raises with the failed task
+IDs; a resume with a working calculator tops up the missing production
+samples. Only evaluations that reached the calculator count against
+`--dft-budget`; reserved task IDs for configurations that never ran are not
+charged. A failure during bootstrap/training keeps completed burn-in entries
+but has no resumable checkpoint for that phase, so a rerun may duplicate
+those few samples. If no production sample survived, a resume writes an
+empty ensemble with an explanatory comment instead of failing during output.
+
 ## Resuming
 
 ```bash
@@ -185,6 +212,10 @@ reseeds the generator. Checkpoints written before that state was saved warn
 and fall back to re-seeding, which can repeat already evaluated proposals.
 Outputs are rewritten and a new checkpoint is saved for further chaining.
 
+If `-d/--dfset` is omitted on resume, the output and checkpoint names are
+derived from the resumed checkpoint's stem; a custom `-d RUN1.dat` lineage
+keeps its name.
+
 ## Units and guards
 
 | Quantity | Unit |
@@ -206,6 +237,7 @@ Outputs are rewritten and a new checkpoint is saved for further chaining.
 | negative eigenvalues | clipped to a positive floor; count reported |
 | DFT budget exhausted | warning, then the current ensemble is written |
 | no production samples on resume (e.g. after a crash) | empty ensemble with an explanatory comment; resume with a larger `-N` |
+| `--n-out 0` | empty ensemble with an explanatory comment |
 
 These are diagnostics, not scientific guarantees. Real VASP results depend on
 the wrapper, `EDIFF`, k-points and smearing; check E₀ and convergence on your

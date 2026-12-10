@@ -1,5 +1,9 @@
 # Mapping of DOFs to minimal set
 
+> This mapping supports the deprecated Cartesian amplitude-feedback
+> sampler. The canonical sampler works in normal-mode space and needs no
+> DOF map; see [Background](../background.md#part-i-canonical-configuration-sampler).
+
 > procedures for mapping degrees of freedom in the supercell to the minimal set of DOFs in the primitive unit cell.
 
 ```python

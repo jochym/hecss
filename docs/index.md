@@ -1,64 +1,17 @@
 # HECSS
 
-HECSS is a Monte-Carlo configuration space sampler using a sample weighting
-algorithm for probability distribution sampling. It creates representations
-of systems at thermal equilibrium without running an expensive molecular
-dynamics simulation.
+HECSS is a Monte-Carlo configuration space sampler that creates
+representations of systems at thermal equilibrium without an expensive
+molecular dynamics run. The current [canonical sampler](#canonical-sampler-recommended)
+uses a fit → generate → reweight pipeline; the original amplitude-feedback
+sampler is deprecated but still available.
 
 The physical background is described in
 [SciPost Phys. 10, 129 (2021)](https://scipost.org/SciPostPhys.10.6.129) and
-summarised on the [Background](background.md) page.
+summarised on the [Background](background.md) page. Installation details are
+in the [README](https://github.com/jochym/hecss#installation).
 
 ## Quick start
-
-```python
-from hecss import HECSS
-from hecss.util import select_asap_model, create_asap_calculator
-from hecss.monitor import plot_stats
-from ase.build import bulk
-
-model = select_asap_model('SiC')
-cryst = bulk('SiC', crystalstructure='zincblende',
-             a=4.38120844, cubic=True).repeat((3, 3, 3))
-cryst.calc = create_asap_calculator(model)
-
-sampler = HECSS(cryst, lambda: create_asap_calculator(model))
-samples = sampler.sample(300, 100)
-distribution = sampler.generate(samples, 300)
-plot_stats(distribution, 300, sqrN=True)
-```
-
-![Energy distribution of the sampled 3C-SiC crystal](figures/index-sample.png)
-
-## Installation
-
-```bash
-pip install hecss
-```
-
-The development release can be installed as an isolated `uv` tool instead.
-Download its wheel from the
-[TestPyPI files page](https://test.pypi.org/project/hecss/0.8.2/#files), or
-with `python -m pip download --index-url https://test.pypi.org/simple/ --no-deps hecss==0.8.2`,
-then install it together with the ALM module used by the harmonic fit:
-
-```bash
-uv tool install -P hecss --with alamode-python hecss-0.8.2-py3-none-any.whl
-```
-
-`-P hecss` permits upgrading the package during resolution; use `--force` to
-replace an existing tool install. The stable `hecss[ifc]` installation is
-described in the [README](https://github.com/jochym/hecss#installation).
-
-See the [LAMMPS tutorial](tutorials/lammps.md) for a worked example and the
-[CLI tutorial](tutorials/cli.md) for command line usage. The
-[API reference](api/core.md) documents the public functions and classes.
-
-## Canonical sampler (recommended)
-
-The new **fit → generate → reweight** canonical sampler
-(`hecss.pipeline`, CLI `hecss_canonical`) replaces the legacy
-amplitude-feedback `HECSS` (deprecated):
 
 ```python
 import ase.io
@@ -83,13 +36,48 @@ hecss_canonical sc/CONTCAR -W WORK -C VASP -c ./run-calc --resume WORK/DFSET.npz
 [CLI tutorial](tutorials/cli.md)); the example structures live under
 `example/` in a source checkout and are not shipped in the wheel.
 
-Exact canonical `p(u) ∝ exp(-U_DFT/k_BT)` via harmonic Φ fit (ALM),
-exact normal-mode Gaussian proposal, rigorous importance reweighting
-(`canonical`/`coverage`/`canonical-last`), ESS + force-residual
-adaptive refinement, energy-histogram ensemble shaping as in
-`reshape_sample`, `nwork` parallel DFT with
-parallel-safe calculator cloning, `.npz` checkpoint + `resume_from_checkpoint`.
-Reproducible with fixed `-s`. See
-[Background: canonical sampler](background.md#part-i-canonical-configuration-sampler),
-[CLI](tutorials/cli.md#canonical-configuration-sampler-hecss_canonical),
-[hecss.pipeline](api/pipeline.md). Legacy `hecss_sampler` still available.
+## Installation
+
+```bash
+pip install "hecss[ifc]"
+```
+
+Python 3.11 or newer is required for the `ifc` extra, which provides the ALM
+module used by the harmonic fit. See the
+[README](https://github.com/jochym/hecss#installation) for conda alternatives.
+
+The TestPyPI development wheel can be installed as an isolated `uv` tool:
+
+```bash
+python -m pip download --index-url https://test.pypi.org/simple/ --no-deps hecss==0.8.2
+uv tool install -P hecss --with alamode-python hecss-0.8.2-py3-none-any.whl
+```
+
+The wheel is also on the [TestPyPI files page](https://test.pypi.org/project/hecss/0.8.2/#files);
+`-P hecss` permits an upgrade and `--force` replaces an existing tool install.
+
+## Canonical sampler (recommended)
+
+`hecss_canonical` (`hecss.pipeline`) replaces the legacy `hecss_sampler`
+amplitude-feedback sampler. It fits a short-range harmonic model, draws an
+exact normal-mode proposal, reweights by the DFT energy/forces, refits
+adaptively while ESS or the force residual is unsatisfactory, and shapes the
+written ensemble with the legacy histogram algorithm. Each DFT result is
+reused, the run is resumable from a `.npz` checkpoint, and `nwork` gives
+parallel DFT at a fixed seed.
+
+Theory: [Background: canonical sampler](background.md#part-i-canonical-configuration-sampler).
+Practice: [Canonical sampler manual](tutorials/canonical-sampler.md),
+[CLI](tutorials/cli.md#canonical-configuration-sampler-hecss_canonical) and
+[hecss.pipeline](api/pipeline.md). The API reference for the legacy tools is
+[hecss](api/core.md).
+
+## Legacy sampler
+
+The original `HECSS` class (`hecss.core`, CLI `hecss_sampler`) samples a fixed
+Cartesian prior and reshapes its energy histogram with `make_sampling`. It is
+deprecated but still available; see the
+[LAMMPS tutorial](tutorials/lammps.md) for a worked example and the
+[CLI tutorial](tutorials/cli.md) for its commands.
+
+![Energy distribution of the sampled 3C-SiC crystal](figures/index-sample.png)

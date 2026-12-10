@@ -1,5 +1,8 @@
 # LAMMPS Tutorial
 
+> This tutorial uses the deprecated amplitude-feedback sampler. For new
+> work use the [canonical sampler](canonical-sampler.md).
+
 HECSS sampler may be used in multiple ways. Three main modes are:
 
 1. Jupyter notebook
@@ -61,7 +64,9 @@ hecss = HECSS(cryst, lambda : create_asap_calculator(model), pbar=True)
 
 ### Prior distribution
 
-The configuration space sampling starts with the generation of the prior energy distribution with the `HECSS.sample` method. It generates a number (`N` here) of configurations with corresponding displacements, forces and energies targeted at some temperature (`T` here). The energy distribution of the sample is somewhat wider than the intended thermodynamic distribution described in the [Background](../background.md) section. Nevertheless, we expect the distribution to be fairly close to the target (orange, dashed line), and the plot provided by the `plot_stats` confirms our expectation.
+`HECSS.sample` draws a Cartesian prior that is close to, but wider than, the
+target energy distribution. The physical reason is explained in
+[Atomic displacement probability distribution](../background.md#atomic-displacement-probability-distribution).
 
 ```python
 T = 600
@@ -74,9 +79,12 @@ plot_stats(samples, T)
 
 ### Thermodynamic distribution
 
-The second step in the configuration space sampling is a proper re-shaping of the sample to give it normal average energy distribution expected in the thermodynamic equilibrium. This is achieved by creating proper weighting of the samples generated in the previous step. This weighting is realised with the `HECSS.generate` method which, in turn, encapsulates distribution shaper implemented in `make_sampling` function from the `hecss.optimize` sub-module. See [Optimize](../api/optimize.md) section for implementation details.
-
-The final sampling is generated for the target temperature (`T`) and should fall close to the expected thermal equilibrium distribution - as the diagnostic plot below confirms.
+`HECSS.generate` reshapes that prior with the `make_sampling` histogram
+algorithm to approximate the normal energy distribution; see
+[Energy-histogram weighting](../background.md#default-algorithm-energy-histogram-weighting)
+and [Optimize](../api/optimize.md). The canonical sampler replaces this
+post-processing step with an exact harmonic proposal and importance weighting
+([Background](../background.md#part-i-canonical-configuration-sampler)).
 
 ```python
 distrib = hecss.generate(samples, T)
