@@ -1955,7 +1955,7 @@ remove translations. In the <span class="arithmatex">\(3N-3\)</span> non-transla
 <span class="arithmatex">\(U_0=\tfrac12\sum_i\lambda_i z_i^2\)</span>. The canonical harmonic distribution
 is a product of independent Gaussians; exact samples are
 $$
-\mathbf{u} = \mathbf{Q}\,\operatorname{diag}\left(\sqrt{\tfrac{k_B T}{\lambda_i}}\right)\mathbf{z},
+\mathbf{u} = \mathbf{Q}\,\text{diag}\left(\sqrt{\tfrac{k_B T}{\lambda_i}}\right)\mathbf{z},
 \qquad \mathbf{z}\sim\mathcal{N}(0,\mathbf{I}),
 $$
 with translation removed and mode <span class="arithmatex">\(i\)</span> scaled by
@@ -2211,7 +2211,7 @@ seed serial and parallel runs produce the same ensemble. The independence
 already implicit in direct sampling becomes a practical gain only after the
 serial feedback loop is removed.</p>
 <p><strong>Exactness</strong> (reweighting) is separate from <strong>efficiency</strong>
-(proposal quality → ESS → variance <span class="arithmatex">\(\operatorname{Var}(\Delta U-U_0)/(k_BT)^2\)</span>).
+(proposal quality → ESS → variance <span class="arithmatex">\(\text{Var}(\Delta U-U_0)/(k_BT)^2\)</span>).
 <strong>Reproducibility</strong> requires a fixed random seed and identical inputs;
 parallel and serial then coincide. With no seed, results are not
 reproducible. (Independently, an external DFT engine may not be
