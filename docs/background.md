@@ -226,7 +226,7 @@ remove translations. In the $3N-3$ non-translational normal modes,
 $U_0=\tfrac12\sum_i\lambda_i z_i^2$. The canonical harmonic distribution
 is a product of independent Gaussians; exact samples are
 $$
-\mathbf{u} = \mathbf{Q}\,\operatorname{diag}\left(\sqrt{\tfrac{k_B T}{\lambda_i}}\right)\mathbf{z},
+\mathbf{u} = \mathbf{Q}\,\text{diag}\left(\sqrt{\tfrac{k_B T}{\lambda_i}}\right)\mathbf{z},
 \qquad \mathbf{z}\sim\mathcal{N}(0,\mathbf{I}),
 $$
 with translation removed and mode $i$ scaled by
@@ -518,7 +518,7 @@ already implicit in direct sampling becomes a practical gain only after the
 serial feedback loop is removed.
 
 **Exactness** (reweighting) is separate from **efficiency**
-(proposal quality → ESS → variance $\operatorname{Var}(\Delta U-U_0)/(k_BT)^2$).
+(proposal quality → ESS → variance $\text{Var}(\Delta U-U_0)/(k_BT)^2$).
 **Reproducibility** requires a fixed random seed and identical inputs;
 parallel and serial then coincide. With no seed, results are not
 reproducible. (Independently, an external DFT engine may not be
