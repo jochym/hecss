@@ -1925,7 +1925,7 @@ pair is retained for fitting; nothing is discarded.</p>
 <li><span class="arithmatex">\(E_0\)</span> — undistorted-cell energy; <span class="arithmatex">\(\Delta U = U_\text{DFT}-E_0\)</span>.</li>
 </ul>
 <h3 id="harmonic-surrogate-model">Harmonic surrogate model<a class="headerlink" href="#harmonic-surrogate-model" title="Permanent link">&para;</a></h3>
-<p>The potential is expanded to second order (consistent with §<em>Atomic
+<p>The potential is expanded to second order (consistent with <em>Atomic
 displacement probability distribution</em>, <span class="arithmatex">\(E_p(q)=\sum_n C_n q^n\)</span>,
 keeping <span class="arithmatex">\(n=2\)</span> and dropping <span class="arithmatex">\(n\ge3\)</span> anharmonic terms):
 <span class="arithmatex">\(U_\text{DFT}(\mathbf{u}) \approx E_0 + \tfrac12\mathbf{u}^\top\mathbf{\Phi}\,\mathbf{u}\)</span>.
@@ -1937,12 +1937,12 @@ eigendecompose; set the <strong>three acoustic translational modes</strong> to z
 floor the remaining eigenvalues at a positive value; the resulting
 spectrum is used for the mode scaling below. The harmonic
 approximation is expected to be effective for weakly anharmonic crystals
-(§<em>Atomic displacement probability distribution</em>); any residual
+(<em>Atomic displacement probability distribution</em>); any residual
 anharmonicity is removed by reweighting. The model is only as good as the
 data: a too-small cell or insufficient training makes <span class="arithmatex">\(\mathbf{\Phi}\)</span>
 underdetermined, which lowers efficiency (not correctness, since
 reweighting still applies). The legacy argument in
-§<em>General idea of HECSS</em> — uncorrelated
+<em>General idea of HECSS</em> — uncorrelated
 independent per-atom displacements are insufficient; inter-atomic
 correlations must be included; equipartition
 <span class="arithmatex">\(k_B T=\langle q\,\partial H/\partial q\rangle\)</span>; harmonic <span class="arithmatex">\(k_B T/2\)</span> per
