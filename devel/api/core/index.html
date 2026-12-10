@@ -2594,10 +2594,10 @@ by temperature is hold inside the <code>HECSS</code> object in the <code>sampler
     <div class="doc doc-contents ">
 
         <p>Async/parallel version of w-estimator. Only supported for VASP.
-Estimate coefficient between temperature and displacement scale (eta).
+Estimate the coefficient between temperature and the displacement scale (eta).
 Calculate energy increase from the <code>n</code> temperatures uniformly 
-distributed between 0 and <code>Tmax</code> and calculate avarage <span class="arithmatex">\(\sqrt{E-E0/T}\)</span>
-which is a width scale for a given temperature:</p>
+distributed between 0 and <code>Tmax</code> and calculate the average <span class="arithmatex">\(\sqrt{(E-E_0)/T}\)</span>
+which gives the width scale at a given temperature:</p>
 <div class="arithmatex">\[
     w = \eta\sqrt{T}
 \]</div>
@@ -2734,10 +2734,10 @@ nothing. Use <code>estimate_width_scale</code> for the public result.</p>
 <a id="hecss.core.__estimate_width_scale_aio--source--__codelineno-0-975" name="hecss.core.__estimate_width_scale_aio--source--__codelineno-0-975"></a>                                     <span class="n">set_scale</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">pbar</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">nwork</span><span class="o">=</span><span class="mi">5</span><span class="p">):</span>
 <a id="hecss.core.__estimate_width_scale_aio--source--__codelineno-0-976" name="hecss.core.__estimate_width_scale_aio--source--__codelineno-0-976"></a><span class="w">    </span><span class="sa">r</span><span class="sd">'''</span>
 <a id="hecss.core.__estimate_width_scale_aio--source--__codelineno-0-977" name="hecss.core.__estimate_width_scale_aio--source--__codelineno-0-977"></a><span class="sd">    Async/parallel version of w-estimator. Only supported for VASP.</span>
-<a id="hecss.core.__estimate_width_scale_aio--source--__codelineno-0-978" name="hecss.core.__estimate_width_scale_aio--source--__codelineno-0-978"></a><span class="sd">    Estimate coefficient between temperature and displacement scale (eta).</span>
+<a id="hecss.core.__estimate_width_scale_aio--source--__codelineno-0-978" name="hecss.core.__estimate_width_scale_aio--source--__codelineno-0-978"></a><span class="sd">    Estimate the coefficient between temperature and the displacement scale (eta).</span>
 <a id="hecss.core.__estimate_width_scale_aio--source--__codelineno-0-979" name="hecss.core.__estimate_width_scale_aio--source--__codelineno-0-979"></a><span class="sd">    Calculate energy increase from the `n` temperatures uniformly </span>
-<a id="hecss.core.__estimate_width_scale_aio--source--__codelineno-0-980" name="hecss.core.__estimate_width_scale_aio--source--__codelineno-0-980"></a><span class="sd">    distributed between 0 and `Tmax` and calculate avarage $\sqrt{E-E0/T}$</span>
-<a id="hecss.core.__estimate_width_scale_aio--source--__codelineno-0-981" name="hecss.core.__estimate_width_scale_aio--source--__codelineno-0-981"></a><span class="sd">    which is a width scale for a given temperature:</span>
+<a id="hecss.core.__estimate_width_scale_aio--source--__codelineno-0-980" name="hecss.core.__estimate_width_scale_aio--source--__codelineno-0-980"></a><span class="sd">    distributed between 0 and `Tmax` and calculate the average $\sqrt{(E-E_0)/T}$</span>
+<a id="hecss.core.__estimate_width_scale_aio--source--__codelineno-0-981" name="hecss.core.__estimate_width_scale_aio--source--__codelineno-0-981"></a><span class="sd">    which gives the width scale at a given temperature:</span>
 <a id="hecss.core.__estimate_width_scale_aio--source--__codelineno-0-982" name="hecss.core.__estimate_width_scale_aio--source--__codelineno-0-982"></a>
 <a id="hecss.core.__estimate_width_scale_aio--source--__codelineno-0-983" name="hecss.core.__estimate_width_scale_aio--source--__codelineno-0-983"></a><span class="sd">    $$</span>
 <a id="hecss.core.__estimate_width_scale_aio--source--__codelineno-0-984" name="hecss.core.__estimate_width_scale_aio--source--__codelineno-0-984"></a><span class="sd">        w = \eta\sqrt{T}</span>
@@ -2927,7 +2927,7 @@ modify       : pass your own pre-processing function to modify the structure
                before calculation. The function must return a  (e, f) tuple
                with energy of the structure (e, scalar) and forces (f, array).
 modify_args  : tuple of extra positional arguments for modify function
-symprec      : symmetry detection treshold for spglib functions
+symprec      : symmetry detection threshold for spglib functions
 directory    : (only for VASP calculator) directory for calculations and generated samples. 
                If left as None, the <code>calc/{T_goal:.1f}K/</code> will be used and the generated 
                samples will be stored in the <code>smpl/{i:04d}</code> subdirectories.
@@ -3244,7 +3244,7 @@ as tuples: (number, index, displacement, forces, energy):</p>
 <a id="hecss.core.__sampler_aio--source--__codelineno-0-750" name="hecss.core.__sampler_aio--source--__codelineno-0-750"></a><span class="sd">                   before calculation. The function must return a  (e, f) tuple</span>
 <a id="hecss.core.__sampler_aio--source--__codelineno-0-751" name="hecss.core.__sampler_aio--source--__codelineno-0-751"></a><span class="sd">                   with energy of the structure (e, scalar) and forces (f, array).</span>
 <a id="hecss.core.__sampler_aio--source--__codelineno-0-752" name="hecss.core.__sampler_aio--source--__codelineno-0-752"></a><span class="sd">    modify_args  : tuple of extra positional arguments for modify function</span>
-<a id="hecss.core.__sampler_aio--source--__codelineno-0-753" name="hecss.core.__sampler_aio--source--__codelineno-0-753"></a><span class="sd">    symprec      : symmetry detection treshold for spglib functions</span>
+<a id="hecss.core.__sampler_aio--source--__codelineno-0-753" name="hecss.core.__sampler_aio--source--__codelineno-0-753"></a><span class="sd">    symprec      : symmetry detection threshold for spglib functions</span>
 <a id="hecss.core.__sampler_aio--source--__codelineno-0-754" name="hecss.core.__sampler_aio--source--__codelineno-0-754"></a><span class="sd">    directory    : (only for VASP calculator) directory for calculations and generated samples. </span>
 <a id="hecss.core.__sampler_aio--source--__codelineno-0-755" name="hecss.core.__sampler_aio--source--__codelineno-0-755"></a><span class="sd">                   If left as None, the `calc/{T_goal:.1f}K/` will be used and the generated </span>
 <a id="hecss.core.__sampler_aio--source--__codelineno-0-756" name="hecss.core.__sampler_aio--source--__codelineno-0-756"></a><span class="sd">                   samples will be stored in the `smpl/{i:04d}` subdirectories.</span>
@@ -3373,7 +3373,7 @@ as tuples: (number, index, displacement, forces, energy):</p>
 <a id="hecss.core.__sampler_aio--source--__codelineno-0-879" name="hecss.core.__sampler_aio--source--__codelineno-0-879"></a>                <span class="n">e_star</span> <span class="o">=</span> <span class="n">cr</span><span class="o">.</span><span class="n">get_potential_energy</span><span class="p">()</span>
 <a id="hecss.core.__sampler_aio--source--__codelineno-0-880" name="hecss.core.__sampler_aio--source--__codelineno-0-880"></a>                <span class="n">f_star</span> <span class="o">=</span> <span class="n">cr</span><span class="o">.</span><span class="n">get_forces</span><span class="p">()</span>
 <a id="hecss.core.__sampler_aio--source--__codelineno-0-881" name="hecss.core.__sampler_aio--source--__codelineno-0-881"></a>        <span class="k">except</span> <span class="n">calculator</span><span class="o">.</span><span class="n">CalculatorError</span><span class="p">:</span>
-<a id="hecss.core.__sampler_aio--source--__codelineno-0-882" name="hecss.core.__sampler_aio--source--__codelineno-0-882"></a>            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Calculator in </span><span class="si">{</span><span class="n">cr</span><span class="o">.</span><span class="n">calc</span><span class="o">.</span><span class="n">directory</span><span class="si">}</span><span class="s2"> faild.</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">)</span>
+<a id="hecss.core.__sampler_aio--source--__codelineno-0-882" name="hecss.core.__sampler_aio--source--__codelineno-0-882"></a>            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Calculator in </span><span class="si">{</span><span class="n">cr</span><span class="o">.</span><span class="n">calc</span><span class="o">.</span><span class="n">directory</span><span class="si">}</span><span class="s2"> failed.</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">)</span>
 <a id="hecss.core.__sampler_aio--source--__codelineno-0-883" name="hecss.core.__sampler_aio--source--__codelineno-0-883"></a>            <span class="nb">print</span><span class="p">(</span><span class="s2">"Ignoring. Generating next displacement."</span><span class="p">,</span> <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">)</span>
 <a id="hecss.core.__sampler_aio--source--__codelineno-0-884" name="hecss.core.__sampler_aio--source--__codelineno-0-884"></a>            <span class="k">continue</span>
 <a id="hecss.core.__sampler_aio--source--__codelineno-0-885" name="hecss.core.__sampler_aio--source--__codelineno-0-885"></a>
@@ -3393,7 +3393,7 @@ as tuples: (number, index, displacement, forces, energy):</p>
 <a id="hecss.core.__sampler_aio--source--__codelineno-0-899" name="hecss.core.__sampler_aio--source--__codelineno-0-899"></a>        <span class="n">mu</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">f_star</span><span class="o">*</span><span class="n">x_star</span><span class="p">)</span><span class="o">/</span><span class="p">(</span><span class="n">un</span><span class="o">.</span><span class="n">kB</span><span class="o">*</span><span class="n">T_goal</span><span class="p">)</span>
 <a id="hecss.core.__sampler_aio--source--__codelineno-0-900" name="hecss.core.__sampler_aio--source--__codelineno-0-900"></a>        <span class="c1"># mu = np.abs(f_star*x_star)/(np.abs(f_star*x_star).mean())</span>
 <a id="hecss.core.__sampler_aio--source--__codelineno-0-901" name="hecss.core.__sampler_aio--source--__codelineno-0-901"></a>
-<a id="hecss.core.__sampler_aio--source--__codelineno-0-902" name="hecss.core.__sampler_aio--source--__codelineno-0-902"></a>        <span class="c1"># Avarage mu over images of the atom in the P.U.C.</span>
+<a id="hecss.core.__sampler_aio--source--__codelineno-0-902" name="hecss.core.__sampler_aio--source--__codelineno-0-902"></a>        <span class="c1"># Average mu over images of the atom in the P.U.C.</span>
 <a id="hecss.core.__sampler_aio--source--__codelineno-0-903" name="hecss.core.__sampler_aio--source--__codelineno-0-903"></a>        <span class="n">dofmu</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">mu</span><span class="p">[</span><span class="n">dofmap</span><span class="o">==</span><span class="n">d</span><span class="p">,:]</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">dof</span><span class="p">])</span>
 <a id="hecss.core.__sampler_aio--source--__codelineno-0-904" name="hecss.core.__sampler_aio--source--__codelineno-0-904"></a>
 <a id="hecss.core.__sampler_aio--source--__codelineno-0-905" name="hecss.core.__sampler_aio--source--__codelineno-0-905"></a>        <span class="c1"># We use sqrt(mu) since the energy is quadratic in position</span>
@@ -3474,10 +3474,10 @@ as tuples: (number, index, displacement, forces, energy):</p>
 
     <div class="doc doc-contents ">
 
-        <p>Estimate coefficient between temperature and displacement scale (eta).
+        <p>Estimate the coefficient between temperature and the displacement scale (eta).
 Calculate energy increase from the <code>n</code> temperatures uniformly 
-distributed between 0 and <code>Tmax</code> and calculate avarage <span class="arithmatex">\(\sqrt{E-E0/T}\)</span>
-which is a width scale for a given temperature:</p>
+distributed between 0 and <code>Tmax</code> and calculate the average <span class="arithmatex">\(\sqrt{(E-E_0)/T}\)</span>
+which gives the width scale at a given temperature:</p>
 <div class="arithmatex">\[
     w = \eta\sqrt{T}
 \]</div>
@@ -3597,10 +3597,10 @@ correction matrix with the shape of the atomic positions.</p>
 <a id="hecss.core.estimate_width_scale--source--__codelineno-0-193" name="hecss.core.estimate_width_scale--source--__codelineno-0-193"></a><span class="k">def</span><span class="w"> </span><span class="nf">estimate_width_scale</span><span class="p">(</span><span class="bp">self</span><span class="p">:</span> <span class="n">HECSS</span><span class="p">,</span> <span class="n">n</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">Tmin</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">Tmax</span><span class="o">=</span><span class="mi">600</span><span class="p">,</span> 
 <a id="hecss.core.estimate_width_scale--source--__codelineno-0-194" name="hecss.core.estimate_width_scale--source--__codelineno-0-194"></a>                         <span class="n">set_scale</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">pbar</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">nwork</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <a id="hecss.core.estimate_width_scale--source--__codelineno-0-195" name="hecss.core.estimate_width_scale--source--__codelineno-0-195"></a><span class="w">    </span><span class="sa">r</span><span class="sd">'''</span>
-<a id="hecss.core.estimate_width_scale--source--__codelineno-0-196" name="hecss.core.estimate_width_scale--source--__codelineno-0-196"></a><span class="sd">    Estimate coefficient between temperature and displacement scale (eta).</span>
+<a id="hecss.core.estimate_width_scale--source--__codelineno-0-196" name="hecss.core.estimate_width_scale--source--__codelineno-0-196"></a><span class="sd">    Estimate the coefficient between temperature and the displacement scale (eta).</span>
 <a id="hecss.core.estimate_width_scale--source--__codelineno-0-197" name="hecss.core.estimate_width_scale--source--__codelineno-0-197"></a><span class="sd">    Calculate energy increase from the `n` temperatures uniformly </span>
-<a id="hecss.core.estimate_width_scale--source--__codelineno-0-198" name="hecss.core.estimate_width_scale--source--__codelineno-0-198"></a><span class="sd">    distributed between 0 and `Tmax` and calculate avarage $\sqrt{E-E0/T}$</span>
-<a id="hecss.core.estimate_width_scale--source--__codelineno-0-199" name="hecss.core.estimate_width_scale--source--__codelineno-0-199"></a><span class="sd">    which is a width scale for a given temperature:</span>
+<a id="hecss.core.estimate_width_scale--source--__codelineno-0-198" name="hecss.core.estimate_width_scale--source--__codelineno-0-198"></a><span class="sd">    distributed between 0 and `Tmax` and calculate the average $\sqrt{(E-E_0)/T}$</span>
+<a id="hecss.core.estimate_width_scale--source--__codelineno-0-199" name="hecss.core.estimate_width_scale--source--__codelineno-0-199"></a><span class="sd">    which gives the width scale at a given temperature:</span>
 <a id="hecss.core.estimate_width_scale--source--__codelineno-0-200" name="hecss.core.estimate_width_scale--source--__codelineno-0-200"></a>
 <a id="hecss.core.estimate_width_scale--source--__codelineno-0-201" name="hecss.core.estimate_width_scale--source--__codelineno-0-201"></a><span class="sd">    $$</span>
 <a id="hecss.core.estimate_width_scale--source--__codelineno-0-202" name="hecss.core.estimate_width_scale--source--__codelineno-0-202"></a><span class="sd">        w = \eta\sqrt{T}</span>
@@ -3865,7 +3865,7 @@ amplitude correction coefficients. The array must have shape
                before calculation. The function must return a  (e, f) tuple
                with energy of the structure (e, scalar) and forces (f, array).</li>
 <li>modify_args  : tuple of extra positional arguments passed to <code>modify</code></li>
-<li>symprec      : symmetry detection treshold for spglib functions</li>
+<li>symprec      : symmetry detection threshold for spglib functions</li>
 <li>directory    : (only for VASP calculator) directory for calculations and generated samples. 
                If left as None, the <code>calc/{T_goal:.1f}K/</code> will be used and the generated 
                samples will be stored in the <code>smpl/{i:04d}</code> subdirectories.</li>
@@ -4060,7 +4060,7 @@ amplitude correction coefficients. The array must have shape
 <a id="hecss.core.sample--source--__codelineno-0-583" name="hecss.core.sample--source--__codelineno-0-583"></a><span class="sd">                   before calculation. The function must return a  (e, f) tuple</span>
 <a id="hecss.core.sample--source--__codelineno-0-584" name="hecss.core.sample--source--__codelineno-0-584"></a><span class="sd">                   with energy of the structure (e, scalar) and forces (f, array).</span>
 <a id="hecss.core.sample--source--__codelineno-0-585" name="hecss.core.sample--source--__codelineno-0-585"></a><span class="sd">    * modify_args  : tuple of extra positional arguments passed to `modify`</span>
-<a id="hecss.core.sample--source--__codelineno-0-586" name="hecss.core.sample--source--__codelineno-0-586"></a><span class="sd">    * symprec      : symmetry detection treshold for spglib functions</span>
+<a id="hecss.core.sample--source--__codelineno-0-586" name="hecss.core.sample--source--__codelineno-0-586"></a><span class="sd">    * symprec      : symmetry detection threshold for spglib functions</span>
 <a id="hecss.core.sample--source--__codelineno-0-587" name="hecss.core.sample--source--__codelineno-0-587"></a><span class="sd">    * directory    : (only for VASP calculator) directory for calculations and generated samples. </span>
 <a id="hecss.core.sample--source--__codelineno-0-588" name="hecss.core.sample--source--__codelineno-0-588"></a><span class="sd">                   If left as None, the `calc/{T_goal:.1f}K/` will be used and the generated </span>
 <a id="hecss.core.sample--source--__codelineno-0-589" name="hecss.core.sample--source--__codelineno-0-589"></a><span class="sd">                   samples will be stored in the `smpl/{i:04d}` subdirectories.</span>
