@@ -122,13 +122,17 @@ def _estimate_width_scale_ser(self: HECSS, n=1, Tmin=0, Tmax=600, set_scale=True
     Calculate energy increase from the `n` temperatures uniformly 
     distributed between 0 and `Tmax` and calculate avarage $\sqrt{E-E0/T}$
     which is a width scale for a given temperature:
+
     $$
         w = \eta\sqrt{T}
     $$
+
     which comes from the assumed approximate relationship:
+
     $$
         \frac{E(w(T))-E_0}{T} \approx \mathrm{const} = \eta^2.
     $$
+
     
     #### Input
     * `n`    - number of sampling points
@@ -193,13 +197,17 @@ def estimate_width_scale(self: HECSS, n=1, Tmin=0, Tmax=600,
     Calculate energy increase from the `n` temperatures uniformly 
     distributed between 0 and `Tmax` and calculate avarage $\sqrt{E-E0/T}$
     which is a width scale for a given temperature:
+
     $$
         w = \eta\sqrt{T}
     $$
+
     which comes from the assumed approximate relationship:
+
     $$
         \frac{E(w(T))-E_0}{T} \approx \mathrm{const} = \eta^2.
     $$
+
     
     #### Input
     * `n`    - number of sampling points
@@ -971,13 +979,17 @@ async def __estimate_width_scale_aio(self: HECSS, n=1, Tmin=0, Tmax=600,
     Calculate energy increase from the `n` temperatures uniformly 
     distributed between 0 and `Tmax` and calculate avarage $\sqrt{E-E0/T}$
     which is a width scale for a given temperature:
+
     $$
         w = \eta\sqrt{T}
     $$
+
     which comes from the assumed approximate relationship:
+
     $$
         \frac{E(w(T))-E_0}{T} \approx \mathrm{const} = \eta^2.
     $$
+
     
     #### Input
     * `n`    - number of sampling points
