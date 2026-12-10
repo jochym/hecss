@@ -194,7 +194,7 @@ pair is retained for fitting; nothing is discarded.
 
 ### Harmonic surrogate model
 
-The potential is expanded to second order (consistent with §*Atomic
+The potential is expanded to second order (consistent with *Atomic
 displacement probability distribution*, $E_p(q)=\sum_n C_n q^n$,
 keeping $n=2$ and dropping $n\ge3$ anharmonic terms):
 $U_\text{DFT}(\mathbf{u}) \approx E_0 + \tfrac12\mathbf{u}^\top\mathbf{\Phi}\,\mathbf{u}$.
@@ -206,12 +206,12 @@ eigendecompose; set the **three acoustic translational modes** to zero;
 floor the remaining eigenvalues at a positive value; the resulting
 spectrum is used for the mode scaling below. The harmonic
 approximation is expected to be effective for weakly anharmonic crystals
-(§*Atomic displacement probability distribution*); any residual
+(*Atomic displacement probability distribution*); any residual
 anharmonicity is removed by reweighting. The model is only as good as the
 data: a too-small cell or insufficient training makes $\mathbf{\Phi}$
 underdetermined, which lowers efficiency (not correctness, since
 reweighting still applies). The legacy argument in
-§*General idea of HECSS* — uncorrelated
+*General idea of HECSS* — uncorrelated
 independent per-atom displacements are insufficient; inter-atomic
 correlations must be included; equipartition
 $k_B T=\langle q\,\partial H/\partial q\rangle$; harmonic $k_B T/2$ per
