@@ -184,12 +184,13 @@ pair is retained for fitting; nothing is discarded.
 
 ### Notation
 
-$\mathbf{u}$ — flattened displacement; $\mathbf{f}_\text{DFT}$ — true force;
-$U_0(\mathbf{u}) = \tfrac12\mathbf{u}^\top\mathbf{\Phi}\,\mathbf{u}$ —
-harmonic potential; harmonic force $\mathbf{f}_0=-\mathbf{\Phi}\mathbf{u}$;
-$\mathbf{\Phi}$ — force-constant (Hessian) matrix, $3N\times 3N$;
-$p_0(\mathbf{u}) = Z_0^{-1}\exp(-\beta U_0(\mathbf{u}))$ — canonical
-proposal; $E_0$ — undistorted-cell energy; $\Delta U = U_\text{DFT}-E_0$.
+- $\mathbf{u}$ — flattened displacement; 
+- $\mathbf{f}_\text{DFT}$ — true force;
+- $U_0(\mathbf{u}) = \tfrac12\mathbf{u}^\top\mathbf{\Phi}\,\mathbf{u}$ — harmonic potential;
+- harmonic force $\mathbf{f}_0=-\mathbf{\Phi}\mathbf{u}$;
+- $\mathbf{\Phi}$ — force-constant (Hessian) matrix, $3N\times 3N$;
+- $p_0(\mathbf{u}) = Z_0^{-1}\exp(-\beta U_0(\mathbf{u}))$ — canonical proposal;
+- $E_0$ — undistorted-cell energy; $\Delta U = U_\text{DFT}-E_0$.
 
 ### Harmonic surrogate model
 
