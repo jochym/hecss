@@ -492,6 +492,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#code-map" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Code map
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#goal" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1520,6 +1531,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#code-map" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Code map
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#goal" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1778,6 +1800,7 @@ spaces.</p>
 <li><a href="#general-idea-of-hecss">General idea of HECSS</a> — equipartition, Taylor expansion, CLT</li>
 <li><a href="#atomic-displacement-probability-distribution">Atomic displacement probability distribution</a> — arcsin → Rayleigh → Gaussian</li>
 <li><a href="#part-i-canonical-configuration-sampler">Part I: Canonical configuration sampler</a> — current code, priority of the 0.8 release</li>
+<li><a href="#code-map">Code map</a></li>
 <li><a href="#goal">Goal</a>, <a href="#notation">notation</a>, <a href="#harmonic-surrogate-model">harmonic surrogate model</a></li>
 <li><a href="#exact-canonical-proposal-in-normal-modes">Normal-mode proposal</a>, <a href="#equilibration-of-degrees-of-freedom-in-normal-modes">equilibration in normal modes</a></li>
 <li><a href="#importance-reweighting">Importance reweighting</a>, <a href="#effective-sample-size">ESS</a>, <a href="#force-residual">force residual</a></li>
@@ -1897,27 +1920,46 @@ p(E) dE = \frac{1}{\cal{N}}\exp\left({-\frac{E}{k_B T}}\right) dE =
 <h2 id="part-i-canonical-configuration-sampler">Part I: Canonical configuration sampler<a class="headerlink" href="#part-i-canonical-configuration-sampler" title="Permanent link">&para;</a></h2>
 <p>The <strong>fit → generate → reweight</strong> pipeline implemented in <code>hecss.pipeline</code>
 (CLI <code>hecss_canonical</code>) is the current sampler and the priority of the 0.8
-release. It replaces the amplitude-feedback sampler with an exact canonical
-proposal and importance reweighting.</p>
-<p>This is the systematic development of an idea already present after the
-SciPost paper: replace the original Metropolis-Hastings chain by direct
-sampling from a <em>known</em> distribution. Here that distribution is the exact
-canonical distribution of the fitted harmonic crystal model — the random
-generator has the explicit shape
-<span class="arithmatex">\(\mathbf u = \mathbf Q\,\mathrm{diag}(\sqrt{k_B T/\lambda_i})\,\mathbf z\)</span>,
-importance weights remove the residual difference from the true potential,
-and the final stage only shapes the ensemble written to <code>DFSET.dat</code>. Nothing
-is accepted or rejected on the basis of a previous configuration.</p>
-<p>The legacy HECSS sampler (<code>hecss.core.HECSS</code>) uses an <em>amplitude-feedback</em>
-loop: it corrects one marginal (the energy histogram) of the distribution,
-adjusts per-degree-of-freedom displacement widths, runs to a <code>maxburn</code>
-convergence, and discards most force information. That sampler is deprecated.
-The <strong>canonical configuration sampler</strong> (<code>hecss.pipeline</code>, CLI
-<code>hecss_canonical</code>) replaces it with a rigorous <strong>fit → generate → reweight</strong>
-pipeline aiming at <em>exact</em> canonical sampling. This section describes only
-the underlying theory; the user manual (CLI, API, checkpoints, outputs,
-reproducibility, tuning) is on the
+release. It is the systematic development of the post-SciPost idea of replacing
+the Metropolis-Hastings chain by direct sampling from a <em>known</em> distribution;
+the contrast with the deprecated amplitude-feedback sampler is summarised in
+<a href="#what-changed-in-the-canonical-sampler">What changed in the canonical sampler</a>.</p>
+<p>This section covers the theory only. The user manual — CLI options, outputs,
+checkpoints, reproducibility and tuning — is the
 <a href="../tutorials/canonical-sampler/">Canonical sampler</a> page.</p>
+<h3 id="code-map">Code map<a class="headerlink" href="#code-map" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Theory</th>
+<th>Implementation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Harmonic fit</td>
+<td><a href="../api/alm/"><code>hecss.alm.fit</code></a></td>
+</tr>
+<tr>
+<td>Canonical proposal in normal modes</td>
+<td><a href="../api/generator/"><code>hecss.generator.sample</code></a></td>
+</tr>
+<tr>
+<td>Importance weights and ESS</td>
+<td><a href="../api/reweight/"><code>hecss.reweight.weights</code></a></td>
+</tr>
+<tr>
+<td>Output ensemble shaping</td>
+<td><a href="../api/optimize/"><code>hecss.optimize.make_sampling</code></a></td>
+</tr>
+<tr>
+<td>Full pipeline</td>
+<td><a href="../api/pipeline/"><code>hecss.pipeline.run</code></a></td>
+</tr>
+</tbody>
+</table>
+<p>DFSET columns and energy units are described in the
+<a href="../tutorials/canonical-sampler/#outputs">manual</a>.</p>
 <h3 id="goal">Goal<a class="headerlink" href="#goal" title="Permanent link">&para;</a></h3>
 <p>Select independent configurations distributed as the canonical ensemble at
 temperature <span class="arithmatex">\(T\)</span>:</p>
@@ -2026,21 +2068,17 @@ unlike uncorrelated per-atom Gaussians. The log proposal density in the
 = -\tfrac12\sum_i z_i^2 - \log Z_0 . \tag{13}
 \]</div>
 <h3 id="equilibration-of-degrees-of-freedom-in-normal-modes">Equilibration of degrees of freedom in normal modes<a class="headerlink" href="#equilibration-of-degrees-of-freedom-in-normal-modes" title="Permanent link">&para;</a></h3>
-<p>Equilibrating the degrees of freedom is the main algorithmic change in the
-canonical sampler. The legacy sampler does it in Cartesian space: it averages
-<span class="arithmatex">\(\mu = |f x|/(k_B T)\)</span> over symmetry-connected images of each DOF and
-iteratively multiplies the displacement widths by a sigmoid-controlled factor
-(<a href="#equilibration-between-degrees-of-freedom-in-cartesian-coordinates">Equilibration between degrees of freedom in Cartesian coordinates</a>). The
-canonical proposal does it exactly, in one step, in normal-mode space.</p>
-<p>Diagonalising <span class="arithmatex">\(\mathbf{\Phi}=\mathbf{Q\Lambda Q}^\top\)</span> gives <span class="arithmatex">\(3N-3\)</span> independent
-quadratic modes after the three translations are removed. Drawing
-<span class="arithmatex">\(z_i\sim\mathcal{N}(0,1)\)</span> and scaling mode <span class="arithmatex">\(i\)</span> by <span class="arithmatex">\(\sqrt{k_B T/\lambda_i}\)</span>
-gives <span class="arithmatex">\(\langle\tfrac12\lambda_i u_i^2\rangle = \tfrac12 k_B T\)</span> for every mode
-by construction: no feedback loop, no width search, no mixing factor <span class="arithmatex">\(\chi\)</span>
-and no symmetry averaging are needed. The inter-atomic correlations of the
-legacy argument (<a href="#general-idea-of-hecss">General idea of HECSS</a>) are carried by the eigenvectors
-<span class="arithmatex">\(\mathbf Q\)</span>, so the uncorrelated per-atom Gaussian is replaced by a correctly
-correlated proposal already at the proposal stage.</p>
+<p>Equilibration of the degrees of freedom is the main algorithmic change in the
+canonical sampler: it moved from Cartesian displacement amplitudes with
+sigmoid feedback
+(<a href="#equilibration-between-degrees-of-freedom-in-cartesian-coordinates">legacy DOF equilibration</a>)
+to the mode-wise Gaussian proposal of <a href="#eq-12">Eq. (12)</a>. Diagonalising
+<span class="arithmatex">\(\mathbf\Phi\)</span> leaves <span class="arithmatex">\(3N-3\)</span> independent quadratic modes, each with
+<span class="arithmatex">\(\langle\tfrac12\lambda_i u_i^2\rangle = \tfrac12 k_B T\)</span> by construction — no
+feedback loop, width search, mixing factor <span class="arithmatex">\(\chi\)</span> or symmetry averaging.
+The inter-atomic correlations of the
+<a href="#general-idea-of-hecss">legacy argument</a> are carried by the eigenvectors
+<span class="arithmatex">\(\mathbf Q\)</span>, so the proposal is correlated already at generation time.</p>
 <p>Residual anharmonic redistribution of energy between modes is not treated by
 amplitude feedback. It is corrected by the importance weight
 <span class="arithmatex">\(\exp[-\beta(\Delta U-U_0)]\)</span> described below; ESS and the force residual only
@@ -2122,8 +2160,10 @@ of the legacy sampler (<code>HECSS.generate</code>, CLI <code>reshape_sample</co
 <code>hecss.optimize</code> module. It is documented here in full because it is still
 used to shape the output ensemble, and because it explains the origin and the
 limits of integer-weight sampling.</p>
-<p>The previous version of HECSS used Metropolis-Hastings Markov chain Monte-Carlo (M-H MCMC) to generate the samples. This algorithm is a well-known, proven approach to sampling of the general, not-explicitly defined probability distributions. Fortunately, in our case we have a very simple, explicitly defined target distribution: the normal energy distribution derived in
-<a href="#general-idea-of-hecss">General idea of HECSS</a>.</p>
+<p>The legacy Metropolis-Hastings sampler shaped a prior into the normal energy
+distribution of <a href="#general-idea-of-hecss">General idea of HECSS</a> by repeating
+high-probability samples; its history is recorded in
+<a href="#from-metropolis-hastings-to-histogram-weighting">From Metropolis-Hastings to histogram weighting</a>.</p>
 <p>This target is generated in M-H MCMC by shaping of the prior distribution using weighting of the samples. M-H algorithm achieves this goal by repeating higher probability samples while skipping lower probability ones. Effectively, this is equivalent to assigning integer weights to all samples in the prior distribution. In our case the distributions are particularly simple - being one-dimensional probability distributions. Thus we can obtain proper weighting in much more straight-forward and effective way. The details are described in <a href="../api/optimize/">Sampling optimizer</a> section. The general idea is to calculate weights for any given prior distribution by adjusting the histogram of the prior distribution. The algorithm implemented in <code>make_sampling</code> goes one step further by defining non-uniform binning for the prior distribution (with one sample per bin) and calculating desired weights to match probabilities of samples to the target distribution (see  <a href="../api/optimize/">Sampling optimizer</a> for technical details).
 The result is a set of weights for the samples which realises the target distribution. This procedure may be applied, in principle, to any prior and target distribution (cf. <a href="#fig-3">the figures</a> below). In practice, it works best if both distributions share a common support - since we cannot generate data in empty places by weighting data in other places. The procedure works even for small samples as <a href="#fig-3">the figures</a> demonstrate. Note a large difference between prior and target distribution (cf. <a href="#fig-4">the second figure</a>).</p>
 <p>Many programs (e.g. alamode) cannot use weighted data and require integer weights (i.e. repeated data points) on input. This form can be generated by scaling and rounding of weights to obtain any desired accuracy. The implementation in <code>make_sampling</code> makes such a sample with default multiplier of 4. To avoid excluding low-probability samples the weights may be forced to be non-zero.</p>

@@ -1324,6 +1324,10 @@
 
 
 <h1 id="lammps-tutorial">LAMMPS Tutorial<a class="headerlink" href="#lammps-tutorial" title="Permanent link">&para;</a></h1>
+<blockquote>
+<p>This tutorial uses the deprecated amplitude-feedback sampler. For new
+work use the <a href="../canonical-sampler/">canonical sampler</a>.</p>
+</blockquote>
 <p>HECSS sampler may be used in multiple ways. Three main modes are:</p>
 <ol>
 <li>Jupyter notebook</li>
@@ -1365,7 +1369,9 @@ These are fairly thin wrappers around ASE functions intended as a starting point
 <div class="language-python highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">hecss</span> <span class="o">=</span> <span class="n">HECSS</span><span class="p">(</span><span class="n">cryst</span><span class="p">,</span> <span class="k">lambda</span> <span class="p">:</span> <span class="n">create_asap_calculator</span><span class="p">(</span><span class="n">model</span><span class="p">),</span> <span class="n">pbar</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 </code></pre></div>
 <h3 id="prior-distribution">Prior distribution<a class="headerlink" href="#prior-distribution" title="Permanent link">&para;</a></h3>
-<p>The configuration space sampling starts with the generation of the prior energy distribution with the <code>HECSS.sample</code> method. It generates a number (<code>N</code> here) of configurations with corresponding displacements, forces and energies targeted at some temperature (<code>T</code> here). The energy distribution of the sample is somewhat wider than the intended thermodynamic distribution described in the <a href="../../background/">Background</a> section. Nevertheless, we expect the distribution to be fairly close to the target (orange, dashed line), and the plot provided by the <code>plot_stats</code> confirms our expectation.</p>
+<p><code>HECSS.sample</code> draws a Cartesian prior that is close to, but wider than, the
+target energy distribution. The physical reason is explained in
+<a href="../../background/#atomic-displacement-probability-distribution">Atomic displacement probability distribution</a>.</p>
 <div class="language-python highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">T</span> <span class="o">=</span> <span class="mi">600</span>
 <a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="n">N</span> <span class="o">=</span> <span class="mi">250</span>
 <a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="n">samples</span> <span class="o">=</span> <span class="n">hecss</span><span class="o">.</span><span class="n">sample</span><span class="p">(</span><span class="n">T</span><span class="p">,</span><span class="n">N</span><span class="p">)</span>
@@ -1373,8 +1379,12 @@ These are fairly thin wrappers around ASE functions intended as a starting point
 </code></pre></div>
 <p><img alt="" src="../../figures/01_LAMMPS_Tutorial-1.png" /></p>
 <h3 id="thermodynamic-distribution">Thermodynamic distribution<a class="headerlink" href="#thermodynamic-distribution" title="Permanent link">&para;</a></h3>
-<p>The second step in the configuration space sampling is a proper re-shaping of the sample to give it normal average energy distribution expected in the thermodynamic equilibrium. This is achieved by creating proper weighting of the samples generated in the previous step. This weighting is realised with the <code>HECSS.generate</code> method which, in turn, encapsulates distribution shaper implemented in <code>make_sampling</code> function from the <code>hecss.optimize</code> sub-module. See <a href="../../api/optimize/">Optimize</a> section for implementation details.</p>
-<p>The final sampling is generated for the target temperature (<code>T</code>) and should fall close to the expected thermal equilibrium distribution - as the diagnostic plot below confirms.</p>
+<p><code>HECSS.generate</code> reshapes that prior with the <code>make_sampling</code> histogram
+algorithm to approximate the normal energy distribution; see
+<a href="../../background/#default-algorithm-energy-histogram-weighting">Energy-histogram weighting</a>
+and <a href="../../api/optimize/">Optimize</a>. The canonical sampler replaces this
+post-processing step with an exact harmonic proposal and importance weighting
+(<a href="../../background/#part-i-canonical-configuration-sampler">Background</a>).</p>
 <div class="language-python highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="n">distrib</span> <span class="o">=</span> <span class="n">hecss</span><span class="o">.</span><span class="n">generate</span><span class="p">(</span><span class="n">samples</span><span class="p">,</span> <span class="n">T</span><span class="p">)</span>
 <a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="n">plot_stats</span><span class="p">(</span><span class="n">distrib</span><span class="p">,</span> <span class="n">T</span><span class="p">)</span>
 </code></pre></div>

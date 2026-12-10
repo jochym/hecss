@@ -650,6 +650,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#data-safety-and-failures" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Data safety and failures
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#resuming" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1315,6 +1326,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#data-safety-and-failures" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Data safety and failures
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#resuming" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1491,7 +1513,7 @@ distance produces no force constants and is rejected with an error.</p>
 <tr>
 <td><code>--dft-budget</code></td>
 <td>unlimited</td>
-<td>maximum number of DFT evaluations</td>
+<td>hard maximum covering E₀, bootstrap, training and production; too small fails at startup</td>
 </tr>
 <tr>
 <td><code>-A/--max-ablocks</code></td>
@@ -1524,6 +1546,11 @@ distance produces no force constants and is rejected with an error.</p>
 <td>continue from a <code>.npz</code> checkpoint</td>
 </tr>
 <tr>
+<td><code>--show-params CHECKPOINT.npz</code></td>
+<td>none</td>
+<td>print saved invocation parameters read-only</td>
+</tr>
+<tr>
 <td><code>-q/--quiet</code></td>
 <td>off</td>
 <td>suppress progress output</td>
@@ -1539,6 +1566,9 @@ distance produces no force constants and is rejected with an error.</p>
 the complete <code>sc</code> calculation is always read and E₀ is taken from it by
 default; <code>--recompute-e0</code>/<code>-R</code> recomputes E₀ instead. VASP settings (setups,
 smearing, convergence) belong in the wrapper script.</p>
+<p>A complete VASP <code>sc</code> calculation is required even with <code>--energy0</code>, <code>-R</code> or
+<code>--resume</code>: the calculator reads its <code>INCAR</code>, <code>KPOINTS</code>, <code>POTCAR</code>, <code>CONTCAR</code>,
+<code>OUTCAR</code> and <code>vasprun.xml</code> to reproduce the DFT setup and structure.</p>
 <h2 id="how-the-pipeline-works">How the pipeline works<a class="headerlink" href="#how-the-pipeline-works" title="Permanent link">&para;</a></h2>
 <ol>
 <li><strong>Reference energy</strong>: E₀ is read from the complete <code>sc</code> calculation by
@@ -1594,6 +1624,9 @@ smearing, convergence) belong in the wrapper script.</p>
 fixed seed for reproducible weights. ESS is a diagnostic only: the written
 ensemble is shaped by the legacy histogram algorithm above, so a low ESS
 does not translate into an empty or spiky <code>DFSET.dat</code>.</p>
+<p>With local calculators, the same seed, code, structure and inputs give an
+identical <code>DFSET.dat</code> for any <code>nwork</code>. VASP runs may still vary with <code>EDIFF</code>,
+<code>NPAR</code>, k-points and the wrapper; tighten those for reproducibility.</p>
 <h2 id="outputs">Outputs<a class="headerlink" href="#outputs" title="Permanent link">&para;</a></h2>
 <ul>
 <li><code>WORK/DFSET.dat</code> — exactly <code>n_out</code> entries when specified, otherwise about
@@ -1619,6 +1652,21 @@ does not translate into an empty or spiky <code>DFSET.dat</code>.</p>
 <p>Progress lines are tagged <code>[STAGE]</code>, <code>[DETAIL]</code>, <code>[BLOCK]</code>, <code>[DECIDE]</code>,
 <code>[INFO]</code>, <code>[WARN]</code> and <code>[DONE]</code>; <code>-q</code> suppresses them. The final line reports
 ESS, force residual, DFT evaluations and output path.</p>
+<h2 id="data-safety-and-failures">Data safety and failures<a class="headerlink" href="#data-safety-and-failures" title="Permanent link">&para;</a></h2>
+<p>A fresh run stops with a clear error before any calculator call or file write
+if <code>DFSET.dat</code>, <code>DFSET_raw.dat</code>, <code>DFSET_burnin.dat</code> or <code>DFSET.npz</code> already
+exists. Use <code>--resume</code> to continue, or a new <code>-W</code>/<code>-d</code> to start elsewhere.
+<code>hecss_canonical --show-params WORK/DFSET.npz</code> prints the stored parameters
+without creating a calculator or touching the data.</p>
+<p>If one DFT evaluation fails, successful samples from the same batch remain in
+<code>DFSET_raw.dat</code> and the checkpoint, and the run raises with the failed task
+IDs; a resume with a working calculator tops up the missing production
+samples. Only evaluations that reached the calculator count against
+<code>--dft-budget</code>; reserved task IDs for configurations that never ran are not
+charged. A failure during bootstrap/training keeps completed burn-in entries
+but has no resumable checkpoint for that phase, so a rerun may duplicate
+those few samples. If no production sample survived, a resume writes an
+empty ensemble with an explanatory comment instead of failing during output.</p>
 <h2 id="resuming">Resuming<a class="headerlink" href="#resuming" title="Permanent link">&para;</a></h2>
 <div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>hecss_canonical<span class="w"> </span>FNAME<span class="w"> </span>-W<span class="w"> </span>WORK<span class="w"> </span>-C<span class="w"> </span>VASP<span class="w"> </span>-c<span class="w"> </span>./run-calc<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span>--resume<span class="w"> </span>WORK/DFSET.npz<span class="w"> </span>-k<span class="w"> </span><span class="m">3</span><span class="w"> </span>-s<span class="w"> </span><span class="m">666</span>
@@ -1638,6 +1686,9 @@ continues the random stream; an explicit <code>-s</code> replaces the stored sta
 reseeds the generator. Checkpoints written before that state was saved warn
 and fall back to re-seeding, which can repeat already evaluated proposals.
 Outputs are rewritten and a new checkpoint is saved for further chaining.</p>
+<p>If <code>-d/--dfset</code> is omitted on resume, the output and checkpoint names are
+derived from the resumed checkpoint's stem; a custom <code>-d RUN1.dat</code> lineage
+keeps its name.</p>
 <h2 id="units-and-guards">Units and guards<a class="headerlink" href="#units-and-guards" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1712,6 +1763,10 @@ Outputs are rewritten and a new checkpoint is saved for further chaining.</p>
 <tr>
 <td>no production samples on resume (e.g. after a crash)</td>
 <td>empty ensemble with an explanatory comment; resume with a larger <code>-N</code></td>
+</tr>
+<tr>
+<td><code>--n-out 0</code></td>
+<td>empty ensemble with an explanatory comment</td>
 </tr>
 </tbody>
 </table>

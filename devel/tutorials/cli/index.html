@@ -730,34 +730,6 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Canonical configuration sampler: hecss_canonical">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#outputs" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Outputs
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#continue-a-previous-calculation-npz-resume" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Continue a previous calculation (.npz, --resume)
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
 </li>
       
     </ul>
@@ -1417,34 +1389,6 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Canonical configuration sampler: hecss_canonical">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#outputs" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Outputs
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#continue-a-previous-calculation-npz-resume" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Continue a previous calculation (.npz, --resume)
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
 </li>
       
     </ul>
@@ -1707,9 +1651,11 @@ when running from an installation.</p>
 </code></pre></div>
 <p><img alt="Phonon bands from the shipped 300 K, 600 K and 3000 K data" src="../../figures/cli-bands.png" /></p>
 <h2 id="canonical-configuration-sampler-hecss_canonical">Canonical configuration sampler: <code>hecss_canonical</code><a class="headerlink" href="#canonical-configuration-sampler-hecss_canonical" title="Permanent link">&para;</a></h2>
-<p>The recommended interface is the <strong>fit → generate → reweight</strong> canonical
-sampler (<code>hecss.pipeline</code>). It replaces the legacy <code>hecss_sampler</code>
-amplitude-feedback loop (<code>hecss.core.HECSS</code>, deprecated).</p>
+<p>The recommended <strong>fit → generate → reweight</strong> sampler is <code>hecss_canonical</code>
+(<code>hecss.pipeline</code>); it replaces the deprecated amplitude-feedback
+<code>hecss_sampler</code>. Its full manual — CLI options, API, outputs, resuming,
+guardrails and units — is the
+<a href="../canonical-sampler/">Canonical sampler</a> page.</p>
 <div class="language-text highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>$ hecss_canonical -V
 <a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>
 <a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a>HECSS, version 0.8.2
@@ -1787,129 +1733,6 @@ amplitude-feedback loop (<code>hecss.core.HECSS</code>, deprecated).</p>
 </code></pre></div>
 <div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a>hecss_canonical<span class="w"> </span>FNAME<span class="w"> </span>-T<span class="w"> </span><span class="m">300</span><span class="w"> </span>-W<span class="w"> </span>WORK<span class="w"> </span>-N<span class="w"> </span><span class="m">10</span><span class="w"> </span>--cutoff<span class="w"> </span><span class="m">3</span><span class="w"> </span>-C<span class="w"> </span>VASP<span class="w"> </span>-c<span class="w"> </span>./run-calc<span class="w"> </span>-s<span class="w"> </span><span class="m">666</span>
 </code></pre></div>
-<ul>
-<li><code>FNAME</code> — converged/optimized <strong>supercell</strong> structure (e.g. <code>sc/CONTCAR</code>).
-  Use a <strong>≥2×2×2</strong> cell; 1×1×1 is too small (underdetermined Φ, periodic
-  aliasing, only Γ phonons → low ESS / high residual).</li>
-<li><code>-W/--workdir</code>, <code>-T/--temp</code>, <code>-N/--nsamples/--n-eval</code> (target total
-  production samples, default 10), <code>--n-train</code> (2),
-  <code>--n-out/--ensemble-size</code>, <code>--cutoff</code> (int shells / float Å, default 2),
-  <code>-d/--dfset</code>, <code>-q/--quiet</code>, <code>-V</code>. <code>-N</code> does not set the raw DFSET length;
-  <code>DFSET_raw.dat</code> holds production and adaptive samples, while bootstrap and
-  training samples go to <code>DFSET_burnin.dat</code> and are used only by the fit.</li>
-<li><code>-C/--calc</code> <code>VASP</code>(default)/<code>EMT</code>/<code>Tersoff</code>/<code>KIM</code>; <code>-c/--command</code> points to
-  the VASP wrapper; <code>--tersoff-file</code> (Tersoff); <code>--kim-model</code> (KIM). VASP
-  input details (setups, smearing, convergence) belong in that wrapper.</li>
-<li><code>-k/--nwork N</code> — <strong>parallel DFT workers</strong> (<code>nwork</code>); each worker gets a
-  fresh calculator clone + unique <code>WORK/NNNN</code>. <strong>Does not change results</strong>
-  at fixed <code>-s</code> seed.</li>
-<li><code>-s/--seed N</code> — <strong>required for reproducibility</strong>. <code>seed=None</code> → not
-  reproducible. With local calculators, the same seed, code, structure and
-  inputs give identical <code>DFSET.dat</code> for any <code>nwork</code>. VASP runs may still vary
-  (<code>EDIFF</code>, <code>NPAR</code>, k-points, wrapper); tighten those for reproducibility.</li>
-<li><code>--weight-policy</code> <code>canonical</code>(default on a fresh run)/<code>coverage</code>/<code>canonical-last</code>
-  (for <code>canonical-last</code> the ESS threshold applies to the active samples and a
-  resumed <code>-N</code> top-up joins the active block);
-  <code>--tau</code>; on <code>--resume</code> omitted policy options keep the checkpoint values;
-  <code>--dft-budget</code>; <code>--energy0 E0</code> (override E₀; no E₀ DFT);
-  <code>--recompute-e0</code>/<code>-R</code> (recompute E₀ step 0 instead of taking E₀ from <code>sc</code>).
-  VASP reads the complete <code>sc</code> calculation and takes E₀ from it by default.
-  A complete <code>sc</code> is required even with <code>--energy0</code>, <code>-R</code> or <code>--resume</code>: the
-  calculator reads <code>sc</code> <code>INCAR</code>, <code>KPOINTS</code>, <code>POTCAR</code>, <code>CONTCAR</code>, <code>OUTCAR</code>
-  and <code>vasprun.xml</code> to reproduce the DFT setup and structure.
-  <code>--dft-budget</code> is a hard maximum; it must cover the E₀ reference, bootstrap,
-  training and production stages, otherwise the run fails at startup.</li>
-<li>Adaptive-refinement knobs: <code>-A/--max-ablocks</code> (default 0; aliases
-  <code>--max-blocks</code>, <code>--max-adaptive-blocks</code>), <code>--ess-threshold</code> (0.5),
-  <code>--force-threshold</code> (0.3). <code>max_blocks</code> counts
-  <strong>additional adaptive blocks</strong> — a fresh run also takes one production
-  batch, and a resume adds up to that many new adaptive batches. Production
-  top-up is controlled by <code>-N/--n-eval</code>, independently of <code>max_blocks</code>.
-  All omitted options are restored from the checkpoint on resume, including
-  <code>-A/--max-ablocks</code>, <code>-W/--workdir</code> and <code>-k/--nwork</code>. Stage 4 is skipped if
-  already converged, <code>max_blocks</code> is 0, or the DFT budget is spent.</li>
-</ul>
-<h3 id="outputs">Outputs<a class="headerlink" href="#outputs" title="Permanent link">&para;</a></h3>
-<p><code>WORK/DFSET.dat</code> (histogram-shaped ensemble + multiplicities; <code>n_out</code> entries
-when set, otherwise about 4× the production batch with every sample kept;
-per-atom <code>E/nat</code>; <code>## workdir:</code>), <code>WORK/DFSET_raw.dat</code> (production/adaptive
-samples only; append-only: each successful DFT evaluation is written as soon as
-it finishes; existing files are never truncated), <code>WORK/DFSET_burnin.dat</code>
-(bootstrap + <code>n_train</code> training samples; append-only; excluded from ensemble
-shaping, weighting and statistics),
-<code>WORK/DFSET.npz</code> (checkpoint; rewritten atomically after the short-range fit
-and after every successful production/adaptive evaluation), <code>WORK/NNNN/</code>,
-progress
-<code>[STAGE]/[BLOCK]/[DECIDE]/[INFO]</code>. Final <code>ESS</code>, <code>force residual</code>,
-<code>DFT evaluations</code> (count of completed calculator calls, not reserved task
-IDs). Legacy <code>hecss_sampler</code> unaffected.</p>
-<p>A fresh run never reuses an existing <code>DFSET.dat</code>, <code>DFSET_raw.dat</code>,
-<code>DFSET_burnin.dat</code> or <code>DFSET.npz</code>: if any of them is present it stops with a
-clear message before any calculator call or file write. Use <code>--resume</code> to
-continue the calculation, or a new <code>-W/--workdir</code> / <code>-d/--dfset</code> to start a
-different one. Inspect the saved parameters without touching the data with:</p>
-<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a>hecss_canonical<span class="w"> </span>--show-params<span class="w"> </span>WORK/DFSET.npz
-</code></pre></div>
-<p>If a DFT evaluation fails, successful samples from the same batch remain in
-<code>DFSET_raw.dat</code> and the checkpoint, and the run raises with the failed task
-IDs. A resume with a working calculator tops up the missing production
-samples and continues from the checkpoint. A failure during the
-bootstrap/training phase keeps the completed burn-in entries but has no
-resumable checkpoint for that phase; rerunning may duplicate those few samples.
-After a crash mid-batch only completed evaluations count against <code>--dft-budget</code>;
-reserved task IDs for configurations that never ran are not charged. If no
-production sample survived, resume writes an empty ensemble with an
-explanatory comment instead of failing during output.</p>
-<h3 id="continue-a-previous-calculation-npz-resume">Continue a previous calculation (<code>.npz</code>, <code>--resume</code>)<a class="headerlink" href="#continue-a-previous-calculation-npz-resume" title="Permanent link">&para;</a></h3>
-<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a>hecss_canonical<span class="w"> </span>FNAME<span class="w"> </span>-W<span class="w"> </span>WORK<span class="w"> </span>-C<span class="w"> </span>VASP<span class="w"> </span>-c<span class="w"> </span>./run-calc<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a><span class="w">  </span>--resume<span class="w"> </span>WORK/DFSET.npz<span class="w"> </span>-k<span class="w"> </span><span class="m">3</span><span class="w"> </span>-s<span class="w"> </span><span class="m">666</span>
-</code></pre></div>
-<p>or Python:</p>
-<div class="language-python highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">hecss.pipeline</span><span class="w"> </span><span class="kn">import</span> <span class="n">resume_from_checkpoint</span>
-<a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a><span class="kn">import</span><span class="w"> </span><span class="nn">ase.io</span>
-<a id="__codelineno-22-3" name="__codelineno-22-3" href="#__codelineno-22-3"></a>
-<a id="__codelineno-22-4" name="__codelineno-22-4" href="#__codelineno-22-4"></a><span class="n">resume_from_checkpoint</span><span class="p">(</span>
-<a id="__codelineno-22-5" name="__codelineno-22-5" href="#__codelineno-22-5"></a>    <span class="s2">"WORK/DFSET.npz"</span><span class="p">,</span> <span class="n">calculator</span><span class="p">,</span>
-<a id="__codelineno-22-6" name="__codelineno-22-6" href="#__codelineno-22-6"></a>    <span class="n">cryst</span><span class="o">=</span><span class="n">ase</span><span class="o">.</span><span class="n">io</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="s2">"sc/CONTCAR"</span><span class="p">),</span>     <span class="c1"># required; checked against the stored fingerprint</span>
-<a id="__codelineno-22-7" name="__codelineno-22-7" href="#__codelineno-22-7"></a>    <span class="n">n_eval</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">nwork</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">666</span><span class="p">,</span>
-<a id="__codelineno-22-8" name="__codelineno-22-8" href="#__codelineno-22-8"></a>    <span class="n">output</span><span class="o">=</span><span class="s2">"WORK/DFSET.dat"</span><span class="p">,</span> <span class="n">directory</span><span class="o">=</span><span class="s2">"WORK"</span><span class="p">,</span>
-<a id="__codelineno-22-9" name="__codelineno-22-9" href="#__codelineno-22-9"></a><span class="p">)</span>
-</code></pre></div>
-<ul>
-<li>Checkpoint auto-saved as <code>DFSET.npz</code>. Restores <code>phi</code>, <code>fc</code>, accumulated
-  dataset, <code>temperature</code>, <code>cutoff</code>, <code>nat</code>, <code>energy0</code>, <code>weight_policy</code>,
-  <code>tau</code>, <code>n_eval</code> (target production-block count), <code>n_out</code>, <code>n_train</code>,
-  <code>seed</code>, <code>ess_threshold</code>, <code>force_threshold</code>, <code>max_blocks</code>, <code>dft_budget</code>,
-  <code>directory</code>, <code>nwork</code>, <code>calc</code>, <code>command</code>, <code>dfset</code>, <code>task_counter</code> and the
-  generator state, so a fixed-seed resume continues the proposal stream
-  rather than replaying it. <code>--show-params CHECKPOINT.npz</code> prints all stored
-  parameters. The checkpoint also stores a structure fingerprint (cell, atomic numbers
-  and reference positions); <code>cryst</code>/FNAME is required and is validated before
-  any DFT work. Omitted options are restored; pass <code>--n-out</code> to override the
-  stored ensemble size. Checkpoints written before the fingerprint or RNG
-  state was saved warn and fall back to weaker checks or re-seeding.</li>
-<li><code>-A/--max-ablocks</code> on resume is the number of <strong>additional</strong> adaptive
-  blocks for this call (default 0). <code>nwork</code> is supported;
-  outputs are <code>DFSET.dat</code>, <code>DFSET_raw.dat</code>, <code>DFSET_burnin.dat</code> and a <code>.npz</code>
-  checkpoint for chaining. If <code>-d/--dfset</code> is omitted on <code>--resume</code>, the
-  output and checkpoint names are derived from the checkpoint being resumed
-  (its stem with <code>.dat</code>/<code>.npz</code>), so the checkpoint is rewritten in place and
-  a custom <code>-d RUN1.dat</code> lineage keeps its name; pass <code>-d</code> explicitly to
-  write elsewhere and keep the pre-resume checkpoint.</li>
-<li><code>-N/--nsamples/--n-eval</code> is the target total production-block count. On
-  resume it adds the missing production samples first; without it the
-  checkpoint's actual <code>n_eval</code> is the target. Passing <code>-s</code> explicitly
-  overrides the stored seed; if the original run had no seed, exact
-  reproduction is impossible.</li>
-<li><code>--energy0</code> is honoured on resume: an E0 supplied here replaces the stored
-  one and shifts the energies written to the DFSET, but only while the raw
-  DFSET is new or empty; a different E0 with existing raw entries is rejected
-  so one file never mixes energy references. Without it, E₀ is taken from
-  the checkpoint; <code>--recompute-e0</code>/<code>-R</code> has no effect
-  (<code>resume_from_checkpoint</code> has no E₀ reference step), and E₀ from <code>sc</code> is
-  not re-applied. Stage 4 then Stage 5 are re-run.</li>
-<li>Background notes: <a href="../../background/#part-i-canonical-configuration-sampler">Canonical configuration sampler</a>.</li>
-</ul>
 
 
 

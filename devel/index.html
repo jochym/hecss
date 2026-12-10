@@ -318,6 +318,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#legacy-sampler" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Legacy sampler
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1233,6 +1244,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#legacy-sampler" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Legacy sampler
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1254,78 +1276,66 @@
 
 
 <h1 id="hecss">HECSS<a class="headerlink" href="#hecss" title="Permanent link">&para;</a></h1>
-<p>HECSS is a Monte-Carlo configuration space sampler using a sample weighting
-algorithm for probability distribution sampling. It creates representations
-of systems at thermal equilibrium without running an expensive molecular
-dynamics simulation.</p>
+<p>HECSS is a Monte-Carlo configuration space sampler that creates
+representations of systems at thermal equilibrium without an expensive
+molecular dynamics run. The current <a href="#canonical-sampler-recommended">canonical sampler</a>
+uses a fit → generate → reweight pipeline; the original amplitude-feedback
+sampler is deprecated but still available.</p>
 <p>The physical background is described in
 <a href="https://scipost.org/SciPostPhys.10.6.129">SciPost Phys. 10, 129 (2021)</a> and
-summarised on the <a href="background/">Background</a> page.</p>
+summarised on the <a href="background/">Background</a> page. Installation details are
+in the <a href="https://github.com/jochym/hecss#installation">README</a>.</p>
 <h2 id="quick-start">Quick start<a class="headerlink" href="#quick-start" title="Permanent link">&para;</a></h2>
-<div class="language-python highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">hecss</span><span class="w"> </span><span class="kn">import</span> <span class="n">HECSS</span>
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">hecss.util</span><span class="w"> </span><span class="kn">import</span> <span class="n">select_asap_model</span><span class="p">,</span> <span class="n">create_asap_calculator</span>
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">hecss.monitor</span><span class="w"> </span><span class="kn">import</span> <span class="n">plot_stats</span>
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="kn">from</span><span class="w"> </span><span class="nn">ase.build</span><span class="w"> </span><span class="kn">import</span> <span class="n">bulk</span>
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>
-<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="n">model</span> <span class="o">=</span> <span class="n">select_asap_model</span><span class="p">(</span><span class="s1">'SiC'</span><span class="p">)</span>
-<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="n">cryst</span> <span class="o">=</span> <span class="n">bulk</span><span class="p">(</span><span class="s1">'SiC'</span><span class="p">,</span> <span class="n">crystalstructure</span><span class="o">=</span><span class="s1">'zincblende'</span><span class="p">,</span>
-<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>             <span class="n">a</span><span class="o">=</span><span class="mf">4.38120844</span><span class="p">,</span> <span class="n">cubic</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="o">.</span><span class="n">repeat</span><span class="p">((</span><span class="mi">3</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span>
-<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="n">cryst</span><span class="o">.</span><span class="n">calc</span> <span class="o">=</span> <span class="n">create_asap_calculator</span><span class="p">(</span><span class="n">model</span><span class="p">)</span>
-<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>
-<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="n">sampler</span> <span class="o">=</span> <span class="n">HECSS</span><span class="p">(</span><span class="n">cryst</span><span class="p">,</span> <span class="k">lambda</span><span class="p">:</span> <span class="n">create_asap_calculator</span><span class="p">(</span><span class="n">model</span><span class="p">))</span>
-<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="n">samples</span> <span class="o">=</span> <span class="n">sampler</span><span class="o">.</span><span class="n">sample</span><span class="p">(</span><span class="mi">300</span><span class="p">,</span> <span class="mi">100</span><span class="p">)</span>
-<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="n">distribution</span> <span class="o">=</span> <span class="n">sampler</span><span class="o">.</span><span class="n">generate</span><span class="p">(</span><span class="n">samples</span><span class="p">,</span> <span class="mi">300</span><span class="p">)</span>
-<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="n">plot_stats</span><span class="p">(</span><span class="n">distribution</span><span class="p">,</span> <span class="mi">300</span><span class="p">,</span> <span class="n">sqrN</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">ase.io</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">hecss.pipeline</span><span class="w"> </span><span class="kn">import</span> <span class="n">run</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="n">cryst</span> <span class="o">=</span> <span class="n">ase</span><span class="o">.</span><span class="n">io</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="s2">"sc/CONTCAR"</span><span class="p">)</span>          <span class="c1"># converged supercell (&gt;= 2x2x2)</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="n">calculator</span> <span class="o">=</span> <span class="o">...</span>                           <span class="c1"># ASE calculator or factory callable</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="n">result</span> <span class="o">=</span> <span class="n">run</span><span class="p">(</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>    <span class="n">cryst</span><span class="p">,</span> <span class="n">calculator</span><span class="p">,</span> <span class="n">temperature</span><span class="o">=</span><span class="mf">300.0</span><span class="p">,</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>    <span class="n">cutoff</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">n_train</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">n_eval</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">666</span><span class="p">,</span> <span class="n">nwork</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>    <span class="n">output</span><span class="o">=</span><span class="s2">"DFSET.dat"</span><span class="p">,</span>                    <span class="c1"># + DFSET_raw.dat + DFSET_burnin.dat + DFSET.npz</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="p">)</span>
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="c1"># result: ess, force_residual, weights, dataset, evaluations, checkpoint_output, ...</span>
 </code></pre></div>
-<p><img alt="Energy distribution of the sampled 3C-SiC crystal" src="figures/index-sample.png" /></p>
-<h2 id="installation">Installation<a class="headerlink" href="#installation" title="Permanent link">&para;</a></h2>
-<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>pip<span class="w"> </span>install<span class="w"> </span>hecss
-</code></pre></div>
-<p>The development release can be installed as an isolated <code>uv</code> tool instead.
-Download its wheel from the
-<a href="https://test.pypi.org/project/hecss/0.8.2/#files">TestPyPI files page</a>, or
-with <code>python -m pip download --index-url https://test.pypi.org/simple/ --no-deps hecss==0.8.2</code>,
-then install it together with the ALM module used by the harmonic fit:</p>
-<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>uv<span class="w"> </span>tool<span class="w"> </span>install<span class="w"> </span>-P<span class="w"> </span>hecss<span class="w"> </span>--with<span class="w"> </span>alamode-python<span class="w"> </span>hecss-0.8.2-py3-none-any.whl
-</code></pre></div>
-<p><code>-P hecss</code> permits upgrading the package during resolution; use <code>--force</code> to
-replace an existing tool install. The stable <code>hecss[ifc]</code> installation is
-described in the <a href="https://github.com/jochym/hecss#installation">README</a>.</p>
-<p>See the <a href="tutorials/lammps/">LAMMPS tutorial</a> for a worked example and the
-<a href="tutorials/cli/">CLI tutorial</a> for command line usage. The
-<a href="api/core/">API reference</a> documents the public functions and classes.</p>
-<h2 id="canonical-sampler-recommended">Canonical sampler (recommended)<a class="headerlink" href="#canonical-sampler-recommended" title="Permanent link">&para;</a></h2>
-<p>The new <strong>fit → generate → reweight</strong> canonical sampler
-(<code>hecss.pipeline</code>, CLI <code>hecss_canonical</code>) replaces the legacy
-amplitude-feedback <code>HECSS</code> (deprecated):</p>
-<div class="language-python highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">ase.io</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">hecss.pipeline</span><span class="w"> </span><span class="kn">import</span> <span class="n">run</span>
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>
-<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="n">cryst</span> <span class="o">=</span> <span class="n">ase</span><span class="o">.</span><span class="n">io</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="s2">"sc/CONTCAR"</span><span class="p">)</span>          <span class="c1"># converged supercell (&gt;= 2x2x2)</span>
-<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="n">calculator</span> <span class="o">=</span> <span class="o">...</span>                           <span class="c1"># ASE calculator or factory callable</span>
-<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="n">result</span> <span class="o">=</span> <span class="n">run</span><span class="p">(</span>
-<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>    <span class="n">cryst</span><span class="p">,</span> <span class="n">calculator</span><span class="p">,</span> <span class="n">temperature</span><span class="o">=</span><span class="mf">300.0</span><span class="p">,</span>
-<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>    <span class="n">cutoff</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">n_train</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">n_eval</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">666</span><span class="p">,</span> <span class="n">nwork</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
-<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>    <span class="n">output</span><span class="o">=</span><span class="s2">"DFSET.dat"</span><span class="p">,</span>                    <span class="c1"># + DFSET_raw.dat + DFSET_burnin.dat + DFSET.npz</span>
-<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="p">)</span>
-<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="c1"># result: ess, force_residual, weights, dataset, evaluations, checkpoint_output, ...</span>
-</code></pre></div>
-<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>hecss_canonical<span class="w"> </span>sc/CONTCAR<span class="w"> </span>-T<span class="w"> </span><span class="m">300</span><span class="w"> </span>-W<span class="w"> </span>WORK<span class="w"> </span>-N<span class="w"> </span><span class="m">10</span><span class="w"> </span>--cutoff<span class="w"> </span><span class="m">3</span><span class="w"> </span>-C<span class="w"> </span>VASP<span class="w"> </span>-c<span class="w"> </span>./run-calc<span class="w"> </span>-s<span class="w"> </span><span class="m">666</span>
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>hecss_canonical<span class="w"> </span>sc/CONTCAR<span class="w"> </span>-W<span class="w"> </span>WORK<span class="w"> </span>-C<span class="w"> </span>VASP<span class="w"> </span>-c<span class="w"> </span>./run-calc<span class="w"> </span>--resume<span class="w"> </span>WORK/DFSET.npz
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>hecss_canonical<span class="w"> </span>sc/CONTCAR<span class="w"> </span>-T<span class="w"> </span><span class="m">300</span><span class="w"> </span>-W<span class="w"> </span>WORK<span class="w"> </span>-N<span class="w"> </span><span class="m">10</span><span class="w"> </span>--cutoff<span class="w"> </span><span class="m">3</span><span class="w"> </span>-C<span class="w"> </span>VASP<span class="w"> </span>-c<span class="w"> </span>./run-calc<span class="w"> </span>-s<span class="w"> </span><span class="m">666</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>hecss_canonical<span class="w"> </span>sc/CONTCAR<span class="w"> </span>-W<span class="w"> </span>WORK<span class="w"> </span>-C<span class="w"> </span>VASP<span class="w"> </span>-c<span class="w"> </span>./run-calc<span class="w"> </span>--resume<span class="w"> </span>WORK/DFSET.npz
 </code></pre></div>
 <p><code>sc/CONTCAR</code> and <code>./run-calc</code> are paths in your own project (see the
 <a href="tutorials/cli/">CLI tutorial</a>); the example structures live under
 <code>example/</code> in a source checkout and are not shipped in the wheel.</p>
-<p>Exact canonical <code>p(u) ∝ exp(-U_DFT/k_BT)</code> via harmonic Φ fit (ALM),
-exact normal-mode Gaussian proposal, rigorous importance reweighting
-(<code>canonical</code>/<code>coverage</code>/<code>canonical-last</code>), ESS + force-residual
-adaptive refinement, energy-histogram ensemble shaping as in
-<code>reshape_sample</code>, <code>nwork</code> parallel DFT with
-parallel-safe calculator cloning, <code>.npz</code> checkpoint + <code>resume_from_checkpoint</code>.
-Reproducible with fixed <code>-s</code>. See
-<a href="background/#part-i-canonical-configuration-sampler">Background: canonical sampler</a>,
-<a href="tutorials/cli/#canonical-configuration-sampler-hecss_canonical">CLI</a>,
-<a href="api/pipeline/">hecss.pipeline</a>. Legacy <code>hecss_sampler</code> still available.</p>
+<h2 id="installation">Installation<a class="headerlink" href="#installation" title="Permanent link">&para;</a></h2>
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"hecss[ifc]"</span>
+</code></pre></div>
+<p>Python 3.11 or newer is required for the <code>ifc</code> extra, which provides the ALM
+module used by the harmonic fit. See the
+<a href="https://github.com/jochym/hecss#installation">README</a> for conda alternatives.</p>
+<p>The TestPyPI development wheel can be installed as an isolated <code>uv</code> tool:</p>
+<div class="language-bash highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>download<span class="w"> </span>--index-url<span class="w"> </span>https://test.pypi.org/simple/<span class="w"> </span>--no-deps<span class="w"> </span><span class="nv">hecss</span><span class="o">==</span><span class="m">0</span>.8.2
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>uv<span class="w"> </span>tool<span class="w"> </span>install<span class="w"> </span>-P<span class="w"> </span>hecss<span class="w"> </span>--with<span class="w"> </span>alamode-python<span class="w"> </span>hecss-0.8.2-py3-none-any.whl
+</code></pre></div>
+<p>The wheel is also on the <a href="https://test.pypi.org/project/hecss/0.8.2/#files">TestPyPI files page</a>;
+<code>-P hecss</code> permits an upgrade and <code>--force</code> replaces an existing tool install.</p>
+<h2 id="canonical-sampler-recommended">Canonical sampler (recommended)<a class="headerlink" href="#canonical-sampler-recommended" title="Permanent link">&para;</a></h2>
+<p><code>hecss_canonical</code> (<code>hecss.pipeline</code>) replaces the legacy <code>hecss_sampler</code>
+amplitude-feedback sampler. It fits a short-range harmonic model, draws an
+exact normal-mode proposal, reweights by the DFT energy/forces, refits
+adaptively while ESS or the force residual is unsatisfactory, and shapes the
+written ensemble with the legacy histogram algorithm. Each DFT result is
+reused, the run is resumable from a <code>.npz</code> checkpoint, and <code>nwork</code> gives
+parallel DFT at a fixed seed.</p>
+<p>Theory: <a href="background/#part-i-canonical-configuration-sampler">Background: canonical sampler</a>.
+Practice: <a href="tutorials/canonical-sampler/">Canonical sampler manual</a>,
+<a href="tutorials/cli/#canonical-configuration-sampler-hecss_canonical">CLI</a> and
+<a href="api/pipeline/">hecss.pipeline</a>. The API reference for the legacy tools is
+<a href="api/core/">hecss</a>.</p>
+<h2 id="legacy-sampler">Legacy sampler<a class="headerlink" href="#legacy-sampler" title="Permanent link">&para;</a></h2>
+<p>The original <code>HECSS</code> class (<code>hecss.core</code>, CLI <code>hecss_sampler</code>) samples a fixed
+Cartesian prior and reshapes its energy histogram with <code>make_sampling</code>. It is
+deprecated but still available; see the
+<a href="tutorials/lammps/">LAMMPS tutorial</a> for a worked example and the
+<a href="tutorials/cli/">CLI tutorial</a> for its commands.</p>
+<p><img alt="Energy distribution of the sampled 3C-SiC crystal" src="figures/index-sample.png" /></p>
 
 
 
