@@ -287,8 +287,8 @@ be combined exactly. A `coverage` variant uses a tempered
 $\log w = -(\Delta U - U_0)/(k_B T\,\tau)$ (no `log q`, tempering factor
 $\tau$) to improve coverage; a `canonical-last` variant restricts to the
 most recent block. The variance of $\log w$ is
-$\operatorname{Var}(\Delta U - U_0)/(k_B T)^2$ (and
-$\operatorname{Var}(\Delta U-U_0)/(k_B T\,\tau)^2$ under `coverage`), so
+$\text{var}(\Delta U - U_0)/(k_B T)^2$ (and
+$\text{var}(\Delta U-U_0)/(k_B T\,\tau)^2$ under `coverage`), so
 **model quality controls efficiency** (not correctness).
 
 ### Effective sample size
