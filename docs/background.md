@@ -35,6 +35,7 @@ One can see that some additional mechanism is required to adjust probability dis
 The general form of the equipartition theorem says that a generalised virial for any phase space coordinate (i.e. generalised coordinate or momentum) is proportional to temperature when it is averaged over the whole ensemble:
 
 <a id="eq-1"></a>
+
 $$
 \left\langle x_m \frac{\partial H}{\partial x_n}\right\rangle = \delta_{mn}k_B T \tag{1}
 $$
@@ -43,6 +44,7 @@ If we assume ergodicity of the system, the ensemble average may be replaced with
 For momenta this leads to the average kinetic energy per degree of freedom being equal to $k_B T/2$ and provides the kinetic definition of temperature. However, the relation holds also for derivatives of Hamiltonian with respect to positions. Considering relation for some atomic displacement $q$ from the equilibrium configuration, and assuming the potential energy depends only on position, we can write position-dependent part of the Hamiltonian (i.e the potential energy $E_p(q)$) as a Taylor's expansion with respect to the atomic displacement $q$ from the equilibrium configuration:
 
 <a id="eq-2"></a>
+
 $$
 E_p(q) = \sum_{n=2}^{\infty} C_n q^n, \tag{2}
 $$
@@ -51,6 +53,7 @@ where the expansion coefficients $C_n$ are, in general, functions of all remaini
 The equipartition theorem now takes the form:
 
 <a id="eq-3"></a>
+
 $$
 k_B T = \left\langle q \sum_{n=2}^{\infty} n C_n q^{n-1} \right\rangle = \sum\limits_{n=2}^\infty n C_n \left\langle q^n \right\rangle \tag{3}
 $$
@@ -58,6 +61,7 @@ $$
 and if we write $n$ as $(n-2)+2$ and divide both sides by $2$ we get:
 
 <a id="eq-4"></a>
+
 $$
 \left\langle E_p(q)\right\rangle =
 %\left\langle \sum_{n=2}^{\infty} C_n q^n \right\rangle =
@@ -73,6 +77,7 @@ for the potential energy we have a quantity approximately close to temperature i
 The CLT states that for any reasonable probability distribution, the distribution of the mean of the sample of the independent random variable drawn from it, tends to the normal distribution with the same mean and variance scaled by the square root of the number of samples. The *reasonable* class is fairly broad here, including many physically interesting cases by virtue of requiring only a finite variance and a well-defined mean. Obviously, this excludes important case of systems close to phase transitions with divergent specific heat (i.e. divergent energy variance, e.g. melting). Thus, for potential energy per degree of freedom we can expect the probability distribution to asymptotically converge to the normal distribution:
 
 <a id="eq-5"></a>
+
 $$
     \sqrt{3N}\left(\frac{1}{N} \sum_i E_i -\langle E\rangle \right) \xrightarrow{d}\mathcal{N}(0, \sigma). \tag{5}
 $$
@@ -86,6 +91,7 @@ However, we need to consider that the CLT is true *asymptotically*. At this poin
 The individual atomic displacements need to be generated from some probability distribution. The normal distribution of energy does not imply the same distribution of positions of individual atoms. The *average* distribution of large number of atoms tends to normal distribution, thanks to the CLT - in the same way as average energy distribution described above. However, there is no such rule for *individual* atomic displacements. These displacements may be governed by the distributions, which are very far from the normal distribution. In fact, the probability density $p(u|A)$ of the displacement $u$ of the *individual* harmonic oscillator with amplitude $A$ is the $\arcsin$ distribution:
 
 <a id="eq-6"></a>
+
 $$
 p(u|A) = \frac{1}{\pi\sqrt{A^2 - u^2}}, \tag{6}
 $$
@@ -112,6 +118,7 @@ which is shown in [the figure](#fig-1).
 The distribution in [the figure](#fig-1) is obviously very far from the normal distribution. However, this is distribution for a single, isolated oscillator. Atoms in the crystal are a part of the *thermodynamic ensemble* and exchange energy with other atoms in the crystal. Thus, the amplitude $A$ of each oscillator in the crystal is itself a random variable directly connected with the temperature of the crystal. As we know from the statistical mechanics, the probability density of energy in the thermodynamic ensemble is proportional to the Boltzmann factor:
 
 <a id="eq-7"></a>
+
 $$
 p(E) = \frac{1}{\cal{N}}\exp\left({-\frac{E}{k_B T}}\right) \tag{7}
 $$
@@ -119,6 +126,7 @@ $$
 If we assume the potential energy to be approximately quadratic:
 
 <a id="eq-8"></a>
+
 $$
 E \approx \frac{\alpha}{2} u^2 \tag{8}
 $$
@@ -126,6 +134,7 @@ $$
 the probability density of amplitude $A$ in the crystal can be calculated from the energy distribution:
 
 <a id="eq-9"></a>
+
 $$
 p(E) dE = \frac{1}{\cal{N}}\exp\left({-\frac{E}{k_B T}}\right) dE =
 \left| \substack{\textstyle
@@ -153,6 +162,7 @@ which is a $\chi$ distribution with two degrees of freedom also known as Rayleig
 The *total probability* ${\cal P}(u)$ of the displacement $u$ of a single atom in the crystal is a sum of all distributions which are compatible with this displacement:
 
 <a id="eq-10"></a>
+
 $$
 {\cal P}(u) = \int\limits_u^\infty p(u|A) p(A) dA =
 \frac{1}{\cal{N}}\int\limits_u^\infty
@@ -200,6 +210,7 @@ Select independent configurations distributed as the canonical ensemble at
 temperature $T$:
 
 <a id="eq-11"></a>
+
 $$
 p(\mathbf{u}) \propto \exp\left(-\frac{U_\text{DFT}(\mathbf{u})}{k_B T}\right), \tag{11}
 $$
@@ -261,6 +272,7 @@ $U_0=\tfrac12\sum_i\lambda_i z_i^2$. The canonical harmonic distribution
 is a product of independent Gaussians; exact samples are
 
 <a id="eq-12"></a>
+
 $$
 \mathbf{u} = \mathbf{Q}\,\text{diag}\left(\sqrt{\tfrac{k_B T}{\lambda_i}}\right)\mathbf{z},
 \qquad \mathbf{z}\sim\mathcal{N}(0,\mathbf{I}), \tag{12}
@@ -273,6 +285,7 @@ unlike uncorrelated per-atom Gaussians. The log proposal density in the
 $(3N-3)$-dimensional mode space is
 
 <a id="eq-13"></a>
+
 $$
 \log q(\mathbf{u}) = -\tfrac12\sum_i z_i^2
 -\tfrac12\sum_{i=1}^{3N-3}\log\left(2\pi\,k_B T/\lambda_i\right)
@@ -312,6 +325,7 @@ $q=p_0\propto e^{-\beta U_0}$ and $p\propto e^{-\beta U_\text{DFT}}$
 ([Eq. (11)](#eq-11)),
 
 <a id="eq-14"></a>
+
 $$
 w(\mathbf{u}) \propto \exp\big[-\beta\,((U_\text{DFT}(\mathbf{u}) - E_0) - U_0(\mathbf{u}))\big], \tag{14}
 $$
@@ -339,6 +353,7 @@ $\text{var}(\Delta U-U_0)/(k_B T\,\tau)^2$ under `coverage`), so
 With the normalized weights of [Eq. (14)](#eq-14) ($\sum_i w_i = N$, mean 1),
 
 <a id="eq-15"></a>
+
 $$
 \text{ESS} = \frac{(\sum_i w_i)^2}{\sum_i w_i^2},
 \qquad 1 \le \text{ESS} \le n . \tag{15}
@@ -357,6 +372,7 @@ Since $\mathbf{f}_0=-\mathbf{\Phi}\mathbf{u}$, the harmonic force residual
 measures model inadequacy:
 
 <a id="eq-16"></a>
+
 $$
 \text{residual} = \frac{1}{n}\sum_{\text{configs}}
 \frac{\lVert \mathbf{f}_\text{DFT} + \mathbf{u}\,\mathbf{\Phi}\rVert}
@@ -600,6 +616,7 @@ The sampler described in the SciPost paper and still available as
 space; it does not fit an interaction model. Each configuration is drawn as [Eq. (17)](#eq-17):
 
 <a id="eq-17"></a>
+
 $$
 \mathbf{x}^\star = \mathbf{s}\odot\mathbf{r},\qquad r_i\sim Q(0,w), \tag{17}
 $$
@@ -629,6 +646,7 @@ The procedure described in [General idea of HECSS](#general-idea-of-hecss) leads
 In detail, at each step the virial for each DOF is calculated with relation to temperature:
 
 <a id="eq-18"></a>
+
 $$
 \mu = \frac{\left|f x \right|}{k_B T} \tag{18}
 $$
@@ -639,6 +657,7 @@ $g(x)=1/(1+\exp(-x))$, as in [Eq. (19)](#eq-19), similar to the one used for
 the total energy step. The value of the computed function is used to multiply the actual amplitude correction factors $s_n$ to get the factor for the next step in the procedure (at the start $s_0=1$):
 
 <a id="eq-19"></a>
+
 $$
 s_{n+1} = s_{n} \left( 1 - 2 \delta_{eq}
                 \left( g
@@ -651,6 +670,7 @@ $$
 where $\delta_{eq}, \sigma_{eq}$ define the maximum size of the correction and the half-width of the approximately linear part of the $g$ function, respectively. The calculated values are further normalised in the following way:
 
 <a id="eq-20"></a>
+
 $$
     s_{n+1} \leftarrow \frac{s_{n+1}}{\sqrt{\langle s_{n+1}^2 \rangle_{DOF}}}, \tag{20}
 $$
@@ -658,6 +678,7 @@ $$
 to keep the total energy unchanged. We denote here $\langle \rangle_{DOF}$ the mean calculated over all images of the same DOF in the system. Finally $s_{n+1}$ are mixed with the $s_n$ values from the previous step, with the mixing factor $\chi\in[0,1]$ (by default $\chi=1$, i.e. no mixing):
 
 <a id="eq-21"></a>
+
 $$
     s_{n+1} \leftarrow \chi s_{n+1} + (\chi - 1)s_n. \tag{21}
 $$
