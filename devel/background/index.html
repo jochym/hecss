@@ -1915,12 +1915,15 @@ from an <em>exact</em> canonical proposal of that surrogate, and (3) <strong>rew
 to the true distribution, correcting surrogate error. Every force/displacement
 pair is retained for fitting; nothing is discarded.</p>
 <h3 id="notation">Notation<a class="headerlink" href="#notation" title="Permanent link">&para;</a></h3>
-<p><span class="arithmatex">\(\mathbf{u}\)</span> — flattened displacement; <span class="arithmatex">\(\mathbf{f}_\text{DFT}\)</span> — true force;
-<span class="arithmatex">\(U_0(\mathbf{u}) = \tfrac12\mathbf{u}^\top\mathbf{\Phi}\,\mathbf{u}\)</span> —
-harmonic potential; harmonic force <span class="arithmatex">\(\mathbf{f}_0=-\mathbf{\Phi}\mathbf{u}\)</span>;
-<span class="arithmatex">\(\mathbf{\Phi}\)</span> — force-constant (Hessian) matrix, <span class="arithmatex">\(3N\times 3N\)</span>;
-<span class="arithmatex">\(p_0(\mathbf{u}) = Z_0^{-1}\exp(-\beta U_0(\mathbf{u}))\)</span> — canonical
-proposal; <span class="arithmatex">\(E_0\)</span> — undistorted-cell energy; <span class="arithmatex">\(\Delta U = U_\text{DFT}-E_0\)</span>.</p>
+<ul>
+<li><span class="arithmatex">\(\mathbf{u}\)</span> — flattened displacement; </li>
+<li><span class="arithmatex">\(\mathbf{f}_\text{DFT}\)</span> — true force;</li>
+<li><span class="arithmatex">\(U_0(\mathbf{u}) = \tfrac12\mathbf{u}^\top\mathbf{\Phi}\,\mathbf{u}\)</span> — harmonic potential;</li>
+<li>harmonic force <span class="arithmatex">\(\mathbf{f}_0=-\mathbf{\Phi}\mathbf{u}\)</span>;</li>
+<li><span class="arithmatex">\(\mathbf{\Phi}\)</span> — force-constant (Hessian) matrix, <span class="arithmatex">\(3N\times 3N\)</span>;</li>
+<li><span class="arithmatex">\(p_0(\mathbf{u}) = Z_0^{-1}\exp(-\beta U_0(\mathbf{u}))\)</span> — canonical proposal;</li>
+<li><span class="arithmatex">\(E_0\)</span> — undistorted-cell energy; <span class="arithmatex">\(\Delta U = U_\text{DFT}-E_0\)</span>.</li>
+</ul>
 <h3 id="harmonic-surrogate-model">Harmonic surrogate model<a class="headerlink" href="#harmonic-surrogate-model" title="Permanent link">&para;</a></h3>
 <p>The potential is expanded to second order (consistent with §<em>Atomic
 displacement probability distribution</em>, <span class="arithmatex">\(E_p(q)=\sum_n C_n q^n\)</span>,
